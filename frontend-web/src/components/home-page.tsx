@@ -157,7 +157,7 @@ export function HomePage({
             </form>
             <div className="prompt-row">
               {QUICK_PROMPTS.map((prompt) => (
-                <Link key={prompt} href={`/discover?q=${encodeURIComponent(prompt)}`}>{prompt}</Link>
+                <Link key={prompt} rel="nofollow" href={`/discover?q=${encodeURIComponent(prompt)}`}>{prompt}</Link>
               ))}
             </div>
           </div>

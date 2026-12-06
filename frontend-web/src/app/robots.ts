@@ -8,6 +8,8 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       disallow: [
+        // Search results: endless query URLs, each rendered per request.
+        "/discover?",
         "/account",
         "/watchlist",
         "/profile",

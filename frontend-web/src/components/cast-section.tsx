@@ -74,7 +74,7 @@ export function CastSection({
           return linkable.has(member.name) ? (
             <Link
               key={member.name}
-              href={`/discover?q=${encodeURIComponent(member.name)}`}
+              rel="nofollow" href={`/discover?q=${encodeURIComponent(member.name)}`}
               className="cast-card"
               title={`Find dramas starring ${member.name}`}
             >

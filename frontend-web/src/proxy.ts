@@ -30,7 +30,14 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Keep this list short: on Vercel every matched request is a paid function
+  // call. Only server-rendered auth pages read the session cookie; the browser
+  // client refreshes its own tokens everywhere else.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/account/:path*",
+    "/auth/:path*",
+    // Old drama links: raw title in the path, or an ?aired= query.
+    "/drama/:slug((?![a-z0-9-]+$).*)",
+    { source: "/drama/:slug*", has: [{ type: "query", key: "aired" }] },
   ],
 };

@@ -366,7 +366,7 @@ export function DramaDetail({
                     {genres.map((genre) => (
                       <Link
                         key={genre}
-                        href={`/discover?genre=${encodeURIComponent(genre)}`}
+                        rel="nofollow" href={`/discover?genre=${encodeURIComponent(genre)}`}
                         className="tag tag-genre"
                         title={`Discover ${genre} dramas`}
                       >
@@ -384,7 +384,7 @@ export function DramaDetail({
                         actors.map((actor) => (
                           <Link
                             key={actor}
-                            href={`/discover?q=${encodeURIComponent(actor)}`}
+                            rel="nofollow" href={`/discover?q=${encodeURIComponent(actor)}`}
                             className="tag tag-actor"
                             title={`Find dramas starring ${actor}`}
                           >
@@ -406,7 +406,7 @@ export function DramaDetail({
                       {directors.map((director) => (
                         <Link
                           key={director}
-                          href={`/discover?q=${encodeURIComponent(director)}`}
+                          rel="nofollow" href={`/discover?q=${encodeURIComponent(director)}`}
                           className="tag tag-director"
                           title={`Find dramas directed by ${director}`}
                         >
@@ -437,7 +437,7 @@ export function DramaDetail({
                   keywords.map((keyword) => (
                     <Link
                       key={keyword}
-                      href={`/discover?q=${encodeURIComponent(keyword)}`}
+                      rel="nofollow" href={`/discover?q=${encodeURIComponent(keyword)}`}
                       className="tag tag-trope"
                       title={`Search for #${keyword} dramas`}
                     >

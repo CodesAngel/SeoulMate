@@ -11,6 +11,13 @@ import type { Drama } from "@/lib/types";
 
 type Props = { params: Promise<{ slug: string }> };
 
+// Render each drama page on its first visit, then serve it from Vercel's cache
+// for a day. Without this the page re-renders on every request (bots included).
+export const revalidate = 86400;
+export async function generateStaticParams() {
+  return [];
+}
+
 function list(value?: string) {
   return (value || "").split(",").map((item) => item.trim()).filter(Boolean);
 }
@@ -22,19 +29,40 @@ async function load(slug: string) {
   return { entry, drama, path: dramaPath(entry.title, entry.aired) };
 }
 
+// Search results show about 60 characters of a title, so long drama names
+// get the short suffix and keep the name readable.
+function searchTitle(name: string) {
+  return name.length <= 38 ? `${name} K-Drama: Cast & Similar Shows` : `${name} K-Drama`;
+}
+
+// Lead with what people scan for in results (episodes, genre, leads, rating),
+// then fill the rest of ~155 characters with the synopsis.
+function searchDescription(name: string, drama: Drama | null) {
+  if (!drama) return `${name}: cast, story themes and similar K-dramas on SeoulMate.`;
+  const episodes = Number(drama.episodes) || 0;
+  const genres = list(drama.Genre).slice(0, 2);
+  const leads = list(drama.Cast).slice(0, 2);
+  const rating = Number(drama.rating_value) || 0;
+  let facts = `${name}: ${episodes ? `${episodes}-episode ` : ""}K-drama`;
+  if (genres.length) facts += ` (${genres.join(", ")})`;
+  if (leads.length) facts += ` starring ${leads.join(" and ")}`;
+  facts += ".";
+  if (rating) facts += ` Rated ${rating.toFixed(1)}/10.`;
+  const room = 155 - facts.length - 1;
+  const story = room >= 40 ? metaDescription(drama.Description || dramaSummaryText(drama), room) : "";
+  return story ? `${facts} ${story}` : facts;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const { entry, drama, path } = await load(slug);
   const year = firstYear(entry.aired);
   const title = year ? `${entry.title} (${year})` : entry.title;
-  const description =
-    metaDescription(drama?.Description) ||
-    (drama ? metaDescription(dramaSummaryText(drama)) : "") ||
-    `${entry.title}: cast, story themes and similar K-dramas on SeoulMate.`;
+  const description = searchDescription(title, drama);
   const image = drama?.poster_thumbnail_url ?? drama?.poster_original_url;
 
   return {
-    title,
+    title: searchTitle(title),
     description,
     alternates: { canonical: path },
     openGraph: {

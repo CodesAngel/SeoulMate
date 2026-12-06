@@ -2,6 +2,26 @@
 
 Important project history reconstructed from Git commits and project documentation.
 
+## 2026-12-06
+
+### Less server work on Vercel
+
+Vercel paused the site after it used up its server CPU allowance. Almost every request started a server function, and crawlers kept the servers busy.
+
+- **Drama pages are cached** (`app/drama/[slug]/page.tsx`): each page renders on its first visit and is then served from Vercel's cache for a day. Before, every view and every crawler visit rendered the page again (about 10 s of server work on a cold start).
+- **The proxy runs only where it is needed** (`proxy.ts`): `/account`, `/auth/*` and old-style drama links that need a redirect. Before, it ran on every page and checked the login session each time. The browser keeps its own session fresh everywhere else.
+- **Search result pages are kept out of search engines**: `robots.txt` now disallows `/discover?`, and the actor, director, genre, keyword and quick-prompt search links have `rel="nofollow"`. Each drama page linked to about 20 different search URLs, and crawlers fetched them all. Drama pages stay in the sitemap, and they are the only pages that get Google traffic.
+
+### Clearer drama page titles and descriptions in search results
+
+Search Console showed that almost all Google visits come from people searching a drama's title, and many add "kdrama", "korean drama" or an actor's name.
+
+- **Titles**: "Blow Breeze (2016) K-Drama: Cast & Similar Shows — SeoulMate". Names longer than 38 characters get only "K-Drama", so the name is not cut off.
+- **Descriptions**: start with the facts people scan for (episodes, two genres, the two lead actors, the rating), then the synopsis, within about 155 characters. Example: "Blow Breeze (2016): 53-episode K-drama (Law, Romance) starring Son Ho Jun and Im Ji Yeon. Rated 7.0/10. A wealthy, elderly man who was born in North Korea…".
+- Social previews (Open Graph, Twitter) keep the plain "Title (year)".
+
+**Checked**: production build (`/drama/[slug]` is now cached); titles and descriptions of five drama pages; on a local production server the second visit to a drama page is a cache hit (0.01 s), old title links and `?aired=` links still redirect with 308, unknown dramas show the not-found page with `noindex`, and `robots.txt` lists `/discover?`. tsc and eslint clean.
+
 ## 2026-11-24
 
 ### Sign-up and password-reset emails that work on any device
