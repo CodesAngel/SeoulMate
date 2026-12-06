@@ -384,6 +384,29 @@ CASES = [
             any_title_in_top(["Squid Game", "Signal", "Stranger", "Beyond Evil"], 5),
         ],
     ),
+    # Issue #7: misspelled titles resolve to the drama; topic words don't.
+    *[
+        SearchCase(
+            name=f"typo {query!r} resolves to {expected}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("resolved_title", expected)],
+        )
+        for query, expected in [
+            ("squid gmae", "Squid Game"),
+            ("goblinn", "Guardian: The Lonely and Great God"),
+            ("skycastle", "SKY Castle"),
+            ("signel", "Signal"),
+            ("lovely runer", "Lovely Runner"),
+        ]
+    ],
+    *[
+        SearchCase(
+            name=f"topic word {query!r} is not read as a misspelled title",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("resolved_title", None)],
+        )
+        for query in ["ghosts", "school", "detective", "office romance"]
+    ],
     SearchCase(
         name="bored vague query uses quality fallback",
         params={"title": "i am bored what should i watch", "top_n": 8, "debug": True},

@@ -4,6 +4,16 @@ Important project history reconstructed from Git commits and project documentati
 
 ## 2026-12-06
 
+### Misspelled titles find the drama (issue #7)
+
+Many misspellings found nothing. The old typo check only ran for some kinds of searches (not when a word like "lovely", "business" or "hotel" was read as a mood or topic), only for searches of 8 or more letters, and it counted spaces and punctuation, so `skycastle` and `start up` failed.
+
+- **New check before anything else** (`resolve_spelling_typo` in `backend/app.py`): it compares the search with every title, and with curated nicknames such as "Goblin", using letters and digits only. It allows 1 typo for short titles, 2 for medium and 3 for long ones; a swapped letter pair counts as one typo. A long enough start of a title also counts (`crash lading`). Ties go to real titles, then to the most-watched drama.
+- **Not treated as typos**: a plural "s" alone (`ghosts` stays a topic search, not the drama Ghost) and a word inside a longer name (`school`, `detective`).
+- Examples that now work: `goblinn`, `vincezo`, `signel`, `heeler`, `my mistr`, `squid gmae`, `sqiud game`, `skycastle`, `kingthe land`, `start up`, `hospital play list`, `hotel de luna`, `business proposel`, `lovely runer`, `reply 1998`, `tale of nine tailed`, `moon lovers scarlet hart ryeo`.
+
+**Checked**: a probe of 62 misspelled titles went from 31 to 60 finding the right drama (the other two, `25 21` and `its ok not to be ok`, still show it first in the list). 38 topic, trope and actor searches were checked for false title matches: none new. Evaluator unchanged at 89.10% (every metric identical), held-out P@5 73.1% unchanged, title self-exclusion 27/27. Nine new regression cases (five typos, four topic words); suite 42/42.
+
 ### Less server work on Vercel
 
 Vercel paused the site after it used up its server CPU allowance. Almost every request started a server function, and crawlers kept the servers busy.

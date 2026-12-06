@@ -111,7 +111,7 @@ Measured on a 61-search test set covering titles, typos, actors, genres, moods a
 | Recall@10 | 96.28% |
 | Mean reciprocal rank | 0.992 |
 | Filters, genre detection, personalization | 100% |
-| Regression suite | 33/33 |
+| Regression suite | 42/42 |
 
 On a **held-out set** of 52 searches that no ranking rule was tuned on (expected answers taken from MyDramaList tags and cast billing):
 

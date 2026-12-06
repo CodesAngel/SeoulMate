@@ -9,6 +9,7 @@ import faiss
 import numpy as np
 from sentence_transformers import SentenceTransformer, CrossEncoder
 from rapidfuzz import process, fuzz
+from rapidfuzz.distance import OSA
 from functools import lru_cache
 from rank_bm25 import BM25Plus
 import uuid
@@ -508,6 +509,67 @@ def build_canonical_title_map(dramas, aliases):
 
 CANONICAL_EXACT_TITLES, CANONICAL_TITLE_MAP = build_canonical_title_map(metadata, TITLE_ALIASES)
 CANONICAL_LOWER_TITLES = {m["Title"].lower(): m["Title"] for m in metadata}
+
+
+def _watchers(drama) -> float:
+    try:
+        return float(str(drama.get("watchers", 0)).replace(",", "") or 0)
+    except Exception:
+        return 0.0
+
+
+def _build_typo_names():
+    """Folded titles plus curated nicknames ('goblin'), each with its drama."""
+    by_title = {m["Title"].lower(): m for m in metadata if m.get("Title")}
+    names = [(fold_title(m["Title"]), False, m) for m in by_title.values()]
+    for alias, target in TITLE_ALIASES.items():
+        drama = by_title.get(str(target).lower())
+        key = fold_title(alias)
+        if drama and len(key) >= 5:
+            names.append((key, True, drama))
+    return [(key, is_alias, drama) for key, is_alias, drama in names if key]
+
+
+TYPO_NAMES = _build_typo_names()
+
+
+def resolve_spelling_typo(user_input: str):
+    """Match a misspelled title (issue #7): 'goblinn', 'squid gmae', 'skycastle'.
+
+    Compares letters and digits only, so spacing and punctuation don't count.
+    Allowed typos (a swapped letter pair counts as one): 1 for 5-7 characters,
+    2 for 8-12, 3 for longer. A long enough start of a real title also counts
+    ('crash lading' -> Crash Landing on You). Not typos: a plural 's' alone
+    ('ghosts' is a topic, not the drama Ghost) and a word inside a longer name
+    ('school' -> School 2015). Ties go to real titles over nicknames, then to
+    the most-watched drama.
+    """
+    query = fold_title(user_input)
+    if len(query) < 5 or not re.search(r"[a-z]", query):
+        return None, None
+    allowed = 1 if len(query) <= 7 else 2 if len(query) <= 12 else 3
+    best = None
+    for compact, is_alias, drama in TYPO_NAMES:
+        if len(compact) < len(query) - allowed or query == compact + "s":
+            continue
+        long_start = not is_alias and len(query) >= 10 and len(query) >= 0.6 * len(compact)
+        # Part of a name is not a typo: 'school' -> 'School 6', 'detective' -> 'Dr. Detective'
+        if query != compact and query in compact and not long_start:
+            continue
+        distance = OSA.distance(query, compact, score_cutoff=allowed)
+        prefix = False
+        if distance > allowed and long_start:
+            distance = OSA.distance(query, compact[: len(query)], score_cutoff=allowed)
+            prefix = True
+        if distance > allowed:
+            continue
+        key = (distance, prefix, is_alias, -_watchers(drama))
+        if best is None or key < best[0]:
+            best = (key, drama)
+    if not best:
+        return None, None
+    (distance, prefix, _, _), drama = best
+    return drama, f"typo:{'prefix-' if prefix else ''}edits{distance}"
 
 
 def canonical_title(name: str) -> str:
@@ -1768,6 +1830,8 @@ def recommend(
     exact_title_match, title_match_source = (
         (None, None) if trope_overrides_title else resolve_title(title, metadata, fuzzy_threshold=95)
     )
+    if not exact_title_match and not trope_overrides_title and not entities.get("actors"):
+        exact_title_match, title_match_source = resolve_spelling_typo(title)
     title_resolution_match = exact_title_match
     if title_resolution_match:
         debug_info["resolved_title"] = title_resolution_match.get("Title")
