@@ -2,6 +2,35 @@
 
 Important project history reconstructed from Git commits and project documentation.
 
+## 2026-12-08
+
+### Soul swap and body swap searches (issue #6)
+
+Searches such as "soul exchange" or "souls switched" mostly returned dramas with "Soul" in the title, and "body swap kdrama" lost three body-swap dramas because "kdrama" filtered the results to the Drama genre.
+
+- "Body swap" has more phrasings and the Gender Swap tag. "Soul swap" is now its own trope (13 phrasings, tags Body Swap and Gender Swap) and lists Moon River and Alchemy of Souls first.
+- The word "drama" or "kdrama" no longer filters trope searches to the Drama genre.
+- Probe: all 15 phrasings now return 5 of 5 body-swap dramas (before: 0 to 2 for the soul phrasings).
+
+### Actors credited under two spellings (issue #4, item 2)
+
+Some actors appear under two romanizations (Lee Jun Hyuk / Lee Joon Hyuk, Jung Yoo Mi / Jung Yu Mi), so a search found only the dramas filed under one spelling.
+
+- 25 same-person pairs added to `ACTOR_ALIASES` (`backend/query_analyzer.py`). Dramas found for these actors went from 193 to 258. Look-alike names of different actors (Lee Da Hae / Lee Da Hee, Park Ji Yeon / Park Ji Yoon) are not merged.
+- Fix: a name inside an alias that was already found ("Lee Joon" in "Lee Joon Hyuk") is no longer read as a second actor.
+- Checked: both spellings of 8 actors return only that actor's dramas (10 of 10), and Lee Da Hae and Lee Da Hee stay separate.
+- Evaluator 89.10% (unchanged), regression suite 42/42.
+
+### Eight more themes found by title words instead of story (issue #6 follow-up)
+
+A probe of about 50 fan-style theme searches showed searches matching words in titles: "superpower" returned Super Daddy Yeol, "mind reading" returned Criminal Minds and Brain Works, "dual personality" returned To.Two. New entries in `trope_priors.json` (phrasings, dataset tags, lead titles):
+
+- ghost, grim reaper, revenge, first love, boss and secretary, superpower, mind reading, dual personality.
+- Now: "revenge" gives The Glory, The Penthouse, Eve, Revenge of Others, Vincenzo; "ghost drama" gives Hotel del Luna, Oh My Ghost, The Master's Sun; "dual personality" gives Kill Me Heal Me, Hyde Jekyll Me; "superpower" gives Moving, Strong Girl Bong Soon; "boss and secretary" gives What's Wrong with Secretary Kim, Business Proposal.
+- A first version also had "office romance" and "workplace romance". It lowered the evaluator to 88.84% (the "office romance" case dropped from 100% to 66.7% at P@3), so those phrasings were removed.
+- Held-out set 73.1% → 74.6% (topics 68.6% → 70.5%). Evaluator 89.10% and regression 42/42 unchanged.
+- Known gaps: a one-word "ghost" search still reads as the drama Ghost; "grim reaper" does not list Goblin (it lacks the Grim Reaper tag); "mind reading" has only 4 tagged dramas.
+
 ## 2026-12-06
 
 ### Misspelled titles find the drama (issue #7)

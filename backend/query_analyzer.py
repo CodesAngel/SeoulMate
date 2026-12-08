@@ -158,6 +158,34 @@ ACTOR_ALIASES = {
     "Park Min Young": ["park min young", "park min-young"],
     "Seo Ye Ji": ["seo ye ji", "seo yea ji", "seo ye-ji"],
     "Kim Go Eun": ["kim go eun", "kim go-eun"],
+    # Romanization variants credited on different dramas (issue #4, item 2). Only
+    # pairs that are the same Korean name; look-alike names of different actors
+    # (Lee Da Hae / Lee Da Hee, Park Ji Yeon / Park Ji Yoon...) are NOT merged.
+    "Lee Jun Hyuk": ["lee jun hyuk", "lee joon hyuk", "lee joon-hyuk"],
+    "Sung Joon": ["sung joon", "sung jun"],
+    "Jung Yoo Mi": ["jung yoo mi", "jung yu mi", "jung yu-mi"],
+    "Gong Myung": ["gong myung", "gong myoung"],
+    "Lee Hee Joon": ["lee hee joon", "lee hee jun"],
+    "Lee Sung Kyung": ["lee sung kyung", "lee sung kyoung", "lee sung-kyung"],
+    "Lee Joo Young": ["lee joo young", "lee ju young"],
+    "Park Ju Hyun": ["park ju hyun", "park joo hyun"],
+    "Kim Yoo Ri": ["kim yoo ri", "kim yu ri"],
+    "Lee Yoo Ri": ["lee yoo ri", "lee yu ri"],
+    "Ha Joon": ["ha joon", "ha jun"],
+    "Kim Mu Yeol": ["kim mu yeol", "kim moo yul"],
+    "Kim Hye Jun": ["kim hye jun", "kim hye joon"],
+    "Jung Su Bin": ["jung su bin", "chung su bin"],
+    "Moon Jung Hee": ["moon jung hee", "moon jeong hee"],
+    "Lee Seung Joon": ["lee seung joon", "lee seung jun"],
+    "Choi Moo Sung": ["choi moo sung", "choi mu sung"],
+    "Park Jung Woo": ["park jung woo", "park jeong woo"],
+    "Yoo Sun Ho": ["yoo sun ho", "yoo seon ho"],
+    "Choi Deok Moon": ["choi deok moon", "choi duk moon"],
+    "Park Geun Hyung": ["park geun hyung", "park gun hyung"],
+    "Jin Seon Kyu": ["jin seon kyu", "jin sun kyu"],
+    "Yoon Yoo Sun": ["yoon yoo sun", "yun yu sun"],
+    "Jo Yoon Hee": ["jo yoon hee", "jo yun hee"],
+    "Lee Yeol Eum": ["lee yeol eum", "lee yul eum"],
 }
 
 
@@ -320,7 +348,11 @@ class QueryAnalyzer:
             for start in range(len(words) - size + 1):
                 key = " ".join(words[start : start + size])
                 name = self.known_actors.get(key)
+                # A name inside an alias already detected ("lee joon" in "lee joon
+                # hyuk") is not a second actor.
                 if name and key not in detected_aliases and not any(
+                    f" {key} " in f" {alias} " for alias in detected_aliases
+                ) and not any(
                     name.lower() in actor.lower() or actor.lower() in name.lower()
                     for actor in detected_actors
                 ):

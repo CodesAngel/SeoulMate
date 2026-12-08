@@ -76,5 +76,45 @@
   "arranged marriage": {
     "aliases": ["arranged marriage", "marriage of convenience", "political marriage"],
     "tags": ["Arranged Marriage", "Marriage of Convenience"]
+  },
+  "ghost": {
+    "aliases": ["ghost", "ghosts", "ghost story", "ghost drama", "ghost romance", "see ghosts", "sees ghosts", "seeing ghosts", "ghost seeing"],
+    "tags": ["Ghost", "Ghost-seeing Female Lead", "Ghost-seeing Male Lead", "Ghost Male Lead", "Ghost Female Lead", "Ghost Supporting Character", "Spirit"],
+    "lead": ["Hotel del Luna", "Oh My Ghost", "The Master's Sun", "Who Are You", "Ghost Doctor"]
+  },
+  "grim reaper": {
+    "aliases": ["grim reaper", "grim reapers", "reaper", "angel of death", "god of death", "death god"],
+    "tags": ["Grim Reaper Male Lead", "Grim Reaper Female Lead", "Grim Reaper Supporting Character"],
+    "lead": ["Guardian: The Lonely and Great God", "Hotel del Luna", "Tomorrow"]
+  },
+  "revenge": {
+    "aliases": ["revenge", "revenge drama", "revenge story", "revenge plot", "vengeance", "payback", "take revenge", "getting revenge"],
+    "tags": ["Revenge"],
+    "lead": ["The Glory", "Vincenzo", "Taxi Driver", "The Penthouse: War in Life"]
+  },
+  "first love": {
+    "aliases": ["first love", "first love returns", "first love reunion", "reunion with first love", "meeting first love again"],
+    "tags": ["First Love", "First Love Returns"],
+    "lead": ["Reply 1997", "First Love Again"]
+  },
+  "boss and secretary": {
+    "aliases": ["boss and secretary", "boss secretary", "secretary and boss", "boss employee", "boss employee romance", "romance with my boss"],
+    "tags": ["Boss-Employee Relationship", "Secretary Female Lead", "Secretary Male Lead"],
+    "lead": ["What's Wrong with Secretary Kim", "Business Proposal"]
+  },
+  "superpower": {
+    "aliases": ["superpower", "superpowers", "super power", "super powers", "superhero", "superheroes", "special power", "special powers", "supernatural power", "supernatural powers", "supernatural abilities", "has powers"],
+    "tags": ["Supernatural power", "Superhuman Strength", "Superhero Male Lead", "Elemental Power", "Healing Power", "Magical Power"],
+    "lead": ["Moving", "Strong Girl Bong Soon", "The Uncanny Counter"]
+  },
+  "mind reading": {
+    "aliases": ["mind reading", "mind reader", "mind readers", "read minds", "reads minds", "read mind", "reading minds", "read thoughts", "hear thoughts", "hears thoughts", "telepathy", "telepath"],
+    "tags": ["Mind Reading", "Telepathy"],
+    "lead": ["I Hear Your Voice", "Pinocchio", "Hello Monster"]
+  },
+  "dual personality": {
+    "aliases": ["dual personality", "dual personalities", "split personality", "multiple personalities", "multiple personality", "hidden personality", "personality disorder", "dissociative identity", "jekyll and hyde"],
+    "tags": ["Hidden Personality", "Dissociative Identity Disorder", "Personality Change"],
+    "lead": ["Kill Me, Heal Me", "Hyde, Jekyll, Me"]
   }
 }
