@@ -21,8 +21,13 @@
     "tags": ["Older Woman/Younger Man"]
   },
   "body swap": {
-    "aliases": ["body swap", "body switch", "soul swap", "swap bodies"],
-    "tags": ["Body Swap"]
+    "aliases": ["body swap", "body switch", "swap bodies", "swapped bodies", "bodies swapped", "switch bodies", "switched bodies", "body swapping", "swapping bodies", "body exchange", "body change"],
+    "tags": ["Body Swap", "Gender Swap"]
+  },
+  "soul swap": {
+    "aliases": ["soul swap", "soul swapping", "swap souls", "swapped souls", "souls swapped", "soul exchange", "exchange souls", "exchanged souls", "souls exchanged", "soul switch", "switch souls", "switched souls", "souls switched"],
+    "tags": ["Body Swap", "Gender Swap"],
+    "lead": ["Moon River", "Alchemy of Souls"]
   },
   "friends to lovers": {
     "aliases": ["childhood friends", "friends to lovers", "childhood sweethearts", "best friends to lovers"],

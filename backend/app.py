@@ -1120,6 +1120,10 @@ def build_trope_priors(config, dramas):
         ]
         tagged.sort(key=lambda m: tag_centrality_score(m, tags), reverse=True)
         titles = [m["Title"] for m in tagged]
+        # Optional "lead": titles that define the trope's wording go first
+        # ("soul exchange" is Moon River's own description, issue #6).
+        lead = [t for t in spec.get("lead", []) if t in titles]
+        titles = lead + [t for t in titles if t not in lead]
         tropes[name] = ([a.lower() for a in spec.get("aliases", [name])], titles)
     return tropes
 
@@ -1777,10 +1781,13 @@ def recommend(
     entities = dict(analysis["entities"])
 
     # Trope phrases ("found family", "body swap"): words inside the matched phrase are
-    # not genres, otherwise "found family" hard-filters to the Family genre.
+    # not genres, otherwise "found family" hard-filters to the Family genre. The
+    # generic "Drama" (from "drama"/"kdrama") is dropped too: "body swap kdrama"
+    # filtered out Alchemy of Souls, Big and Moon River (issue #6).
     matched_tropes = match_tropes(title)
     if matched_tropes:
         trope_words = {word for _, alias, _ in matched_tropes for word in alias.split()}
+        trope_words.add("drama")
         entities["genres"] = [
             g for g in entities.get("genres") or [] if g.lower() not in trope_words
         ]
