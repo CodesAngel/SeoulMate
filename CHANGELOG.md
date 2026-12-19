@@ -4,6 +4,17 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### People pages for actors, directors and writers
+
+- New page for every person in the catalog, for example `/people/park-bo-young`. It lists all their dramas with a Lead, Supporting, Director or Writer label, sorted by most watched, newest or highest rated, with a "Lead roles only" switch.
+- The header shows their photo from TMDB when their name matches a cast list there; otherwise it shows three of their posters. It also names the three dramas they are best known for.
+- "You've watched X of N" (from your watchlist) and a "Start here" pick: their best-rated lead role you haven't started.
+- "Often works with" and "Directors and writers" list people who share two or more dramas with them.
+- Two spellings of one name (Park Seo Joon / Park Seo Jun) share one page; the other spelling's URL redirects. The list comes from `scripts/export_person_aliases.py`.
+- Cast and director names on drama pages now link to these pages. An actor search on Discover shows "See all of <name>'s dramas". The search API returns the people it found in `analysis.actors` (needs the backend deploy).
+- People with three or more dramas are in the sitemap, with `Person` structured data.
+- Regression suite 59/59; search results unchanged.
+
 ### "healing romance" no longer read as a misspelled title
 
 - Since the typo fix for issue #7, "healing romance" was matched to the alias "Chilling Romance" (Spooky in Love) and showed horror romances. Long queries may have 3 typos, and all 3 fell in one word.

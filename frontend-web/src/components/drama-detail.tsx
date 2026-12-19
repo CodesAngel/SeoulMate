@@ -26,6 +26,7 @@ import { TrailerModal } from "@/components/trailer-modal";
 import { getDrama, searchDramas } from "@/lib/api";
 import { dramaHref, dramaKey } from "@/lib/drama";
 import { dramaSummarySentences } from "@/lib/drama-summary";
+import { personPath } from "@/lib/people";
 import type { TmdbCast, TmdbGallery, TmdbTrailer } from "@/lib/tmdb";
 import type { Drama, WatchStatus } from "@/lib/types";
 
@@ -384,9 +385,9 @@ export function DramaDetail({
                         actors.map((actor) => (
                           <Link
                             key={actor}
-                            rel="nofollow" href={`/discover?q=${encodeURIComponent(actor)}`}
+                            href={personPath(actor)}
                             className="tag tag-actor"
-                            title={`Find dramas starring ${actor}`}
+                            title={`All dramas with ${actor}`}
                           >
                             <Users size={12} />
                             <span>{actor}</span>
@@ -406,9 +407,9 @@ export function DramaDetail({
                       {directors.map((director) => (
                         <Link
                           key={director}
-                          rel="nofollow" href={`/discover?q=${encodeURIComponent(director)}`}
+                          href={personPath(director)}
                           className="tag tag-director"
-                          title={`Find dramas directed by ${director}`}
+                          title={`All dramas by ${director}`}
                         >
                           <Clapperboard size={12} />
                           <span>{director}</span>

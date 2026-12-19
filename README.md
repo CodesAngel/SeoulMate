@@ -54,6 +54,10 @@ SeoulMate understands moods, tropes, settings, actors and titles. It learns from
 - The official trailer, and a gallery of extra Korean and English posters
 - Story tags, director and a spoiler-free summary built from the drama's data
 
+**People pages**
+- A page for every actor, director and writer: all their dramas with lead or supporting roles, sorting, and a TMDB photo when one matches
+- How many of their dramas you've watched, where to start, and the people they work with most
+
 **Your taste**
 - Recommendations that adapt to your ratings, saves and clicks
 - Watchlist with viewing statuses (Planned, Watching, Completed, On hold, Dropped) and personal 1–10 ratings
