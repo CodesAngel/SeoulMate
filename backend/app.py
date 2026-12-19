@@ -521,13 +521,33 @@ def _watchers(drama) -> float:
 def _build_typo_names():
     """Folded titles plus curated nicknames ('goblin'), each with its drama."""
     by_title = {m["Title"].lower(): m for m in metadata if m.get("Title")}
-    names = [(fold_title(m["Title"]), False, m) for m in by_title.values()]
+    names = [(m["Title"], False, m) for m in by_title.values()]
     for alias, target in TITLE_ALIASES.items():
         drama = by_title.get(str(target).lower())
-        key = fold_title(alias)
-        if drama and len(key) >= 5:
-            names.append((key, True, drama))
-    return [(key, is_alias, drama) for key, is_alias, drama in names if key]
+        if drama and len(fold_title(alias)) >= 5:
+            names.append((alias, True, drama))
+    return [
+        (fold_title(name), title_words(name), is_alias, drama)
+        for name, is_alias, drama in names
+        if fold_title(name)
+    ]
+
+
+def title_words(name: str) -> list[str]:
+    """Folded words of a name: 'Chilling Romance' -> ['chilling', 'romance']."""
+    return [word for word in (fold_title(part) for part in str(name).split()) if word]
+
+
+def word_typos_ok(query_words: list[str], name_words: list[str]) -> bool:
+    """With the same word count, every word must be a plausible typo on its own:
+    'healing romance' is not 'Chilling Romance' (3 edits in one word)."""
+    if len(query_words) != len(name_words) or len(query_words) < 2:
+        return True
+    for query_word, name_word in zip(query_words, name_words):
+        allowed = 1 if max(len(query_word), len(name_word)) <= 7 else 2
+        if OSA.distance(query_word, name_word, score_cutoff=allowed) > allowed:
+            return False
+    return True
 
 
 TYPO_NAMES = _build_typo_names()
@@ -548,8 +568,9 @@ def resolve_spelling_typo(user_input: str):
     if len(query) < 5 or not re.search(r"[a-z]", query):
         return None, None
     allowed = 1 if len(query) <= 7 else 2 if len(query) <= 12 else 3
+    query_words = title_words(user_input)
     best = None
-    for compact, is_alias, drama in TYPO_NAMES:
+    for compact, name_words, is_alias, drama in TYPO_NAMES:
         if len(compact) < len(query) - allowed or query == compact + "s":
             continue
         long_start = not is_alias and len(query) >= 10 and len(query) >= 0.6 * len(compact)
@@ -562,6 +583,8 @@ def resolve_spelling_typo(user_input: str):
             distance = OSA.distance(query, compact[: len(query)], score_cutoff=allowed)
             prefix = True
         if distance > allowed:
+            continue
+        if not prefix and distance > 1 and not word_typos_ok(query_words, name_words):
             continue
         key = (distance, prefix, is_alias, -_watchers(drama))
         if best is None or key < best[0]:

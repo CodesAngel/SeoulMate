@@ -223,3 +223,6 @@ google-console/Filters.csv
 google-console/Pages.csv
 google-console/Queries.csv
 google-console/Search appearance.csv
+
+# /brag launch video output
+brag-output*/

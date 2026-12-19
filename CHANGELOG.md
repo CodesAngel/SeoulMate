@@ -2,6 +2,15 @@
 
 Important project history reconstructed from Git commits and project documentation.
 
+## [Unreleased]
+
+### "healing romance" no longer read as a misspelled title
+
+- Since the typo fix for issue #7, "healing romance" was matched to the alias "Chilling Romance" (Spooky in Love) and showed horror romances. Long queries may have 3 typos, and all 3 fell in one word.
+- Now, when the query and the title have the same number of words, each word may only have its own small number of typos (1 for words up to 7 letters, 2 for longer ones). "chiling romance" still finds Spooky in Love.
+- 17 new regression cases: "healing romance", "chiling romance", soul swap and body swap phrasings (issue #6), both spellings of two actors (issue #4), and the eight tropes added on 2026-12-08.
+- Evaluator 89.10% (unchanged), trope searches P@5 66.7% / R@10 78.9%, held-out P@5 74.6% (unchanged), regression suite 59/59.
+
 ## 2026-12-08
 
 ### Soul swap and body swap searches (issue #6)
