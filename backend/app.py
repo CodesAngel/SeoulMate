@@ -1614,6 +1614,28 @@ def actor_name_key(name):
     return " ".join(str(name).lower().replace("-", " ").split())
 
 
+def catalog_people_named(actors):
+    """Catalog spellings of the people detected in a query, for links to their pages.
+
+    A canonical ACTOR_ALIASES name the catalog spells differently ('Seo Ye Ji' is
+    credited as 'Seo Yea Ji') becomes the catalog spelling; unknown names are dropped.
+    """
+    def known(name):
+        return query_analyzer.known_actors.get(" ".join(re.findall(r"[a-z0-9]+", name.lower())))
+
+    found = []
+    for actor in actors:
+        name = known(actor) or next(
+            (known(alias) for alias in ACTOR_ALIASES.get(actor, []) if known(alias)),
+            None,
+        )
+        if name is None and actor in ACTOR_ALIASES and " " not in actor:
+            name = actor  # one-word stage names (IU) are not in known_actors
+        if name and name not in found:
+            found.append(name)
+    return found
+
+
 def actor_cast_position(drama, actor):
     """Billing position of the actor in the drama's cast (0 = first), or None.
 
@@ -3008,6 +3030,8 @@ def recommend(
             "intent": intent.value,
             "dynamic_alpha": dynamic_alpha,
             "confidence": analysis["confidence"],
+            # Catalog people named in the query; the site links to their pages.
+            "actors": catalog_people_named(analysis["entities"].get("actors", [])),
         },
         "filters": {
             "genre": genre,

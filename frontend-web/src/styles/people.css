@@ -1,0 +1,58 @@
+/* People pages (/people/[slug]): actors, directors and writers. */
+.person-shell { padding: 44px 0 82px; }
+
+.person-hero { display: flex; gap: 32px; align-items: center; padding-bottom: 32px; border-bottom: 1px solid var(--line); }
+.person-photo { flex: none; width: 160px; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: var(--paper-deep); box-shadow: var(--shadow); }
+.person-photo img { width: 100%; height: 100%; object-fit: cover; }
+.person-collage { flex: none; display: flex; width: 200px; height: 240px; position: relative; }
+.person-collage-poster { position: absolute; top: 0; width: 120px; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--paper-deep); box-shadow: var(--shadow); }
+.person-collage-poster:nth-child(1) { left: 0; transform: rotate(-6deg); z-index: 1; }
+.person-collage-poster:nth-child(2) { left: 40px; top: 12px; z-index: 3; }
+.person-collage-poster:nth-child(3) { left: 80px; transform: rotate(6deg); z-index: 2; }
+
+.person-intro { min-width: 0; }
+.person-intro .eyebrow { color: var(--coral-dark); }
+.person-intro h1 { font-family: var(--font-serif); font-size: var(--fs-page); font-weight: var(--heading-weight); line-height: var(--lh-page); margin: 10px 0 14px; overflow-wrap: anywhere; }
+.person-intro p { max-width: 620px; line-height: 1.65; color: var(--ink-soft); margin: 0 0 14px; }
+.person-intro p a { color: var(--ink); font-weight: 700; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.person-intro p a:hover { text-decoration-color: var(--coral); }
+
+.person-progress { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; padding: 22px 0; }
+.person-progress:empty { display: none; }
+.person-watched { display: flex; flex-direction: column; gap: 8px; min-width: 220px; }
+.person-bar { display: block; height: 8px; border-radius: 99px; background: var(--paper-deep); overflow: hidden; }
+.person-bar span { display: block; height: 100%; border-radius: inherit; background: var(--coral); }
+.person-start { display: inline-flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--cream); transition: border-color 180ms ease; }
+.person-start:hover { border-color: var(--coral); }
+.person-start svg { flex: none; color: var(--coral); }
+
+.person-section { padding-top: 26px; }
+.person-section h2 { font-family: var(--font-serif); font-size: var(--fs-group); font-weight: var(--heading-weight); line-height: var(--lh-group); margin: 0 0 16px; }
+.person-dramas-head { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.person-dramas-head h2 { margin: 0; }
+.person-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: .86rem; }
+.person-controls select { height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--cream); color: var(--ink); padding: 0 10px; }
+.person-lead-toggle { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.person-lead-toggle input { accent-color: var(--coral); }
+
+.person-credit { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.person-role { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.person-role.is-lead { color: var(--coral-dark); }
+[data-theme="dark"] .person-role.is-lead { color: var(--coral); }
+.person-shared { color: var(--ink-soft); font-weight: 700; }
+.tag-actor:hover .person-shared, .tag-director:hover .person-shared { color: inherit; }
+
+/* Discover: link from an actor search to their page. */
+.person-search-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-weight: 700; color: var(--coral-dark); }
+.person-search-link:hover { text-decoration: underline; }
+[data-theme="dark"] .person-search-link { color: var(--coral); }
+
+@media (max-width: 780px) {
+  .person-shell { padding-top: 28px; }
+  .person-hero { flex-direction: column; align-items: flex-start; gap: 22px; }
+  .person-photo { width: 120px; }
+  .person-collage { width: 160px; height: 190px; }
+  .person-collage-poster { width: 96px; }
+  .person-collage-poster:nth-child(2) { left: 32px; }
+  .person-collage-poster:nth-child(3) { left: 64px; }
+}

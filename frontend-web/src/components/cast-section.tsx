@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { personPath } from "@/lib/people";
 import type { TmdbCast, TmdbCastMember } from "@/lib/tmdb";
 
 const IMG = "https://image.tmdb.org/t/p/w185";
@@ -45,7 +46,7 @@ export function CastSection({
   catalogNames,
 }: {
   cast: TmdbCast;
-  // Names that exist in SeoulMate's catalog; only these link to a search.
+  // Names that exist in SeoulMate's catalog; only these link to a person page.
   catalogNames: string[];
 }) {
   const [showAll, setShowAll] = useState(false);
@@ -74,9 +75,9 @@ export function CastSection({
           return linkable.has(member.name) ? (
             <Link
               key={member.name}
-              rel="nofollow" href={`/discover?q=${encodeURIComponent(member.name)}`}
+              href={personPath(member.name)}
               className="cast-card"
-              title={`Find dramas starring ${member.name}`}
+              title={`All dramas with ${member.name}`}
             >
               {body}
             </Link>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, RefreshCw, SearchX, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ChevronDown, RefreshCw, SearchX, SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { useApp } from "@/components/app-provider";
@@ -11,6 +12,7 @@ import { TopMatchCard } from "@/components/top-match-card";
 import { VibeMatrix } from "@/components/vibe-matrix";
 import { searchDramas } from "@/lib/api";
 import { dramaHref, dramaKey } from "@/lib/drama";
+import { personPath } from "@/lib/people";
 import type { Drama } from "@/lib/types";
 
 const genres = [
@@ -93,6 +95,7 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
   const dramas = result.data?.recommendations ?? [];
   const matched = result.data?.matched_drama;
   const intent = result.data?.analysis?.intent?.replaceAll("_", " ");
+  const people = matched ? [] : (result.data?.analysis?.actors ?? []).slice(0, 2);
 
   return (
     <>
@@ -213,6 +216,12 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
               {!matched && result.data?.query.expanded && (
                 <p>Expanded with: {result.data.query.expanded}</p>
               )}
+              {!result.isPending &&
+                people.map((name) => (
+                  <Link key={name} href={personPath(name)} className="person-search-link">
+                    See all of {name}&apos;s dramas <ArrowRight size={15} />
+                  </Link>
+                ))}
             </div>
             <button
               className="refresh-button"

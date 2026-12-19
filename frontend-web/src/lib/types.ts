@@ -114,6 +114,8 @@ export type RecommendationResponse = {
     intent?: string;
     dynamic_alpha?: number;
     confidence?: number;
+    /** Catalog people named in the query (newer API only). */
+    actors?: string[];
   };
   recommendations: Drama[];
   /** Set when the query named a drama: the list then holds dramas *like* it. */

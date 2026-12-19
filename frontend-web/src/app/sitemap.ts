@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getCommunityPosts } from "@/lib/api";
 import { getCatalog } from "@/lib/catalog-server";
+import { getListedPeople } from "@/lib/people-server";
 import { absoluteUrl } from "@/lib/site";
 
 // Rebuilt at most once a day; the catalog changes only with a data release.
@@ -30,9 +31,10 @@ async function communityEntries(): Promise<MetadataRoute.Sitemap> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [catalog, community] = await Promise.all([
+  const [catalog, community, people] = await Promise.all([
     getCatalog().catch(() => []),
     communityEntries(),
+    getListedPeople().catch(() => []),
   ]);
 
   return [
@@ -44,6 +46,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...(entry.updatedAt ? { lastModified: entry.updatedAt } : {}),
       changeFrequency: "monthly" as const,
       priority: 0.6,
+    })),
+    // People with 3 or more dramas; smaller pages exist but are left out.
+    ...people.map((person) => ({
+      url: absoluteUrl(`/people/${person.slug}`),
+      changeFrequency: "monthly" as const,
+      priority: 0.5,
     })),
     ...community,
   ];

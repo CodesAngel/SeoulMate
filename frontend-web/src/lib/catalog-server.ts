@@ -151,7 +151,11 @@ function genreRank(name: string) {
   return BROAD_GENRES.includes(name) ? 1000 : 500;
 }
 
-type DiscoveryRow = {
+/** Columns that `catalogRowToDrama` turns into a card-ready `Drama`. */
+export const CARD_COLUMNS =
+  "id,title,aired,rating_value,episodes,watchers,publisher,poster_original_key,poster_thumbnail_key,genres(name)";
+
+export type CardRow = {
   id: number;
   title: string;
   aired: string | null;
@@ -162,8 +166,56 @@ type DiscoveryRow = {
   poster_original_key: string | null;
   poster_thumbnail_key: string | null;
   genres: { name: string }[];
-  keywords: { name: string }[];
 };
+
+type DiscoveryRow = CardRow & { keywords: { name: string }[] };
+
+function supabaseBase() {
+  return (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
+}
+
+function posterUrl(objectKey: string | null) {
+  return objectKey
+    ? `${supabaseBase()}/storage/v1/object/public/drama-posters/${objectKey.split("/").map(encodeURIComponent).join("/")}`
+    : undefined;
+}
+
+/**
+ * GET from Supabase REST (public-read catalog), following pages of 1,000 rows.
+ * `path` is everything after `/rest/v1/`, without limit or offset.
+ */
+export async function catalogRest<T>(path: string, init: RequestInit = CACHE): Promise<T[]> {
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const response = await fetch(`${supabaseBase()}/rest/v1/${path}&limit=${PAGE_SIZE}&offset=${offset}`, {
+      ...init,
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
+    const page = (await response.json()) as T[];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+}
+
+export function catalogRowToDrama(row: CardRow): Drama {
+  const genres = row.genres.map((genre) => genre.name).sort((a, b) => genreRank(a) - genreRank(b));
+  const thumbnail = posterUrl(row.poster_thumbnail_key);
+  return {
+    drama_id: row.id,
+    Title: row.title,
+    Genre: genres.join(", "),
+    Network: row.publisher ?? undefined,
+    "Release Years": row.aired ?? undefined,
+    rating_value: row.rating_value ?? undefined,
+    episodes: row.episodes ?? undefined,
+    watchers: row.watchers ?? undefined,
+    poster_thumbnail_url: thumbnail,
+    poster_original_url: posterUrl(row.poster_original_key),
+    Image: thumbnail,
+  };
+}
 
 /**
  * Popular, well-rated dramas straight from the catalog (not the search API,
@@ -172,16 +224,11 @@ type DiscoveryRow = {
  */
 export const getHomeDiscoveryServer = cache(async (): Promise<Drama[]> => {
   if (IS_MOCK_MODE) return MOCK_DRAMAS;
-  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
+  const base = supabaseBase();
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
-  const posterUrl = (objectKey: string | null) =>
-    objectKey
-      ? `${base}/storage/v1/object/public/drama-posters/${objectKey.split("/").map(encodeURIComponent).join("/")}`
-      : undefined;
   try {
     const url =
-      `${base}/rest/v1/dramas?select=id,title,aired,rating_value,episodes,watchers,publisher,` +
-      `poster_original_key,poster_thumbnail_key,genres(name),keywords(name)` +
+      `${base}/rest/v1/dramas?select=${CARD_COLUMNS},keywords(name)` +
       `&rating_value=gte.${DISCOVERY_MIN_RATING}&watchers=gte.${DISCOVERY_MIN_WATCHERS}` +
       // Extra rows leave room for the adult filter below.
       `&order=watchers.desc&limit=${DISCOVERY_SIZE + 50}`;
@@ -198,25 +245,7 @@ export const getHomeDiscoveryServer = cache(async (): Promise<Drama[]> => {
           !row.keywords.some((keyword) => /nudity/i.test(keyword.name)),
       )
       .slice(0, DISCOVERY_SIZE)
-      .map((row) => {
-        const genres = row.genres
-          .map((genre) => genre.name)
-          .sort((a, b) => genreRank(a) - genreRank(b));
-        const thumbnail = posterUrl(row.poster_thumbnail_key);
-        return {
-          drama_id: row.id,
-          Title: row.title,
-          Genre: genres.join(", "),
-          Network: row.publisher ?? undefined,
-          "Release Years": row.aired ?? undefined,
-          rating_value: row.rating_value ?? undefined,
-          episodes: row.episodes ?? undefined,
-          watchers: row.watchers ?? undefined,
-          poster_thumbnail_url: thumbnail,
-          poster_original_url: posterUrl(row.poster_original_key),
-          Image: thumbnail,
-        } satisfies Drama;
-      });
+      .map(catalogRowToDrama);
   } catch {
     return [];
   }
