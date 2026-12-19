@@ -111,7 +111,7 @@ Measured on a 61-search test set covering titles, typos, actors, genres, moods a
 | Recall@10 | 96.28% |
 | Mean reciprocal rank | 0.992 |
 | Filters, genre detection, personalization | 100% |
-| Regression suite | 42/42 |
+| Regression suite | 59/59 |
 
 On a **held-out set** of 52 searches that no ranking rule was tuned on (expected answers taken from MyDramaList tags and cast billing):
 
@@ -121,7 +121,7 @@ On a **held-out set** of 52 searches that no ranking rule was tuned on (expected
 | Actors (10) | 92.0% | 95.9% | 100% |
 | All (52) | 73.1% | 40.9% | 76.9% |
 
-Trope searches reach P@5 65.6% and R@10 78.0%; similar-drama recommendations P@5 24.0% and R@10 28.8%. The live site scores the same as a local run.
+Trope searches reach P@5 66.7% and R@10 78.9%; similar-drama recommendations P@5 24.0% and R@10 28.8%. The live site scores the same as a local run.
 
 These numbers describe this benchmark, not every possible search. Precision@3 cannot go above 68.3% here, because title and typo searches have a single correct answer. Method, comparisons and limitations: [evaluation report](tests/reports/model_comparison_2026-09-30.md).
 

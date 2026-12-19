@@ -46,6 +46,8 @@ then swap it in (old release kept in `faiss_index.prev/`), together with the Pos
 and poster uploads. Prefer that over rebuilding in place. Current score: **89.10%** (2,130 dramas, 2026-10-29; 87.05% on the earlier 2,081) on the expanded 61-search test set, exact title matching (full
 comparison in `tests/reports/model_comparison_2026-09-30.md`). Re-checked on 2026-12-06 after the
 title-typo fix (issue #7): 89.10% unchanged, held-out P@5 73.1% unchanged, regression suite 42/42.
+Re-checked on 2026-12-19 after the per-word typo rule ("healing romance"): 89.10% unchanged,
+trope P@5 66.7% / R@10 78.9%, held-out P@5 74.6%, regression suite 59/59.
 
 ## Standalone / future scripts (NOT called by `train_pipeline.py`)
 

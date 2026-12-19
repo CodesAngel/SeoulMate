@@ -405,7 +405,59 @@ CASES = [
             params={"title": query, "top_n": 8, "debug": True},
             checks=[has_debug_value("resolved_title", None)],
         )
-        for query in ["ghosts", "school", "detective", "office romance"]
+        for query in ["ghosts", "school", "detective", "office romance", "healing romance"]
+    ],
+    SearchCase(
+        name="misspelled alias 'chiling romance' still resolves",
+        params={"title": "chiling romance", "top_n": 8, "debug": True},
+        checks=[has_debug_value("resolved_title", "Spooky in Love")],
+    ),
+    # Issue #6: soul swap / body swap phrasings.
+    *[
+        SearchCase(
+            name=f"soul swap phrasing {query!r} puts Moon River first",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[title_in_top("Moon River", 1), title_in_top("Alchemy of Souls", 5)],
+        )
+        for query in ["soul exchange", "soul switch"]
+    ],
+    SearchCase(
+        name="'body swap kdrama' keeps Alchemy of Souls (no Drama genre filter)",
+        params={"title": "body swap kdrama", "top_n": 8, "debug": True},
+        checks=[title_in_top("Alchemy of Souls", 5), title_in_top("Mr. Queen", 5)],
+    ),
+    # Issue #4 item 2: both spellings of one actor give the same dramas.
+    *[
+        SearchCase(
+            name=f"actor spelling {query!r} finds the merged credits",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("search_mode", "actor_based")]
+            + [title_in_top(title, 5) for title in expected],
+        )
+        for query, expected in [
+            ("lee joon hyuk", ["City Hunter", "Love Scout"]),
+            ("lee jun hyuk", ["City Hunter", "Love Scout"]),
+            ("kim moo yul", ["Teach You a Lesson", "Juvenile Justice"]),
+            ("kim mu yeol", ["Teach You a Lesson", "Juvenile Justice"]),
+        ]
+    ],
+    # Tropes added 2026-12-08.
+    *[
+        SearchCase(
+            name=f"trope {query!r} ranks {expected}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[any_title_in_top(expected, 3)],
+        )
+        for query, expected in [
+            ("grim reaper", ["Tomorrow", "Guardian: The Lonely and Great God", "Hotel del Luna"]),
+            ("revenge drama", ["The Glory", "Vincenzo", "Taxi Driver"]),
+            ("first love", ["Reply 1997", "First Love Again"]),
+            ("boss and secretary", ["What's Wrong with Secretary Kim", "Business Proposal"]),
+            ("superpower", ["Moving", "Strong Girl Bong Soon"]),
+            ("mind reading", ["I Hear Your Voice", "Pinocchio", "Hello Monster"]),
+            ("dual personality", ["Kill Me, Heal Me", "Hyde, Jekyll, Me"]),
+            ("ghost romance", ["Hotel del Luna", "Oh My Ghost", "The Master's Sun"]),
+        ]
     ],
     SearchCase(
         name="bored vague query uses quality fallback",
