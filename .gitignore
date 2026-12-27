@@ -229,6 +229,7 @@ brag-output*/
 
 # Unused or local-only folders (kept on the PC, not in Git)
 frontend/
+scripts/run_frontend.ps1
 training-new/
 tests/debug/
 tests/reports/*

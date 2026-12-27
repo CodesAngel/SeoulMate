@@ -13,7 +13,6 @@ pip install -r requirements.txt
 For smaller installs:
 
 ```powershell
-pip install -r frontend\requirements.txt
 pip install -r training\requirements.txt
 ```
 
@@ -25,10 +24,10 @@ Start the backend:
 .\scripts\run_backend.ps1
 ```
 
-Start the frontend in a second terminal:
+Start the website in a second terminal:
 
 ```powershell
-.\scripts\run_frontend.ps1
+.\scripts\run_web_frontend.ps1
 ```
 
 ## Common Checks
@@ -36,7 +35,7 @@ Start the frontend in a second terminal:
 Compile Python files:
 
 ```powershell
-python -m compileall backend frontend training tests
+python -m compileall backend training tests
 ```
 
 Run offline generated-index validation:

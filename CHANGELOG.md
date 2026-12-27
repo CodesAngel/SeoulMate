@@ -32,6 +32,7 @@ Important project history reconstructed from Git commits and project documentati
 - The drama detail lookup uses an index built at startup instead of scanning every drama.
 - Tests: community 7, library 9, API guards 9.
 - Repo cleanup: the old Streamlit app (`frontend/`), the unused `training-new/` experiment, design mockups, debug scripts and generated test reports are no longer in Git (`.gitignore`). The evaluation report linked from the README stays. Streamlit removed from `requirements.txt`.
+- New `SECURITY.md` (report security problems privately through GitHub), `CODE_OF_CONDUCT.md` and a "Search problem" issue template. Removed the old Streamlit steps from CONTRIBUTING, the quick start guide and the website README.
 
 ### People pages for actors, directors and writers
 

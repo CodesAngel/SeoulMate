@@ -12,7 +12,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-`requirements.txt` includes the runtime, training and Streamlit dependencies. A server that only runs the API can use `backend/requirements-server.txt` instead (install CPU PyTorch first, as the file explains).
+`requirements.txt` includes the runtime and training dependencies. A server that only runs the API can use `backend/requirements-server.txt` instead (install CPU PyTorch first, as the file explains).
 
 If `training/faiss_index/` is missing, build it from `data/final/kdrama_dataset.csv` with the existing model (see [Index rebuilding](#index-rebuilding)).
 
@@ -64,13 +64,7 @@ Start the backend:
 .\scripts\run_backend.ps1
 ```
 
-The default API is `http://127.0.0.1:8001`; interactive API documentation is at `/docs`. In another terminal, start the internal Streamlit interface:
-
-```powershell
-.\scripts\run_frontend.ps1
-```
-
-The default internal frontend is `http://localhost:8501`.
+The default API is `http://127.0.0.1:8001`; interactive API documentation is at `/docs`.
 
 Start the Next.js website in another terminal (it installs npm packages on first run):
 
@@ -85,13 +79,12 @@ More settings are in [frontend-web/README.md](../../frontend-web/README.md).
 | Website | http://localhost:3000 |
 | API | http://127.0.0.1:8001 |
 | API documentation | http://127.0.0.1:8001/docs |
-| Streamlit (internal) | http://localhost:8501 |
 | Supabase Studio | http://127.0.0.1:54323 |
 | Local email inbox (Mailpit) | http://127.0.0.1:54324 |
 
 ## Stop local services
 
-Press `Ctrl+C` in each terminal running the backend, Next.js or Streamlit. If the backend terminal is gone but port 8001 is still taken, stop its process:
+Press `Ctrl+C` in each terminal running the backend or Next.js. If the backend terminal is gone but port 8001 is still taken, stop its process:
 
 ```powershell
 Get-NetTCPConnection -LocalPort 8001 -State Listen |
