@@ -1,5 +1,4 @@
 # SeoulMate combined runtime/training requirements.
-# For a smaller UI-only install, use frontend/requirements.txt.
 # For training-only install, use training/requirements.txt.
 
 fastapi>=0.141.0,<1.0
@@ -13,7 +12,6 @@ alembic>=1.16,<2.0
 psycopg[binary]>=3.2,<4.0
 PyJWT[crypto]>=2.10,<3.0
 
-streamlit>=1.50.0,<2.0
 requests==2.31.0
 
 pandas>=2.3.0,<3.0

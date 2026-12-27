@@ -59,12 +59,10 @@ Use these ownership rules:
 | --- | --- |
 | API and recommendation runtime | `backend/` |
 | Ranking priors and generated indexes | `backend/ranking/` |
-| Streamlit interface | `frontend/` |
 | Training and FAISS index generation | `training/` |
 | Final dataset | `data/final/` |
 | Scraping utilities | `scrapers/` |
 | Accuracy and ranking evaluation | `tests/evaluation/`, `tests/ranking/` |
-| Debug helpers | `tests/debug/` |
 | Historical notes | `docs/archived/` or `tests/docs/` |
 
 ## Changelog Rules
