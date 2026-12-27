@@ -1359,6 +1359,41 @@ def match_tropes(query: str):
     return matches
 
 
+def ranking_genres(genres, matched_tags=(), matched_tropes=()):
+    """Genres to filter the candidates by (ranking still sees every detected genre).
+
+    Next to another genre, "drama" is the format noun ("long family drama"), and as an
+    OR filter the Drama genre lets most of the catalog back in. It is kept when a tag
+    or trope matched: those searches add the tagged dramas to the genre's, and broad
+    tags such as "doctor" (supporting characters too) need the wide pool to rank well.
+    """
+    genres = list(genres or [])
+    if len(genres) > 1 and not matched_tags and not matched_tropes:
+        genres = [g for g in genres if g.lower() != "drama"] or genres
+    return genres
+
+
+def drama_episodes(drama):
+    try:
+        return int(float(drama.get("episodes", 0) or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def length_prior_titles(candidates, term, limit=40):
+    """Long or short dramas among the candidates, most watched first ("long family
+    drama" wants long Family dramas, not the curated list of long historical epics)."""
+    words = set(re.findall(r"[a-z]+", term.lower()))
+    if "long" in words:
+        pool = [d for d in candidates if drama_episodes(d) >= 30]
+    elif "short" in words:
+        pool = [d for d in candidates if 0 < drama_episodes(d) <= 12]
+    else:
+        return None
+    pool.sort(key=lambda d: float(str(d.get("watchers", 0) or 0).replace(",", "") or 0), reverse=True)
+    return [d["Title"] for d in pool[:limit]]
+
+
 def weighted_overlap(seed_terms, candidate_terms, idf, seed_total):
     """Share of the seed's terms (weighted by rarity, IDF) that the candidate also has."""
     if seed_total <= 0:
@@ -1948,7 +1983,7 @@ def recommend(
         # Skip to search with exact match prioritized
     else:
         # Apply detected genres as filters if no explicit genre filter provided
-        detected_genres = entities.get("genres", [])
+        detected_genres = ranking_genres(entities.get("genres", []), matched_tags, matched_tropes)
         detected_actors = entities.get("actors", [])
         detected_themes = entities.get("themes", [])
 
@@ -1973,6 +2008,15 @@ def recommend(
 
     # Define these outside the else block for later use
     detected_genres = entities.get("genres", [])
+    # A specific genre filtered the candidates (not just the broad Drama genre).
+    filter_genres = ranking_genres(detected_genres, matched_tags, matched_tropes)
+    genre_filter_active = (
+        not title_resolution_match
+        and any(g.lower() != "drama" for g in filter_genres)
+        and not genre
+        and not entities.get("themes")
+        and not is_similar_query
+    )
     detected_actors = entities.get("actors", [])
 
     # Apply detected actors as filters (search in Cast field)
@@ -2635,6 +2679,9 @@ def recommend(
         extra_boost = PRIOR_WEIGHTS.get(f"{category}_prior", 1.45)
         if category in SPECIFIC_EXTRA_PRIOR_CATEGORIES:
             extra_boost = PRIOR_WEIGHTS.get(f"{category}_prior", 1.85)
+        if category == "episode_count" and genre_filter_active:
+            # The curated length lists span all genres; inside a genre, rank its own dramas.
+            prior_titles = length_prior_titles(filtered_metadata, term) or prior_titles
         add_prior_title_boosts(
             combined_scores,
             filtered_metadata,

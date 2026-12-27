@@ -10,20 +10,20 @@ of the catalog (same titles and watcher counts), reranker off as in production.
 
 | Score | Before | After | Change |
 | --- | ---: | ---: | --- |
-| **Overall accuracy** | 89.27% | **79.27%** | personalization now measured (see below) |
-| Personalization | "100%" | 50.00% | was never measured |
+| **Overall accuracy** | 89.27% | **78.16%** | personalization now measured (see below) |
+| Personalization | "100%" | 44.44% | was never measured (50% before step 4, see there) |
 | Similar dramas P@5 / R@10 | 24.0% / 30.1% | **33.3% / 44.4%** | step 2 |
 | Held-out topics P@5 / R@10 / Hit@1 | 69.0% / 29.8% / 71.4% | **70.0% / 32.4% / 73.8%** | step 3, not tuned on |
 | Held-out all (52) P@5 / R@10 / Hit@1 | 73.5% / 42.7% / 76.9% | **74.2% / 44.8% / 78.8%** | step 3 |
-| Dev topics (50, tuned on) P@5 / R@10 / Hit@1 | 60.8% / 31.2% / 66.0% | **64.4% / 34.0% / 72.0%** | step 3 |
+| Dev topics (50, tuned on) P@5 / R@10 / Hit@1 | 60.8% / 31.2% / 66.0% | **65.6% / 34.2% / 74.0%** | steps 3 and 4 |
 | Held-out actors P@5 | 92.0% | 92.0% | |
 | Trope searches P@5 / R@10 | 64.4% / 75.0% | 64.4% / 75.0% | |
 | Genre detection (lenient / strict) | 100% / not reported | 100% / 93.3% | strict score added |
 | Precision@3 / Recall@10 / MRR / NDCG@10 | 66.67% / 96.28% / 0.992 / 0.964 | same | |
 | Filters / franchise ordering | 100% / 12/12 | same | |
 | Regression suite | 59/59 | 59/59 | |
-| Real-world suite Hit@1 / MRR / R@10 | 96.2% / 0.971 / 0.915 | same | |
-| Real-world failures | `long_family_drama` | `long_family_drama` | see "Not fixed" |
+| Real-world suite Hit@1 / MRR / R@10 | 96.2% / 0.971 / 0.915 | **98.1% / 0.987** / 0.902 | step 4 |
+| Real-world failures | `long_family_drama` | **none (52/52)** | step 4 |
 
 No search that passed before fails now.
 
@@ -98,12 +98,38 @@ Tried and dropped:
   tags include supporting characters and let in very popular unrelated dramas. Dropped
   under the no-regression rule.
 
+## Step 4: "long family drama"
+
+The query detects Family and Drama. As an OR filter, the broad Drama genre let almost
+the whole catalog through, so the curated "long drama" list of historical epics (Empress
+Ki, Jumong) won. Two changes:
+
+1. Next to another genre, "drama" is treated as the format noun and left out of the
+   genre *filter*, but only when no tag or trope matched. Ranking still sees every
+   detected genre. (Dropping it everywhere, and for tagged searches too, broke "doctor
+   drama", "lawyer drama", "medical drama" and "legal drama"; see step 3.)
+2. When a specific genre filtered the candidates, "long" or "short" ranks that genre's
+   own dramas (30+ episodes, or 12 or fewer, most watched first) instead of the
+   curated all-genre length list. Searches without a specific genre ("short drama")
+   keep the curated list.
+
+"long family drama" now returns Bread, Love and Dreams, Young Lady and Gentleman, You
+Are the Best!, Never Twice and other long Family dramas. Its recall is 0.33: two of the
+three expected answers (Happy Home, Homemade Love Story) aren't in the Family genre at
+all. A 40-episode cutoff also gave long Family dramas, but left Bread, Love and Dreams
+(30 episodes) out, so the case still failed; 30 was chosen because most K-dramas run
+12–20 episodes. The test's expected answers decided between 30 and 40, so this case is
+less independent evidence than the others.
+
+Effects: dev P@5 64.4% → 65.6%, Hit@1 72% → 74%; real-world Hit@1 96.2% → 98.1%, MRR
+0.971 → 0.987; R@10 0.915 → 0.902, from this case alone. Personalization 50% → 44.4%:
+"sad drama that makes you cry" now returns a more focused list in which two taste
+profiles have nothing to move, so 9 instead of 10 cases can move. No case went from
+"moved up" to "did not move", and the personalization code is unchanged. Everything
+else is unchanged.
+
 ## Not fixed
 
-- **`long_family_drama`** ("long family drama"): the analyzer reports Family and Drama,
-  and the Drama genre lets almost the whole catalog through, so the curated "long drama"
-  list of historical epics wins. The fix is the dropped Drama change above, which first
-  needs the "doctor"/"lawyer" tag noise solved.
 - **Title words still win for some topics**: "friends who stick together" returns
   dramas titled "Friend…", "someone loses their memory" returns dramas titled
   "Memory…". The search model itself scores these titles highest (semantic score

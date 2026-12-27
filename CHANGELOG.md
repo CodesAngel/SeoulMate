@@ -5,10 +5,11 @@ Important project history reconstructed from Git commits and project documentati
 ## [Unreleased]
 
 ### Honest search benchmark and better similar-drama and topic results
-- The personalization test never measured anything: it called the API without signing in, so every request was refused and it compared two identical lists, scoring 100%. `tests/evaluation/evaluate_personalization.py` now signs in as test profiles and checks whether their favourite genre moves up; it scores 50%. The overall accuracy drops from 89.27% to 79.27% for that reason alone.
+- The personalization test never measured anything: it called the API without signing in, so every request was refused and it compared two identical lists, scoring 100%. `tests/evaluation/evaluate_personalization.py` now signs in as test profiles and checks whether their favourite genre moves up; it scores 44%. That is the main reason the overall accuracy drops from 89.27% to 78.16%.
 - The accuracy test counts failed or empty searches as misses, gives every request a timeout and also reports a strict genre-detection score (93.3%).
 - "Dramas like X" weight shared MyDramaList tags by how near the top of both dramas' tag lists they sit and lean less on popularity: P@5 24.0% → 33.3%, R@10 30.1% → 44.4%.
 - A genre word in a search no longer filters out dramas carrying a tag the search also names ("a curse on the family" returned dramas titled "Family"). Held-out topics: P@5 69.0% → 70.0%, R@10 29.8% → 32.4%, Hit@1 71.4% → 73.8%.
+- "long family drama" returns long Family dramas instead of long historical epics: next to another genre, "drama" no longer widens the genre filter to most of the catalog (unless a tag matched), and "long"/"short" rank the named genre's own dramas by episode count. All 52 real-world searches pass.
 - New 50-search dev set (`tests/evaluation/dev_queries.json`) to tune ranking on, so the held-out set stays untouched. Details and what was tried: `tests/reports/search_quality_2026-12-27.md`.
 
 ### Fixes from a full code review
