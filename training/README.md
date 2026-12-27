@@ -35,6 +35,23 @@ What `backend/app.py` loads (via `TRAINING_DIR = training/`), as of 2026-10-01:
 | FAISS index + metadata | `faiss_index/` | Built by step 3 from `data/final/kdrama_dataset.csv` — 2,130 dramas |
 | Previous index (rollback) | `faiss_index.bak/` | Old 1,922-drama index; swap folder names to roll back |
 
+### Which model folders are used
+
+The backend and `scripts/update_catalog.py` choose models by one rule (`backend/model_paths.py`):
+
+- **Bi-encoder:** `SEOULMATE_BI_ENCODER` if set; otherwise the model that built the index (from
+  `faiss_index/build_info.json`, matched by folder name); otherwise `bi_encoder` in
+  `models/active_models.json`; otherwise the first model folder, sorted, without "cross" in its name.
+  Queries are always embedded with the model that built the index.
+- **Cross-encoder:** `SEOULMATE_CROSS_ENCODER`, then `cross_encoder` in `models/active_models.json`,
+  then the first folder with "cross" in its name.
+
+`train_pipeline.py` records what it trains in `models/active_models.json`. `--mode full` trains
+`models/sbert-kdrama-finetuned/` and builds the index with it, so the backend uses the new model
+as soon as that index is live. `--mode fine-tune` alone only records the new model: run
+`--mode build-index` next, which builds the index with the recorded model. A new reranker
+(`models/cross-enc-finetuned/`) is recorded after `train-reranker` or a full run.
+
 To pick up new data, only the index needs rebuilding (`--mode build-index`); the models don't need
 retraining unless accuracy drops. Back up `faiss_index/` first — step 3 overwrites it in place —
 and re-run `tests/evaluation/evaluate_accuracy.py` afterwards.

@@ -413,6 +413,7 @@ export async function saveMyRating(
   const response = await apiRequest<{
     item: RatingEntry;
     watchlist_item: WatchlistEntry;
+    added_to_watchlist?: boolean;
   }>(`/me/ratings/${dramaId}`, {
     method: "PUT",
     headers: bearerHeaders(accessToken),
@@ -421,10 +422,11 @@ export async function saveMyRating(
   return {
     item: ratingEntrySchema.parse(response.item),
     watchlist_item: watchlistEntrySchema.parse(response.watchlist_item),
+    added_to_watchlist: response.added_to_watchlist === true,
   };
 }
 
-export function logInteraction(input: {
+export async function logInteraction(input: {
   userId: string;
   sessionId: string;
   dramaTitle: string;
@@ -433,9 +435,12 @@ export function logInteraction(input: {
   searchId?: string;
 }) {
   if (IS_MOCK_MODE) return Promise.resolve({ status: "mocked" });
+  // An account ID is only accepted with that account's token; guests send their viewer ID.
+  const headers = input.userId.startsWith("viewer_") ? {} : await sessionHeaders();
   return apiRequest<{ status: string }>("/analytics/interaction", {
     method: "POST",
     keepalive: true,
+    headers,
     body: JSON.stringify({
       user_id: input.userId,
       session_id: input.sessionId,

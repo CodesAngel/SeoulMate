@@ -36,6 +36,7 @@ from analytics import get_tracker
 from user_profile import get_profile_manager
 from personalization import get_personalization_engine
 from database.models import Drama
+from model_paths import folder_name, index_model_name, select_bi_encoder, select_cross_encoder
 from database.session import SessionLocal
 from database.settings import get_database_settings, storage_url
 from auth import AuthenticatedUser, optional_user, require_user
@@ -92,38 +93,35 @@ app.include_router(wrapped_router)
 # ======================================================
 print("Stage 1: Loading models and FAISS index...")
 
-# Try to load a fine-tuned bi-encoder first, fallback to pretrained. Model folder
-# names vary across training trees (e.g. sbert-finetuned-full, e5-kdrama-finetuned),
-# so any subfolder that isn't a cross-encoder/reranker folder is treated as the
-# bi-encoder candidate.
-model_subdirs = (
-    sorted(
-        d
-        for d in os.listdir(MODEL_DIR)
-        if not d.startswith(".")  # skip HF cache dirs like .locks
-        and os.path.isfile(os.path.join(MODEL_DIR, d, "config.json"))
-    )
-    if os.path.exists(MODEL_DIR)
-    else []
-)
-finetuned_models = [d for d in model_subdirs if "cross" not in d.lower()]
-cross_encoder_dirs = [d for d in model_subdirs if "cross" in d.lower()]
+# The bi-encoder must be the model that built the FAISS index, and a newly trained
+# model is only used once chosen on purpose: see backend/model_paths.py for the order
+# (SEOULMATE_BI_ENCODER, the index's build_info.json, training/models/active_models.json,
+# then the first model folder).
+selected_bi_encoder, bi_encoder_reason = select_bi_encoder(MODEL_DIR, INDEX_DIR)
+selected_cross_encoder, cross_encoder_reason = select_cross_encoder(MODEL_DIR)
 
 # Using fine-tuned cross-encoder trained on K-drama data, if present.
 CROSS_ENCODER_MODEL = (
-    os.path.join(MODEL_DIR, cross_encoder_dirs[0])
-    if cross_encoder_dirs
+    str(selected_cross_encoder)
+    if selected_cross_encoder
     else str(TRAINING_DIR / "models" / "cross-enc-excellent")
 )
 
-if finetuned_models:
-    model_path = os.path.join(MODEL_DIR, finetuned_models[0])
-    print(f"Loading fine-tuned bi-encoder from: {model_path}")
+if selected_bi_encoder:
+    model_path = str(selected_bi_encoder)
+    print(f"Loading fine-tuned bi-encoder from: {model_path} ({bi_encoder_reason})")
     model = SentenceTransformer(model_path)
 else:
     model_path = MODEL_NAME
     print(f"No fine-tuned model found, using pretrained: {MODEL_NAME}")
     model = SentenceTransformer(MODEL_NAME, cache_folder=MODEL_DIR)
+
+index_built_with = index_model_name(INDEX_DIR)
+if index_built_with and index_built_with != folder_name(model_path):
+    print(
+        f"WARNING: the index was built with '{index_built_with}' but queries use "
+        f"'{folder_name(model_path)}'; results will be poor until the index is rebuilt."
+    )
 
 # E5 models expect "query: "/"passage: " prefixes on input text for correct
 # asymmetric retrieval; MPNet and other non-E5 models don't use this convention.
@@ -234,6 +232,7 @@ print("✓ Query analyzer and analytics tracker initialized.")
 # ======================================================
 try:
     print("Stage 2: Loading cross-encoder reranker...")
+    print(f"   {CROSS_ENCODER_MODEL} ({cross_encoder_reason})")
     reranker = CrossEncoder(CROSS_ENCODER_MODEL)
     use_reranker = True
     print("Cross-encoder reranker loaded successfully.")
@@ -1116,6 +1115,36 @@ def build_similarity_features(dramas):
 SPECIAL_TITLES = {m["Title"] for m in metadata if is_special_or_meta_title(m)}
 
 
+# MyDramaList lists a drama's most defining tags first, so a tag near the top of both
+# dramas' lists says more about similarity than one far down either list.
+TAG_POSITION_DECAY = 0.1
+
+
+def tag_position_weights(drama):
+    tags = [t.strip().lower() for t in str(drama.get("keywords", "") or "").split(",") if t.strip()]
+    tags = [t for t in tags if t not in FORMAT_KEYWORDS]
+    weights = {}
+    for rank, tag in enumerate(tags):
+        weights.setdefault(tag, 1.0 / (1.0 + TAG_POSITION_DECAY * rank))
+    return weights
+
+
+SIM_TAG_WEIGHTS = {m["Title"]: tag_position_weights(m) for m in metadata}
+
+
+def tag_position_overlap(seed_weights, candidate_weights):
+    """Rarity- and position-weighted share of the seed's tags the candidate also has (1.0 for itself)."""
+    total = sum(KEYWORD_IDF.get(t, 0.0) * w * w for t, w in seed_weights.items())
+    if total <= 0:
+        return 0.0
+    shared = sum(
+        KEYWORD_IDF.get(t, 0.0) * w * candidate_weights[t]
+        for t, w in seed_weights.items()
+        if t in candidate_weights
+    )
+    return shared / total
+
+
 def tag_centrality_score(drama, tags, scale=5):
     """Watchers, discounted by how far down the drama's tag list the tag sits.
 
@@ -1223,11 +1252,11 @@ TAG_PRIORS = build_tag_priors(metadata)
 TAG_PHRASES = list(TAG_PRIORS)
 TAG_PHRASE_VECTORS = model.encode(TAG_PHRASES, normalize_embeddings=True, show_progress_bar=False)
 # Word groups of the query are compared with tag phrases (a whole sentence
-# dilutes the topic word). 0.85 was chosen on tuning queries only: it keeps
-# "zombie" -> "zombies" (0.96) and drops "royal" -> "royalty" (0.83, pulled in
-# modern-day royals), "strong female" -> "physically strong" (0.80) and
-# "dark" -> "dark fiction" (0.79).
-SEMANTIC_TAG_THRESHOLD = 0.85
+# dilutes the topic word). Chosen on tuning queries only: it keeps
+# "zombie" -> "zombies" (0.96) and "falsely accused" -> "wrongfully accused" (0.84),
+# and drops "royal" -> "royalty" (0.83, pulled in modern-day royals),
+# "strong female" -> "physically strong" (0.80) and "dark" -> "dark fiction" (0.79).
+SEMANTIC_TAG_THRESHOLD = 0.84
 QUERY_FILLER_WORDS = {
     "a", "an", "the", "and", "or", "with", "about", "of", "in", "on", "to", "for", "is",
     "are", "who", "what", "that", "i", "me", "my", "some", "something", "like", "want",
@@ -1330,6 +1359,49 @@ def match_tropes(query: str):
     return matches
 
 
+PERSONALIZATION_POOL_FACTOR = 2
+# A genre on 5% of the catalog or fewer counts fully; Drama (on most dramas) little.
+_FULL_RARITY_IDF = math.log(20)
+get_personalization_engine().genre_rarity = {
+    genre: min(1.0, max(idf, 0.0) / _FULL_RARITY_IDF) for genre, idf in GENRE_IDF.items()
+}
+
+
+def ranking_genres(genres, matched_tags=(), matched_tropes=()):
+    """Genres to filter the candidates by (ranking still sees every detected genre).
+
+    Next to another genre, "drama" is the format noun ("long family drama"), and as an
+    OR filter the Drama genre lets most of the catalog back in. It is kept when a tag
+    or trope matched: those searches add the tagged dramas to the genre's, and broad
+    tags such as "doctor" (supporting characters too) need the wide pool to rank well.
+    """
+    genres = list(genres or [])
+    if len(genres) > 1 and not matched_tags and not matched_tropes:
+        genres = [g for g in genres if g.lower() != "drama"] or genres
+    return genres
+
+
+def drama_episodes(drama):
+    try:
+        return int(float(drama.get("episodes", 0) or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def length_prior_titles(candidates, term, limit=40):
+    """Long or short dramas among the candidates, most watched first ("long family
+    drama" wants long Family dramas, not the curated list of long historical epics)."""
+    words = set(re.findall(r"[a-z]+", term.lower()))
+    if "long" in words:
+        pool = [d for d in candidates if drama_episodes(d) >= 30]
+    elif "short" in words:
+        pool = [d for d in candidates if 0 < drama_episodes(d) <= 12]
+    else:
+        return None
+    pool.sort(key=lambda d: float(str(d.get("watchers", 0) or 0).replace(",", "") or 0), reverse=True)
+    return [d["Title"] for d in pool[:limit]]
+
+
 def weighted_overlap(seed_terms, candidate_terms, idf, seed_total):
     """Share of the seed's terms (weighted by rarity, IDF) that the candidate also has."""
     if seed_total <= 0:
@@ -1340,24 +1412,25 @@ def weighted_overlap(seed_terms, candidate_terms, idf, seed_total):
 def seed_similarity_scorer(seed_drama):
     """Return score(candidate, semantic_score) for one seed drama.
 
-    Rare shared genres/keywords count more than common ones ('Cooking' vs 'Drama').
-    Weights were tuned on SIMILAR_TEST_CASES in tests/evaluation/evaluate_accuracy.py;
+    Rare shared genres/tags count more than common ones ('Cooking' vs 'Drama'), and tags
+    near the top of both dramas' MyDramaList tag lists count more than tags far down.
+    Weights were tuned on the first 8 SIMILAR_TEST_CASES in
+    tests/evaluation/evaluate_accuracy.py and checked on the other 7 (December 2026);
+    the stored description vectors, shared director or cast and a light/dark mood
+    check were tried and added nothing.
     popularity (in SIM_PRIOR) is kept modest because a higher weight floods unrelated
     lists with the same hit dramas.
     """
     seed_genres = SIM_GENRES.get(seed_drama["Title"]) or split_metadata_terms(seed_drama.get("Genre", ""))
-    seed_keywords = SIM_KEYWORDS.get(seed_drama["Title"]) or (
-        split_metadata_terms(seed_drama.get("keywords", "")) - FORMAT_KEYWORDS
-    )
+    seed_tags = SIM_TAG_WEIGHTS.get(seed_drama["Title"]) or tag_position_weights(seed_drama)
     genre_total = sum(GENRE_IDF.get(t, 0.0) for t in seed_genres)
-    keyword_total = sum(KEYWORD_IDF.get(t, 0.0) for t in seed_keywords)
 
     def score(candidate, semantic_score=0.0):
         title = candidate["Title"]
         return (
-            weighted_overlap(seed_genres, SIM_GENRES.get(title, set()), GENRE_IDF, genre_total)
-            + 2.0 * weighted_overlap(seed_keywords, SIM_KEYWORDS.get(title, set()), KEYWORD_IDF, keyword_total)
-            + 2.0 * semantic_score
+            0.5 * weighted_overlap(seed_genres, SIM_GENRES.get(title, set()), GENRE_IDF, genre_total)
+            + tag_position_overlap(seed_tags, SIM_TAG_WEIGHTS.get(title, {}))
+            + 0.5 * semantic_score
             + SIM_PRIOR.get(title, 0.0)
         )
 
@@ -1752,6 +1825,7 @@ def recommend(
     debug=False,
     user_id=None,  # NEW: For analytics tracking
     session_id=None,  # NEW: For session tracking
+    personalize=False,  # Only for a signed-in user's own account (set by the endpoint)
 ):
     """
     Stage-based pipeline with Phase 1 enhancements:
@@ -1797,7 +1871,7 @@ def recommend(
         debug_info["resolved_source"] = f"similar_phrase:{extracted_source}"
 
     # Visitors without a saved taste profile get the same results as anyone, so they share the cache.
-    personalized = bool(user_id) and _has_profile(user_id)
+    personalized = personalize and bool(user_id) and _has_profile(user_id)
     search_filters = {
         "genre": genre,
         "director": director,
@@ -1917,16 +1991,20 @@ def recommend(
         # Skip to search with exact match prioritized
     else:
         # Apply detected genres as filters if no explicit genre filter provided
-        detected_genres = entities.get("genres", [])
+        detected_genres = ranking_genres(entities.get("genres", []), matched_tags, matched_tropes)
         detected_actors = entities.get("actors", [])
         detected_themes = entities.get("themes", [])
 
         if detected_genres and not genre and not detected_themes and not is_similar_query:
             # Filter by detected genres (OR logic - match any detected genre)
+            # Dramas carrying a tag or trope the query also names stay in even outside
+            # the genre: "a curse on the family" keeps cursed dramas that aren't Family.
+            tagged_titles = {t for _, _, titles in matched_tags + matched_tropes for t in titles}
             filtered_metadata = [
                 r
                 for r in filtered_metadata
-                if any(drama_matches_detected_genre(r, g) for g in detected_genres)
+                if r["Title"] in tagged_titles
+                or any(drama_matches_detected_genre(r, g) for g in detected_genres)
             ]
             print(
                 f"🎯 Genre filtering applied: {len(filtered_metadata)} dramas match genres {detected_genres}"
@@ -1938,6 +2016,15 @@ def recommend(
 
     # Define these outside the else block for later use
     detected_genres = entities.get("genres", [])
+    # A specific genre filtered the candidates (not just the broad Drama genre).
+    filter_genres = ranking_genres(detected_genres, matched_tags, matched_tropes)
+    genre_filter_active = (
+        not title_resolution_match
+        and any(g.lower() != "drama" for g in filter_genres)
+        and not genre
+        and not entities.get("themes")
+        and not is_similar_query
+    )
     detected_actors = entities.get("actors", [])
 
     # Apply detected actors as filters (search in Cast field)
@@ -2600,6 +2687,9 @@ def recommend(
         extra_boost = PRIOR_WEIGHTS.get(f"{category}_prior", 1.45)
         if category in SPECIFIC_EXTRA_PRIOR_CATEGORIES:
             extra_boost = PRIOR_WEIGHTS.get(f"{category}_prior", 1.85)
+        if category == "episode_count" and genre_filter_active:
+            # The curated length lists span all genres; inside a genre, rank its own dramas.
+            prior_titles = length_prior_titles(filtered_metadata, term) or prior_titles
         add_prior_title_boosts(
             combined_scores,
             filtered_metadata,
@@ -2755,9 +2845,14 @@ def recommend(
 
     # ---- EXACT TITLE INJECTION ----
     # If query matches a title exactly or closely, ensure it's at the top
+    # Only titles that passed the explicit filters (genre, year, rating, ...) may be
+    # pinned to the top; a filtered-out title must not come back at rank 1.
+    allowed_record_ids = {id(record) for record in filtered_metadata}
     exact_match = next(
         (m for m in metadata if m["Title"].lower() == title.lower()), None
     )
+    if exact_match and id(exact_match) not in allowed_record_ids:
+        exact_match = None
     if exact_match and not title_similarity_mode:
         # Remove from current position if exists, then prepend
         filtered = [r for r in filtered if r["Title"] != exact_match["Title"]]
@@ -2769,6 +2864,8 @@ def recommend(
     if not resolved_match and not exact_match and intent not in skip_fuzzy_intents:
         resolved_match = drama
 
+    if resolved_match and id(resolved_match) not in allowed_record_ids:
+        resolved_match = None
     if resolved_match and not title_similarity_mode:
         filtered = [r for r in filtered if r["Title"] != resolved_match["Title"]]
         filtered.insert(0, resolved_match)
@@ -2862,7 +2959,12 @@ def recommend(
         filtered = fixed_head + shuffle_pool + filtered[quality_pool_size:]
         print(f"Applied browse refresh diversification: refresh={refresh}")
 
-    top_results = filtered[:top_n]
+    # Copies: personalization and debug write per-request fields onto results,
+    # and the records in `filtered` are the shared catalog dicts.
+    # A signed-in user's taste may lift a good match from just below the cut, so
+    # personalization sees more candidates and the list is cut to top_n after it.
+    pool_size = top_n * PERSONALIZATION_POOL_FACTOR if personalized else top_n
+    top_results = [dict(result) for result in filtered[:pool_size]]
 
     query_alias = title.lower().strip()
     canonical_alias_title = TITLE_ALIASES.get(query_alias)
@@ -2979,6 +3081,7 @@ def recommend(
             print(f"Warning: Personalization failed: {e}")
             # Continue with non-personalized results
             personalization_info = {"applied": False}
+    top_results = top_results[:top_n]
 
     if debug:
         for rank, result in enumerate(top_results, 1):
@@ -3237,6 +3340,10 @@ def get_recommendations(
         current_user is None or str(current_user.id) != user_id
     ):
         user_id = None
+    # Taste profiles belong to accounts: never personalize (or reveal a profile) without its token.
+    personalize = bool(
+        user_id and current_user is not None and str(current_user.id) == user_id
+    )
     # Generate session ID if not provided
     if user_id and not session_id:
         import uuid
@@ -3265,6 +3372,7 @@ def get_recommendations(
         debug=debug,
         user_id=user_id,
         session_id=session_id,
+        personalize=personalize,
     )
 
 
@@ -3298,7 +3406,10 @@ class InteractionRequest(BaseModel):
 
 
 @app.post("/analytics/interaction", tags=["Analytics"])
-def log_interaction(request: InteractionRequest):
+def log_interaction(
+    request: InteractionRequest,
+    current_user: AuthenticatedUser | None = Depends(optional_user),
+):
     """
     Log user interaction with a drama
     Used for:
@@ -3306,6 +3417,11 @@ def log_interaction(request: InteractionRequest):
     - Implicit feedback
     - Recommendation improvement
     """
+    # Guests log under their anonymous viewer id; an account id needs that account's token.
+    if _is_uuid(request.user_id) and (
+        current_user is None or str(current_user.id) != request.user_id
+    ):
+        raise HTTPException(status_code=403, detail="Not allowed for this user")
     try:
         analytics_tracker.log_interaction(
             user_id=request.user_id,

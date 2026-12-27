@@ -107,7 +107,8 @@ export function DramaDetail({
 
   const drama = dramaQuery.data;
   const persistedRating = drama ? getRating(drama) : undefined;
-  const currentRating = ratingScore ?? (persistedRating ?? 9);
+  // 0 = not rated yet: no stars are filled until the user picks a score.
+  const currentRating = ratingScore ?? persistedRating ?? 0;
 
   const ratingMutation = useMutation({
     mutationFn: async (score: number) => {

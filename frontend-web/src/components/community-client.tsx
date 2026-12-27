@@ -1,7 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { deleteCommunityPost, getCommunityPosts } from "@/lib/api";
-import type { CommunityPostsResponse, PostType } from "@/lib/types";
+import type { CommunityDrama, CommunityPostsResponse, PostType } from "@/lib/types";
 import { CommunityPostCard } from "@/components/community-post-card";
 import { CommunitySkeleton } from "@/components/community-skeleton";
 
@@ -38,7 +38,10 @@ export function CommunityClient({ initialPosts }: { initialPosts?: CommunityPost
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedDramaId, setSelectedDramaId] = useState<string>(initialDrama);
-  const [page, setPage] = useState(1);
+  // Dramas linked to the posts seen so far: the filter offers real catalog dramas.
+  const [knownDramas, setKnownDramas] = useState<Map<number, CommunityDrama>>(() =>
+    collectDramas(new Map(), initialPosts ? [initialPosts] : []),
+  );
 
   // Map activeTab to filters
   const sortParam: "trending" | "recent" = activeTab === "recent" ? "recent" : "trending";
@@ -49,6 +52,7 @@ export function CommunityClient({ initialPosts }: { initialPosts?: CommunityPost
       ? "recommendation"
       : undefined;
 
+  const isDefaultView = activeTab === "trending" && !searchQuery && !selectedDramaId;
   const {
     data,
     isLoading,
@@ -56,20 +60,18 @@ export function CommunityClient({ initialPosts }: { initialPosts?: CommunityPost
     error,
     refetch,
     isFetching,
-  } = useQuery({
-    queryKey: [
-      "community-feed",
-      activeTab,
-      searchQuery,
-      selectedDramaId,
-      page,
-      user?.id,
-    ],
-    queryFn: async ({ signal }) => {
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["community-feed", activeTab, searchQuery, selectedDramaId, user?.id],
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.page + 1 : undefined),
+    queryFn: async ({ signal, pageParam }) => {
       const token = user ? await getAccessToken() : null;
       return getCommunityPosts(
         {
-          page,
+          page: pageParam,
           limit: 10,
           post_type: postTypeParam,
           search: searchQuery || undefined,
@@ -83,20 +85,23 @@ export function CommunityClient({ initialPosts }: { initialPosts?: CommunityPost
     staleTime: 1000 * 60 * 2,
     // Server-rendered first page, only for the default view it was fetched for.
     placeholderData:
-      activeTab === "trending" && !searchQuery && !selectedDramaId && page === 1
-        ? initialPosts
-        : undefined,
+      isDefaultView && initialPosts ? { pages: [initialPosts], pageParams: [1] } : undefined,
   });
+
+  useEffect(() => {
+    if (!data?.pages.length) return;
+    // Merging fetched dramas into the filter options is a side effect of new data.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setKnownDramas((current) => collectDramas(current, data.pages));
+  }, [data]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setPage(1);
     setSearchQuery(searchInput.trim());
   }
 
   function handleTabChange(tabId: string) {
     setActiveTab(tabId);
-    setPage(1);
   }
 
   async function handleDeletePost(postId: string) {
@@ -107,8 +112,13 @@ export function CommunityClient({ initialPosts }: { initialPosts?: CommunityPost
     refetch();
   }
 
-  const posts = data?.posts || [];
-  const hasMore = data?.has_more;
+  // Pages can overlap when new posts arrive in between; show each post once.
+  const posts = Array.from(
+    new Map((data?.pages ?? []).flatMap((p) => p.posts).map((post) => [post.id, post])).values(),
+  );
+  const dramaOptions = Array.from(knownDramas.values()).sort((a, b) =>
+    a.title.localeCompare(b.title),
+  );
 
   return (
     <div className="shell community-page-container">
@@ -160,23 +170,18 @@ export function CommunityClient({ initialPosts }: { initialPosts?: CommunityPost
           <select
             className="community-drama-filter-select"
             value={selectedDramaId}
-            onChange={(e) => {
-              setSelectedDramaId(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setSelectedDramaId(e.target.value)}
             aria-label="Filter discussions by drama"
           >
             <option value="">All dramas</option>
-            <option value="101">Crash Landing on You</option>
-            <option value="102">Hospital Playlist</option>
-            <option value="103">Business Proposal</option>
-            <option value="104">Twenty-Five Twenty-One</option>
-            <option value="105">Vincenzo</option>
-            <option value="106">Extraordinary Attorney Woo</option>
-            <option value="107">Alchemy of Souls</option>
-            <option value="108">Moving</option>
-            <option value="109">Lovely Runner</option>
-            <option value="110">My Mister</option>
+            {selectedDramaId && !knownDramas.has(Number(selectedDramaId)) && (
+              <option value={selectedDramaId}>Selected drama</option>
+            )}
+            {dramaOptions.map((drama) => (
+              <option key={drama.drama_id} value={String(drama.drama_id)}>
+                {drama.title}
+              </option>
+            ))}
           </select>
 
           {/* Filter Tabs */}
@@ -243,16 +248,16 @@ export function CommunityClient({ initialPosts }: { initialPosts?: CommunityPost
             ))}
 
             {/* Load More Button */}
-            {hasMore && (
+            {hasNextPage && (
               <div className="load-more-container">
                 <button
                   type="button"
                   className="ghost-button load-more-btn"
-                  onClick={() => setPage((p) => p + 1)}
-                  disabled={isFetching}
+                  onClick={() => void fetchNextPage()}
+                  disabled={isFetchingNextPage}
                 >
-                  <RefreshCw size={15} className={isFetching ? "spinning" : ""} />
-                  <span>{isFetching ? "Loading more…" : "Load more discussions"}</span>
+                  <RefreshCw size={15} className={isFetchingNextPage ? "spinning" : ""} />
+                  <span>{isFetchingNextPage ? "Loading more…" : "Load more discussions"}</span>
                 </button>
               </div>
             )}
@@ -261,4 +266,20 @@ export function CommunityClient({ initialPosts }: { initialPosts?: CommunityPost
       </div>
     </div>
   );
+}
+
+function collectDramas(
+  current: Map<number, CommunityDrama>,
+  pages: CommunityPostsResponse[],
+): Map<number, CommunityDrama> {
+  let next = current;
+  for (const page of pages) {
+    for (const post of page.posts) {
+      if (post.drama && !next.has(post.drama.drama_id)) {
+        if (next === current) next = new Map(current);
+        next.set(post.drama.drama_id, post.drama);
+      }
+    }
+  }
+  return next;
 }

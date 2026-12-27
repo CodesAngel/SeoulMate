@@ -493,18 +493,24 @@ def save_rating(
             WatchlistItem,
             {"user_id": current_user.id, "drama_id": drama_id},
         )
-        if watchlist_item is None:
+        # A rating never changes a status the user chose (a dropped or half-watched
+        # drama can be rated too). A drama not on the list yet is added as
+        # completed, without a finish date: nobody knows when it was watched, so
+        # Wrapped does not count it for this year.
+        added = watchlist_item is None
+        if added:
             watchlist_item = WatchlistItem(
                 user_id=current_user.id,
                 drama_id=drama_id,
-                status="planned",
+                status="completed",
+                episodes_watched=drama.episodes or 0,
+                completed_at=None,
             )
             db.add(watchlist_item)
-        _apply_status(watchlist_item, drama, "completed")
         db.flush()
-        return rating, watchlist_item
+        return rating, watchlist_item, added
 
-    rating, watchlist_item = _commit_with_retry(db, write)
+    rating, watchlist_item, added_to_watchlist = _commit_with_retry(db, write)
     db.refresh(rating)
     db.refresh(watchlist_item)
     return {
@@ -515,6 +521,8 @@ def save_rating(
             "updated_at": rating.updated_at,
         },
         "watchlist_item": _watchlist_payload(watchlist_item, drama),
+        # True when the rating put the drama on the list (as completed).
+        "added_to_watchlist": added_to_watchlist,
     }
 
 

@@ -10,6 +10,17 @@ import { IS_MOCK_MODE } from "@/lib/data-mode";
 // Supabase lets the same address get a new confirmation email once a minute.
 const RESEND_WAIT_MS = 60_000;
 
+// Only same-site paths: "/x" is fine, "//evil.com", "/\\evil.com" and absolute URLs are not.
+function safeReturnPath(value: string | null): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/account";
+  try {
+    const url = new URL(value, window.location.origin);
+    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : "/account";
+  } catch {
+    return "/account";
+  }
+}
+
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -49,7 +60,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setMessage("");
 
     try {
-      const returnUrl = searchParams.get("returnUrl") || "/account";
+      const returnUrl = safeReturnPath(searchParams.get("returnUrl"));
       if (IS_MOCK_MODE) {
         signInMock(email || undefined, displayName.trim() || undefined);
         router.replace(returnUrl);

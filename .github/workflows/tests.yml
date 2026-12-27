@@ -1,0 +1,74 @@
+# Runs the tests on every push to main and on every pull request.
+#   python:    pytest (tests/test_*.py, SQLite, no database or models needed),
+#              one Alembic head, and training step 1 on the real dataset.
+#   frontend:  lint, type check and a production build in mock mode.
+# tests/test_api_guards.py needs the search model and index, which are not in Git,
+# so it skips itself here; run it locally with the model files.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 2.3.3 is what the catalog workflow uses; 3.x is what a fresh install gets.
+        pandas: ["2.3.3", "3.0.5"]
+    name: python (pandas ${{ matrix.pandas }})
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-server.txt
+      - name: Install the packages the tests import
+        run: |
+          # Same versions as the server; the search model packages are not needed here.
+          pins=$(grep -iE '^(fastapi|starlette|pydantic|pydantic-settings|sqlalchemy|alembic|psycopg\[binary\]|pyjwt\[crypto\]|cryptography|requests|numpy)==' backend/requirements-server.txt)
+          python -m pip install $pins "pandas==${{ matrix.pandas }}" httpx==0.29.0 pytest==9.2.0
+      - name: Tests
+        run: python -m pytest -rs
+      - name: Migrations have one head
+        run: |
+          heads=$(alembic heads | grep -c '(head)')
+          echo "Alembic heads: $heads"
+          test "$heads" = 1
+      - name: Training step 1 runs on the dataset
+        run: python training/steps/step1_generate_training_data.py --data data/final/kdrama_dataset.csv --output "$RUNNER_TEMP/training_data"
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend-web
+    env:
+      NEXT_PUBLIC_DATA_MODE: mock
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend-web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build

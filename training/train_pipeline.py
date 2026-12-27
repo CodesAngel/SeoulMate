@@ -51,7 +51,31 @@ SCRIPTS = {
 }
 
 RERANKER_TRAIN_PATH = os.path.join(SCRIPTS_DIR, "reranker_train.csv")
-RERANKER_OUTPUT_DIR = os.path.join(SCRIPTS_DIR, "models", "cross-enc-finetuned")
+MODELS_DIR = os.path.join(SCRIPTS_DIR, "models")
+SBERT_OUTPUT_DIR = os.path.join(MODELS_DIR, "sbert-kdrama-finetuned")
+RERANKER_OUTPUT_DIR = os.path.join(MODELS_DIR, "cross-enc-finetuned")
+
+# The backend and the catalog release pick models by one rule (backend/model_paths.py):
+# the index's build_info.json, then training/models/active_models.json. This script
+# records what it trained there, and builds the index with the chosen bi-encoder.
+sys.path.insert(0, os.path.join(PROJECT_ROOT, "backend"))
+from model_paths import read_active_models, write_active_models  # noqa: E402
+
+
+def index_model_args(new_model: str = None) -> list:
+    """--model for step 3: the model just trained, else the active one, else step 3 picks."""
+    model = new_model or read_active_models(MODELS_DIR).get("bi_encoder")
+    if model and not os.path.isabs(model):
+        model = os.path.join(MODELS_DIR, model)
+    if model and os.path.isfile(os.path.join(model, "config.json")):
+        return ["--model", model]
+    return []
+
+
+def record_active(**choices):
+    path = write_active_models(MODELS_DIR, **choices)
+    for key, value in choices.items():
+        print(f"Active {key.replace('_', '-')}: {os.path.basename(value)} (recorded in {path})")
 
 
 def prompt_int(prompt: str, default: int) -> int:
@@ -261,10 +285,11 @@ def main():
             ("generate_data", [], "Generate K-drama training data"),
             (
                 "fine_tune",
-                ["--epochs", str(args.epochs)],
+                ["--epochs", str(args.epochs), "--output", SBERT_OUTPUT_DIR],
                 "Fine-tune SBERT on K-drama data",
             ),
-            ("build_index", ["--mode", "full"], "Build FAISS index"),
+            # The new model must build the index too: queries and index use one model.
+            ("build_index", ["--mode", "full", "--model", SBERT_OUTPUT_DIR], "Build FAISS index"),
         ]
 
         if not args.skip_reranker:
@@ -303,12 +328,16 @@ def main():
                 success = False
                 print(f"\n⚠️ Pipeline stopped at: {description}")
                 break
+            if script_key == "build_index":
+                record_active(bi_encoder=SBERT_OUTPUT_DIR)
+            elif script_key == "fine_tune_reranker":
+                record_active(cross_encoder=RERANKER_OUTPUT_DIR)
 
     elif args.mode == "quick":
         # Quick mode - skip fine-tuning
         steps = [
             ("generate_data", [], "Generate K-drama training data"),
-            ("build_index", ["--mode", "full"], "Build FAISS index"),
+            ("build_index", ["--mode", "full", *index_model_args()], "Build FAISS index"),
         ]
 
         for script_key, script_args, description in steps:
@@ -321,12 +350,18 @@ def main():
 
     elif args.mode == "fine-tune":
         success = run_script(
-            SCRIPTS["fine_tune"], ["--epochs", str(args.epochs)], "Fine-tune SBERT"
+            SCRIPTS["fine_tune"],
+            ["--epochs", str(args.epochs), "--output", SBERT_OUTPUT_DIR],
+            "Fine-tune SBERT",
         )
+        if success:
+            # The live index still uses the old model; the next build-index uses this one.
+            record_active(bi_encoder=SBERT_OUTPUT_DIR)
+            print("New model recorded. Run --mode build-index so the index uses it too.")
 
     elif args.mode == "build-index":
         success = run_script(
-            SCRIPTS["build_index"], ["--mode", "full"], "Build FAISS indices"
+            SCRIPTS["build_index"], ["--mode", "full", *index_model_args()], "Build FAISS indices"
         )
 
     elif args.mode == "train-reranker":
@@ -348,6 +383,8 @@ def main():
                 ],
                 "Fine-tune cross-encoder reranker",
             )
+            if success:
+                record_active(cross_encoder=RERANKER_OUTPUT_DIR)
 
     elif args.mode == "train-ltr":
         success = run_script(
@@ -366,7 +403,7 @@ def main():
         print("1. Restart the backend server:")
         print("   cd backend && python app.py")
         print("2. Run evaluation:")
-        print("   cd tests && python evaluate_accuracy.py")
+        print("   python tests/evaluation/evaluate_accuracy.py")
     else:
         print("❌ PIPELINE FAILED")
         print("=" * 60)

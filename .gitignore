@@ -234,3 +234,10 @@ training-new/
 tests/debug/
 tests/reports/*
 !tests/reports/model_comparison_2026-09-30.md
+!tests/reports/search_quality_2026-12-27.md
+
+# Frontend build output and dependencies
+node_modules/
+frontend-web/.next/
+*.tsbuildinfo
+frontend-web/next-env.d.ts

@@ -125,7 +125,7 @@ function ShareSlide({
     setBusy("image");
     setStatus("");
     try {
-      const response = await fetch(`/wrapped/${data.year}/card.png`, {
+      const response = await fetch(`/wrapped/${data.year}/card.png${showName ? "" : "?name=hide"}`, {
         headers: { Authorization: `Bearer ${await token()}` },
       });
       if (!response.ok) throw new Error("The image could not be made. Please try again.");

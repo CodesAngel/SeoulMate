@@ -4,6 +4,34 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Honest search benchmark and better similar-drama and topic results
+- The personalization test never measured anything: it called the API without signing in, so every request was refused and it compared two identical lists, scoring 100%. `tests/evaluation/evaluate_personalization.py` now signs in as test profiles and checks whether their favourite genre moves up; it scored 22%. The overall accuracy is 80.39% (was reported as 89.27%).
+- The accuracy test counts failed or empty searches as misses, gives every request a timeout and also reports a strict genre-detection score (93.3%).
+- "Dramas like X" weight shared MyDramaList tags by how near the top of both dramas' tag lists they sit and lean less on popularity: P@5 24.0% → 33.3%, R@10 30.1% → 44.4%.
+- A genre word in a search no longer filters out dramas carrying a tag the search also names ("a curse on the family" returned dramas titled "Family"). Held-out topics: P@5 69.0% → 70.0%, R@10 29.8% → 32.4%, Hit@1 71.4% → 73.8%.
+- "long family drama" returns long Family dramas instead of long historical epics: next to another genre, "drama" no longer widens the genre filter to most of the catalog (unless a tag matched), and "long"/"short" rank the named genre's own dramas by episode count. All 52 real-world searches pass.
+- Personalization now lifts a signed-in user's favourite genres: a taste for a common genre such as Drama counts less than one for a rare genre such as Medical, and the taste may lift a good match from just below the cut (it reorders the top 2×N candidates). Taste moved up in 56% of cases, up from 22%; searches without a signed-in user are unchanged.
+- New 50-search dev set (`tests/evaluation/dev_queries.json`) to tune ranking on, so the held-out set stays untouched. Details and what was tried: `tests/reports/search_quality_2026-12-27.md`.
+
+### Fixes from a full code review
+- Model choice has one rule for the backend and the catalog release (`backend/model_paths.py`): queries use the model that built the index (`build_info.json`), then `training/models/active_models.json`, then the old first-folder rule. `train_pipeline.py --mode full` builds the index with the model it just trained and records it; a newly trained reranker is recorded too. `SEOULMATE_BI_ENCODER` / `SEOULMATE_CROSS_ENCODER` override.
+- Rating a drama no longer changes its status: a dropped or half-watched drama stays as it is. A drama not on the list yet is added as Completed without a finish date, so Wrapped doesn't count it for this year. The response says whether the drama was added (`added_to_watchlist`).
+- New GitHub workflow "Tests" on pushes to main and pull requests: pytest on pandas 2.3.3 and 3.0.5, one Alembic head, training step 1 on the dataset, and frontend lint, type check and mock-mode build.
+- Login only returns to pages on this site: `?returnUrl=https://…` now goes to `/account`.
+- Click logging under an account ID needs that account's sign-in (guests keep their anonymous viewer ID). The analytics log files are capped at 50 MB each (`SEOULMATE_ANALYTICS_MAX_BYTES`) and rotate to `<name>.1`.
+- Search only personalizes with the account's own sign-in, also for older non-account profile IDs, so a profile's tastes are never shown to someone else.
+- Signed-in users can no longer write watchlist, rating and preference rows directly through the database API (migration `d9e1f4a7c3b6`), so Wrapped stats can't be faked.
+- "Save image" on Wrapped leaves the name off when "Show my name" is unchecked.
+- `requests` 2.31.0 → 2.32.5 (security fixes).
+- Search results are copies: personal scores and debug fields no longer stick to the shared catalog records and leak into other people's results.
+- Personalization keeps the search order as its base, so a taste boost reorders near neighbours instead of replacing relevance. The taste-diversity measure was backwards.
+- A title search no longer puts a drama at rank 1 that the chosen genre, year or rating filters exclude.
+- Query analysis matches whole words: "flawless" no longer means Law, "afterlife" no longer Life, "firefighter" no longer means trending, "news" no longer means recent, and "i'd like romance" is no longer a "dramas like X" search. In "not too dark, but funny" only "too dark" is excluded.
+- Training: steps 1, 3 and 6 work on pandas 3 (blank number cells broke `fillna("")`); step 1 ran to the end on the 2,160-drama dataset.
+- Community: "Load more" adds the next page instead of replacing the list, and the drama filter lists the dramas linked to posts (it had the mock-data IDs).
+- Drama pages show no stars until you rate (they showed 9 as if saved). Older guest saves without a catalog ID stay on the device at sign-in instead of disappearing.
+- `pytest` from the project root now runs the real tests (`tests/test_*.py`) with placeholder settings; `tests/test_api_guards.py` skips when the model files aren't there. New `tests/test_search_logic.py`.
+
 ### Catalog update: 2,160 dramas, and a GitHub workflow for new ones
 - 23 new Korean dramas from MyDramaList (2,137 → 2,160). New phone dramas under 5 minutes an episode and the one-episode "Sound:Track" specials are left out by the scraper.
 - The scraper no longer uses fixed `D:\` paths, so it runs on any machine.

@@ -24,6 +24,18 @@ from urllib.parse import urlparse
 import faiss
 from sentence_transformers import SentenceTransformer
 
+
+def fill_blanks(df):
+    """Blank cells become "" (the column turns to object), as fillna("") did on pandas 2.
+
+    pandas 3 refuses fillna("") on a number column with blanks (rating_value),
+    so fill column by column; the records come out identical on both versions.
+    """
+    for col in df.columns:
+        if df[col].isna().any():
+            df[col] = df[col].astype(object).where(df[col].notna(), "")
+    return df
+
 # --mode is accepted for train_pipeline.py compatibility; this script always does a
 # full rebuild regardless of the value passed. --data/--out-dir/--model let an
 # unattended update (scripts/update_catalog.py) build a candidate index next to the
@@ -103,7 +115,7 @@ def load_dataset(path):
         frame = pd.read_excel(path)
     else:
         frame = pd.read_csv(path, encoding="utf-8-sig")
-    frame.fillna("", inplace=True)
+    fill_blanks(frame)
     frame.rename(columns=column_mapping, inplace=True)
 
     # Ensure required columns exist

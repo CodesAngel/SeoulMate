@@ -37,6 +37,18 @@ from typing import List, Dict, Tuple, Optional
 from dataclasses import dataclass
 from collections import defaultdict
 
+
+def fill_blanks(df):
+    """Blank cells become "" (the column turns to object), as fillna("") did on pandas 2.
+
+    pandas 3 refuses fillna("") on a number column with blanks (rating_value),
+    so fill column by column; the records come out identical on both versions.
+    """
+    for col in df.columns:
+        if df[col].isna().any():
+            df[col] = df[col].astype(object).where(df[col].notna(), "")
+    return df
+
 # For neural ranking
 try:
     import torch
@@ -489,7 +501,7 @@ def main():
         df = pd.read_excel(args.data)
     else:
         df = pd.read_csv(args.data, encoding="utf-8-sig")
-    df.fillna("", inplace=True)
+    fill_blanks(df)
 
     # Standardize columns
     column_mapping = {"title": "Title", "genres": "Genre", "description": "Description"}

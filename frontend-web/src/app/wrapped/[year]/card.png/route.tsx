@@ -25,5 +25,8 @@ export async function GET(
   const stats = (await response.json()) as MyWrappedResponse;
   if (!stats.unlocked) return new Response("Wrapped is still locked", { status: 400 });
 
-  return wrappedCardImage(stats, { headers: { "Cache-Control": "private, no-store" } });
+  // "Show my name" unchecked: leave the name off the image too.
+  const hideName = new URL(request.url).searchParams.get("name") === "hide";
+  const card = hideName ? { ...stats, display_name: null } : stats;
+  return wrappedCardImage(card, { headers: { "Cache-Control": "private, no-store" } });
 }

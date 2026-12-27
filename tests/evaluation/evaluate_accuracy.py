@@ -21,7 +21,10 @@ if sys.platform == "win32":
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
 
+import json
 import re
+import subprocess
+from pathlib import Path
 import requests
 import time
 from typing import List, Dict, Tuple
@@ -31,6 +34,12 @@ from collections import defaultdict
 # API endpoint. Override when testing a separate backend instance:
 #   $env:SEOULMATE_API_URL='http://127.0.0.1:8002'
 BASE_URL = os.environ.get("SEOULMATE_API_URL", "http://localhost:8001")
+TIMEOUT = float(os.environ.get("SEOULMATE_EVAL_TIMEOUT", "120"))
+
+
+def http_get(url, **kwargs):
+    kwargs.setdefault("timeout", TIMEOUT)
+    return requests.get(url, **kwargs)
 
 # ======================================================
 # TEST DATA - Ground Truth
@@ -317,6 +326,13 @@ def calculate_ndcg_at_k(results: List[str], expected: List[str], k: int = 10) ->
 # ======================================================
 
 
+def record_failure(results_by_category, category, expected):
+    """A failed or empty search scores zero instead of being left out of the average."""
+    if expected:
+        for metric in ("precision", "recall", "mrr", "ndcg"):
+            results_by_category[category][metric].append(0.0)
+
+
 def evaluate_search_accuracy():
     """Evaluate search accuracy across different query types"""
     print("\n" + "=" * 60)
@@ -339,7 +355,7 @@ def evaluate_search_accuracy():
                 # searched drama and lists *similar* dramas, excluding the drama itself.
                 # debug exposes the resolved title so we can score the lookup.
                 params["debug"] = "true"
-            response = requests.get(f"{BASE_URL}/recommend", params=params)
+            response = http_get(f"{BASE_URL}/recommend", params=params)
             if response.status_code == 200:
                 data = response.json()
 
@@ -349,6 +365,7 @@ def evaluate_search_accuracy():
                 if not results:
                     print(f"\n⚠ Query: '{query}' - Empty results!")
                     print(f"  Response keys: {list(data.keys())}")
+                    record_failure(results_by_category, category, expected)
                     continue
 
                 titles = [r["Title"] for r in results]
@@ -385,10 +402,10 @@ def evaluate_search_accuracy():
                     print(f"  Top 3 Results: {titles[:3]}")
             else:
                 print(f"\n✗ Query: '{query}' - Failed (Status: {response.status_code})")
+                record_failure(results_by_category, category, expected)
         except Exception as e:
-            print(
-                f"\n✗ Query: '{query}' - Error: {e}"
-            )  # Calculate average metrics per category
+            print(f"\n✗ Query: '{query}' - Error: {e}")
+            record_failure(results_by_category, category, expected)
     print("\n" + "-" * 60)
     print(
         f"TITLE SELF-EXCLUSION: {self_listing_checked - len(self_listed)}/{self_listing_checked} "
@@ -447,7 +464,7 @@ def evaluate_franchise_ordering():
     passed = 0
     for query, expected in FRANCHISE_TEST_CASES:
         try:
-            response = requests.get(
+            response = http_get(
                 f"{BASE_URL}/recommend", params={"title": query, "top_n": 10, "debug": "true"}
             )
             data = response.json()
@@ -471,7 +488,7 @@ def evaluate_similar_dramas():
     hits5, recalls = [], []
     for seed, expected in SIMILAR_TEST_CASES:
         try:
-            data = requests.get(
+            data = http_get(
                 f"{BASE_URL}/recommend", params={"title": seed, "top_n": 15, "debug": "true"}
             ).json()
             siblings = set((data.get("debug") or {}).get("franchise_titles") or [])
@@ -497,7 +514,7 @@ def evaluate_hard_themes():
     hits5, recalls = [], []
     for query, expected in HARD_THEME_TEST_CASES:
         try:
-            data = requests.get(f"{BASE_URL}/recommend", params={"title": query, "top_n": 10}).json()
+            data = http_get(f"{BASE_URL}/recommend", params={"title": query, "top_n": 10}).json()
             titles = [r["Title"] for r in data.get("recommendations", [])]
         except Exception as e:
             print(f"  ✗ '{query}' - Error: {e}")
@@ -523,11 +540,12 @@ def evaluate_query_intelligence():
     print("=" * 60)
 
     correct_detections = 0
+    strict_detections = 0
     total_tests = len(GENRE_DETECTION_TESTS)
 
     for query, expected_genres in GENRE_DETECTION_TESTS:
         try:
-            response = requests.get(f"{BASE_URL}/analyze", params={"query": query})
+            response = http_get(f"{BASE_URL}/analyze", params={"query": query})
             if response.status_code == 200:
                 data = response.json()
                 detected_genres = data.get("detected_genres", [])
@@ -536,6 +554,8 @@ def evaluate_query_intelligence():
                 matches = [g for g in expected_genres if g in detected_genres]
                 accuracy = len(matches) / len(expected_genres)
 
+                if accuracy == 1.0:
+                    strict_detections += 1
                 if accuracy >= 0.5:  # At least 50% of expected genres detected
                     correct_detections += 1
                     status = "✓"
@@ -553,11 +573,12 @@ def evaluate_query_intelligence():
             print(f"\n✗ Query: '{query}' - Error: {e}")
 
     accuracy = correct_detections / total_tests
+    strict = strict_detections / total_tests
     print("\n" + "-" * 60)
-    print(f"QUERY INTELLIGENCE ACCURACY: {accuracy:.2%}")
+    print(f"QUERY INTELLIGENCE ACCURACY: {accuracy:.2%} (strict, every expected genre: {strict:.2%})")
     print("-" * 60)
 
-    return accuracy
+    return accuracy, strict
 
 
 # ======================================================
@@ -582,7 +603,7 @@ def evaluate_filter_accuracy():
         filter_params["top_n"] = 20
 
         try:
-            response = requests.get(f"{BASE_URL}/recommend", params=filter_params)
+            response = http_get(f"{BASE_URL}/recommend", params=filter_params)
             if response.status_code == 200:
                 data = response.json()
                 results = data.get("recommendations", data.get("results", []))
@@ -653,117 +674,33 @@ def evaluate_filter_accuracy():
 
 
 def evaluate_personalization():
-    """Evaluate personalization boost effectiveness"""
+    """Personalization score from evaluate_personalization.py, or None when not measured.
+
+    /recommend personalizes only for the signed-in account owner, so it can't be tested
+    over plain HTTP. evaluate_personalization.py runs the app in-process with a test
+    sign-in; it needs the model files and DATABASE_URL (the catalog), like the server.
+    Set SEOULMATE_EVAL_PERSONALIZATION=0 to skip it.
+    """
     print("\n" + "=" * 60)
     print("TEST 4: PERSONALIZATION EFFECTIVENESS")
     print("=" * 60)
-
-    test_user = f"test_user_{int(time.time())}"
-
-    # Rate some medical dramas highly
-    medical_dramas = ["Hospital Playlist", "Doctor Cha", "Good Doctor"]
-
-    print(f"\nCreating test user: {test_user}")
-    print("Rating medical dramas highly (9.0/10)...")
-
-    for drama in medical_dramas:
-        try:
-            response = requests.post(
-                f"{BASE_URL}/profile/{test_user}/rate",
-                params={"drama_title": drama, "rating": 9.0},
-            )
-            if response.status_code == 200:
-                print(f"  ✓ Rated: {drama}")
-        except:
-            pass
-
-    time.sleep(1)
-
-    # Test 1: Search without personalization
-    print("\n1. Search WITHOUT personalization (medical drama):")
+    if os.environ.get("SEOULMATE_EVAL_PERSONALIZATION", "1") == "0":
+        print("  Skipped (SEOULMATE_EVAL_PERSONALIZATION=0)")
+        return None
+    script = Path(__file__).with_name("evaluate_personalization.py")
     try:
-        response = requests.get(
-            f"{BASE_URL}/recommend", params={"title": "medical drama", "top_n": 10}
+        run = subprocess.run(
+            [sys.executable, str(script)], capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=1800,
         )
-        if response.status_code == 200:
-            data = response.json()
-            results_no_personal = data.get("recommendations", data.get("results", []))
-            medical_count_no_personal = sum(
-                1 for r in results_no_personal if "Medical" in r.get("Genre", "")
-            )
-            print(f"   Medical dramas in top 10: {medical_count_no_personal}")
+        summary = json.loads(run.stdout.strip().splitlines()[-1])
     except Exception as e:
-        print(f"   Error: {e}")
-        return 0.0
-
-    # Test 2: Search with personalization
-    print("\n2. Search WITH personalization (medical drama):")
-    try:
-        response = requests.get(
-            f"{BASE_URL}/recommend",
-            params={"title": "medical drama", "top_n": 10, "user_id": test_user},
-        )
-        if response.status_code == 200:
-            data = response.json()
-            results_personal = data.get("recommendations", data.get("results", []))
-            medical_count_personal = sum(
-                1 for r in results_personal if "Medical" in r.get("Genre", "")
-            )
-            boost_info = data.get("personalization_info", {})
-
-            print(f"   Medical dramas in top 10: {medical_count_personal}")
-            print(f"   Boost applied: {boost_info.get('boost_applied', False)}")
-            print(f"   Avg boost: {boost_info.get('average_boost', 1.0):.2f}x")
-
-            # Check for boosted dramas
-            boosted_count = sum(
-                1 for r in results_personal if r.get("boost_multiplier", 1.0) > 1.05
-            )
-            print(f"   Boosted dramas: {boosted_count}")
-    except Exception as e:
-        print(f"   Error: {e}")
-        return 0.0
-
-    # Calculate effectiveness
-    improvement = medical_count_personal - medical_count_no_personal
-    # Effectiveness based on both absolute count and improvement
-    baseline_pct = (medical_count_no_personal / 10.0) * 100
-    personal_pct = (medical_count_personal / 10.0) * 100
-
-    # If baseline is already high (>60%), check if personalization maintains/improves it
-    if baseline_pct >= 60:
-        effectiveness = (
-            personal_pct if personal_pct >= baseline_pct else baseline_pct * 0.5
-        )
-    else:
-        # For low baseline, measure improvement
-        effectiveness = personal_pct
-
-    print("\n" + "-" * 60)
-    print(f"PERSONALIZATION EFFECTIVENESS:")
-    print(
-        f"  Baseline: {medical_count_no_personal} medical dramas ({baseline_pct:.1f}%)"
-    )
-    print(
-        f"  With Personalization: {medical_count_personal} medical dramas ({personal_pct:.1f}%)"
-    )
-    print(f"  Improvement: +{improvement} dramas")
-    print(f"  Effectiveness Score: {effectiveness / 100:.2%}")
-    print("-" * 60)
-
-    # Cleanup
-    try:
-        requests.delete(f"{BASE_URL}/profile/{test_user}")
-    except:
-        pass
-
-    return effectiveness / 100
-
-
-# ======================================================
-# TEST 5: RESPONSE TIME & PERFORMANCE
-# ======================================================
-
+        print(f"  Not measured: {e}")
+        return None
+    for line in run.stdout.splitlines():
+        if line[:1] in "↑·✗" or line.startswith(("Cases", "Applied", "Personalization score", "Changed", "Kept", "Taste")):
+            print("  " + line)
+    return summary["score"]
 
 def evaluate_performance():
     """Evaluate system response time"""
@@ -783,7 +720,7 @@ def evaluate_performance():
     for query in test_queries:
         try:
             start = time.time()
-            response = requests.get(
+            response = http_get(
                 f"{BASE_URL}/recommend", params={"title": query, "top_n": 10}
             )
             end = time.time()
@@ -822,7 +759,7 @@ def main():
 
     # Check if API is running
     try:
-        response = requests.get(f"{BASE_URL}/")
+        response = http_get(f"{BASE_URL}/")
         if response.status_code != 200:
             print("\n❌ ERROR: API is not running!")
             print("Please start the backend: python backend/app.py")
@@ -837,7 +774,7 @@ def main():
     franchise_passed, franchise_total = evaluate_franchise_ordering()
     similar_p5, similar_r10 = evaluate_similar_dramas()
     hard_p5, hard_r10 = evaluate_hard_themes()
-    query_intelligence = evaluate_query_intelligence()
+    query_intelligence, strict_genres = evaluate_query_intelligence()
     filter_accuracy = evaluate_filter_accuracy()
     personalization = evaluate_personalization()
     avg_response_time = evaluate_performance()
@@ -857,25 +794,31 @@ def main():
     print(f"  └─ Hard themes (tropes): P@5 {hard_p5:.2%}, R@10 {hard_r10:.2%}")
 
     print(f"\n🧠 QUERY INTELLIGENCE:")
-    print(f"  └─ Genre Detection: {query_intelligence:.2%}")
+    print(f"  ├─ Genre Detection: {query_intelligence:.2%}")
+    print(f"  └─ Strict genre detection: {strict_genres:.2%}")
 
     print(f"\n🔍 FILTER ACCURACY:")
     print(f"  └─ Filter Success Rate: {filter_accuracy:.2%}")
 
     print(f"\n👤 PERSONALIZATION:")
-    print(f"  └─ Effectiveness: {personalization:.2%}")
+    if personalization is None:
+        print("  └─ Effectiveness: not measured (left out of the overall score)")
+    else:
+        print(f"  └─ Effectiveness: {personalization:.2%}")
 
     print(f"\n⚡ PERFORMANCE:")
     print(f"  └─ Avg Response Time: {avg_response_time:.0f}ms")
 
     # Calculate overall score
-    overall_score = (
-        search_metrics["precision"] * 0.3
-        + search_metrics["ndcg"] * 0.2
-        + query_intelligence * 0.15
-        + filter_accuracy * 0.15
-        + personalization * 0.2
-    )
+    parts = [
+        (search_metrics["precision"], 0.3),
+        (search_metrics["ndcg"], 0.2),
+        (query_intelligence, 0.15),
+        (filter_accuracy, 0.15),
+        (personalization, 0.2),
+    ]
+    measured = [(value, weight) for value, weight in parts if value is not None]
+    overall_score = sum(v * w for v, w in measured) / sum(w for _, w in measured)
 
     print(f"\n{'='*60}")
     print(f"🎯 OVERALL SYSTEM ACCURACY: {overall_score:.2%}")

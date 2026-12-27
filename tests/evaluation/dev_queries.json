@@ -1,0 +1,607 @@
+{
+ "_comment": "Dev searches: ranking changes are tuned on these, never on heldout_queries.json. Same format as the held-out file (a drama is relevant when it matches every group in 'match'; answers come from dataset tags and genres). Topics and wordings do not overlap the held-out set.",
+ "cases": [
+  {
+   "id": "love_triangle",
+   "query": "love triangle drama",
+   "match": [
+    {
+     "tags": [
+      "Love Triangle",
+      "Love Square"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "friendship",
+   "query": "friends who stick together",
+   "match": [
+    {
+     "tags": [
+      "Friendship",
+      "Bromance",
+      "Sismance",
+      "Best Friends' Relationship"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "revenge_plot",
+   "query": "a story of revenge",
+   "match": [
+    {
+     "tags": [
+      "Revenge"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "older_woman",
+   "query": "older woman younger man romance",
+   "match": [
+    {
+     "tags": [
+      "Older Woman/Younger Man"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "same_roof",
+   "query": "living under the same roof",
+   "match": [
+    {
+     "tags": [
+      "Cohabitation",
+      "Housemates' Relationship",
+      "Roommates' Relationship"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "conspiracy",
+   "query": "conspiracy thriller",
+   "match": [
+    {
+     "tags": [
+      "Conspiracy",
+      "Scheme",
+      "Corruption"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one_sided_love",
+   "query": "one-sided love",
+   "match": [
+    {
+     "tags": [
+      "Unrequited Love"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "healing_show",
+   "query": "a healing drama that comforts you",
+   "match": [
+    {
+     "tags": [
+      "Healing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time_travel",
+   "query": "time travel story",
+   "match": [
+    {
+     "tags": [
+      "Time Travel"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "father_daughter",
+   "query": "father and daughter bond",
+   "match": [
+    {
+     "tags": [
+      "Father-Daughter Relationship"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mother_son",
+   "query": "a mother and her son",
+   "match": [
+    {
+     "tags": [
+      "Mother-Son Relationship"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bullied",
+   "query": "bullied at school",
+   "match": [
+    {
+     "tags": [
+      "School Bullying",
+      "School Violence"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "friends_lovers",
+   "query": "best friends become lovers",
+   "match": [
+    {
+     "tags": [
+      "Friends to Lovers",
+      "Childhood Friends' Relationship",
+      "Best Friends' Relationship"
+     ]
+    },
+    {
+     "genres": [
+      "Romance"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lost_memory",
+   "query": "someone loses their memory",
+   "match": [
+    {
+     "tags": [
+      "Amnesia"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ceo_employee",
+   "query": "ceo falls for his employee",
+   "match": [
+    {
+     "tags": [
+      "Company President (CEO) Male Lead",
+      "Boss-Employee Relationship"
+     ]
+    },
+    {
+     "genres": [
+      "Romance"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "contract",
+   "query": "fake contract relationship",
+   "match": [
+    {
+     "tags": [
+      "Contract Relationship",
+      "Fake Relationship",
+      "Marriage of Convenience"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "falsely_accused",
+   "query": "falsely accused of a crime",
+   "match": [
+    {
+     "tags": [
+      "Wrongfully Accused"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ex_returns",
+   "query": "my ex comes back",
+   "match": [
+    {
+     "tags": [
+      "Ex Comes Back",
+      "Ex-couple Relationship",
+      "Meet Again"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "forbidden",
+   "query": "forbidden love",
+   "match": [
+    {
+     "tags": [
+      "Forbidden Love",
+      "Star Crossed Lovers"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "interspecies",
+   "query": "romance with a non-human creature",
+   "match": [
+    {
+     "tags": [
+      "Interspecies Romance",
+      "Supernatural Being-Human Relationship"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lawyers",
+   "query": "lawyer drama",
+   "match": [
+    {
+     "tags": [
+      "Lawyer Male Lead",
+      "Lawyer Female Lead"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "girls_love",
+   "query": "girls love romance",
+   "match": [
+    {
+     "tags": [
+      "Lesbian Romance",
+      "Lesbian Female Lead"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "survival",
+   "query": "fight to survive",
+   "match": [
+    {
+     "tags": [
+      "Survival"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chef",
+   "query": "chef and cooking",
+   "match": [
+    {
+     "tags": [
+      "Chef Male Lead",
+      "Cooking",
+      "Restaurant Setting"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "curse",
+   "query": "a curse on the family",
+   "match": [
+    {
+     "tags": [
+      "Curse"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "disability",
+   "query": "main character with a disability",
+   "match": [
+    {
+     "tags": [
+      "Disability"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pregnancy",
+   "query": "unexpected pregnancy",
+   "match": [
+    {
+     "tags": [
+      "Pregnancy"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coma",
+   "query": "waking up from a coma",
+   "match": [
+    {
+     "tags": [
+      "Coma"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "debt",
+   "query": "drowning in debt",
+   "match": [
+    {
+     "tags": [
+      "Debt"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "con_artists",
+   "query": "con artists and scams",
+   "match": [
+    {
+     "tags": [
+      "Fraud",
+      "Scheme"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "startup",
+   "query": "startup business world",
+   "match": [
+    {
+     "genres": [
+      "Business"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mind_games",
+   "query": "psychological mind games",
+   "match": [
+    {
+     "genres": [
+      "Psychological"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sitcom",
+   "query": "family sitcom",
+   "match": [
+    {
+     "genres": [
+      "Sitcom"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adventure",
+   "query": "adventure quest",
+   "match": [
+    {
+     "genres": [
+      "Adventure"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "martial_arts",
+   "query": "martial arts fighting",
+   "match": [
+    {
+     "tags": [
+      "Skilled Fighter",
+      "Martial Arts",
+      "Physically Strong Male Lead"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "magic_world",
+   "query": "fantasy world with magic",
+   "match": [
+    {
+     "genres": [
+      "Fantasy"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "warm_family",
+   "query": "warm family drama",
+   "match": [
+    {
+     "genres": [
+      "Family"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "webtoon",
+   "query": "based on a webtoon",
+   "match": [
+    {
+     "tags": [
+      "Adapted from a Webtoon"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "novel",
+   "query": "based on a novel",
+   "match": [
+    {
+     "tags": [
+      "Adapted from a Novel",
+      "Adapted from a Web Novel"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "double_life",
+   "query": "living a double life",
+   "match": [
+    {
+     "tags": [
+      "Double Identity",
+      "Fake Identity",
+      "Hidden Identity"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "orphan",
+   "query": "an orphan grows up",
+   "match": [
+    {
+     "tags": [
+      "Orphan Male Lead",
+      "Orphan Female Lead"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "riches_rags",
+   "query": "rich family loses everything",
+   "match": [
+    {
+     "tags": [
+      "Riches to Rags"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "satire",
+   "query": "dark comedy satire",
+   "match": [
+    {
+     "tags": [
+      "Black Comedy",
+      "Social Commentary"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "married",
+   "query": "married couple life",
+   "match": [
+    {
+     "tags": [
+      "Married Life",
+      "Married Female Lead",
+      "Married Male Lead"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "divorce",
+   "query": "divorced couple",
+   "match": [
+    {
+     "tags": [
+      "Ex-spouse Relationship"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "badass_woman",
+   "query": "badass female lead",
+   "match": [
+    {
+     "tags": [
+      "Badass Female Lead",
+      "Physically Strong Female Lead"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lawyer_court",
+   "query": "courtroom battles",
+   "match": [
+    {
+     "genres": [
+      "Law"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "short",
+   "query": "short drama to finish in a day",
+   "match": [
+    {
+     "tags": [
+      "Short Length Series",
+      "Miniseries"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "investigation",
+   "query": "investigation crime drama",
+   "match": [
+    {
+     "tags": [
+      "Investigation"
+     ]
+    },
+    {
+     "genres": [
+      "Crime",
+      "Thriller",
+      "Mystery"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "supernatural_being",
+   "query": "supernatural beings among humans",
+   "match": [
+    {
+     "tags": [
+      "Supernatural Being",
+      "Supernatural"
+     ]
+    }
+   ]
+  }
+ ]
+}

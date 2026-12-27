@@ -76,8 +76,9 @@ SYNONYMS = {
 # Intent detection patterns
 INTENT_PATTERNS = {
     QueryIntent.SIMILAR_TO: [
-        r"(like|similar to|same as|reminds me of|something like)\s+(.+)",
-        r"(similar|like)\s+",
+        # "i'd like romance" / "i would like ..." / "i like ..." state a wish, not "dramas like X".
+        r"(?<!i'd )(?<!i )(?<!would )(?<!really )\b(like|similar to|same as|reminds me of|something like)\s+(.+)",
+        r"(?<!i'd )(?<!i )(?<!would )(?<!really )\b(similar|like)\s+",
         r"more\s+(of|like)",
         r"anything\s+like",
         r"shows?\s+like",
@@ -88,22 +89,22 @@ INTENT_PATTERNS = {
         r"(actor|actress|lead|main cast).*([A-Z][a-z]+)",
     ],
     QueryIntent.TOP_RATED: [
-        r"(best|top rated|highly rated|excellent|masterpiece|must watch|critically acclaimed)",
+        r"\b(best|top rated|highly rated|excellent|masterpiece|must watch|critically acclaimed)\b",
         r"(top|best)\s+\d+",
         r"(highest|most)\s+rated",
         r"award[- ]winning",
         r"(highly|most)\s+(recommended|popular|acclaimed)",
     ],
     QueryIntent.YEAR_BASED: [
-        r"(20\d{2}|19\d{2})",  # Match years
-        r"(recent|new|latest|current|modern|fresh|ongoing)",
+        r"\b(20\d{2}|19\d{2})s?\b",  # Match years and decades ("1990s")
+        r"\b(recent|new|latest|current|modern|fresh|ongoing)\b",
         r"from\s+(20\d{2})",
         r"(this|last)\s+(year|season)",
         r"20\d{2}.*drama",
     ],
     QueryIntent.EMOTION_BASED: [
-        r"(sad|funny|scary|happy|romantic|exciting|emotional|touching|heartwarming|hilarious|dark|intense)",
-        r"(cry|laugh|smile|scared|romance|suspense|thrill)",
+        r"\b(sad|funny|scary|happy|romantic|exciting|emotional|touching|heartwarming|hilarious|dark|intense)",
+        r"\b(cry|laugh|smile|scared|romance|suspense|thrill)",
         r"(feel good|tearjerker|lighthearted|feel-good|uplifting|heartbreaking)",
         r"(mood|feeling|vibe).*(?:sad|happy|romantic|exciting|dark)",
         r"(romcom|rom-com|romantic comedy)",
@@ -115,10 +116,10 @@ INTENT_PATTERNS = {
         r"(binge|binge-watch|marathon)",
     ],
     QueryIntent.TRENDING: [
-        r"(trending|popular now|what's hot|viral|buzz|currently popular|most watched)",
+        r"\b(trending|popular now|what's hot|viral|buzz|currently popular|most watched)\b",
         r"(everyone\s+watching|currently\s+watching|people\s+watching)",
         r"(right now|at the moment|these days)",
-        r"(hot|fire|blowing up)",
+        r"\b(hot|fire|blowing up)\b",
     ],
     QueryIntent.VAGUE: [
         r"^(good|nice|great|something|any|recommend|suggest)(\s+(drama|kdrama|k-drama|show))?$",
@@ -506,24 +507,33 @@ class QueryAnalyzer:
         excluded_genres = []
 
         exclusion_query = ""
+        # The excluded part ends at the end of its clause: in "not too dark, but
+        # funny" only "too dark" is excluded, and "funny" is still wanted.
         exclusion_match = re.search(
-            r"\b(?:not|without|except|exclude|no)\b\s+(.+)", query_lower
+            r"\b(?:not|without|except|exclude|no)\b\s+(.+?)(?=\s*(?:[,.;!?]|\bbut\b|$))",
+            query_lower,
         )
         if exclusion_match:
             exclusion_query = exclusion_match.group(1)
+
+        def has_term(text: str, term: str) -> bool:
+            # Whole words only ("law" is not in "flawless", "life" not in
+            # "afterlife"); common endings still count ("lawyers", "lovers", "darker", "musicians").
+            return re.search(rf"\b{re.escape(term)}(?:s|es|r|rs|er|ers|ian|ians)?\b", text) is not None
 
         # Sort by length (longest first) to match multi-word terms first
         sorted_terms = sorted(genre_mapping.keys(), key=len, reverse=True)
 
         for term in sorted_terms:
-            if term in query_lower and not (exclusion_query and term in exclusion_query):
+            excluded_term = bool(exclusion_query) and has_term(exclusion_query, term)
+            if has_term(query_lower, term) and not excluded_term:
                 genre = genre_mapping[term]
                 # Handle comma-separated genres (e.g., "Romance, Comedy")
                 if "," in genre:
                     detected_genres.extend([g.strip() for g in genre.split(",")])
                 else:
                     detected_genres.append(genre)
-            if exclusion_query and term in exclusion_query:
+            if excluded_term:
                 genre = genre_mapping[term]
                 if "," in genre:
                     excluded_parts = [g.strip() for g in genre.split(",")]
