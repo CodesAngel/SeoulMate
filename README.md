@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://seoulmate-azure.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-seoulmate-c63c6d?style=for-the-badge"></a>
-  <img alt="Search accuracy 89.10%" src="https://img.shields.io/badge/search%20accuracy-89.10%25-16A34A?style=for-the-badge">
+  <img alt="Search accuracy 79.27%" src="https://img.shields.io/badge/search%20accuracy-79.27%25-16A34A?style=for-the-badge">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0EA5E9?style=for-the-badge"></a>
 </p>
 
@@ -104,30 +104,31 @@ flowchart LR
 </p>
 
 > [!IMPORTANT]
-> Overall accuracy reached 89.10%, honestly, a very good reason to celebrate.
+> Overall accuracy is 79.27%. It was reported as 89.10% until December 2026, when the personalization test turned out to have never measured anything (it counted as a free 100%). It now does, and scores 50%.
 
 Measured on a 61-search test set covering titles, typos, actors, genres, moods and filters:
 
 | Metric | Result |
 | --- | ---: |
-| Overall accuracy | **89.10%** |
-| Precision@3 | 66.12% |
+| Overall accuracy | **79.27%** |
+| Precision@3 | 66.67% |
 | Recall@10 | 96.28% |
 | Mean reciprocal rank | 0.992 |
-| Filters, genre detection, personalization | 100% |
+| Filters, genre detection | 100% (strict genre detection 93.3%) |
+| Personalization | 50% |
 | Regression suite | 59/59 |
 
 On a **held-out set** of 52 searches that no ranking rule was tuned on (expected answers taken from MyDramaList tags and cast billing):
 
 | Held-out | P@5 | R@10 | Hit@1 |
 | --- | ---: | ---: | ---: |
-| Topics (42) | 68.6% | 27.9% | 71.4% |
-| Actors (10) | 92.0% | 95.9% | 100% |
-| All (52) | 73.1% | 40.9% | 76.9% |
+| Topics (42) | 70.0% | 32.4% | 73.8% |
+| Actors (10) | 92.0% | 96.9% | 100% |
+| All (52) | 74.2% | 44.8% | 78.8% |
 
-Trope searches reach P@5 66.7% and R@10 78.9%; similar-drama recommendations P@5 24.0% and R@10 28.8%. The live site scores the same as a local run.
+Trope searches reach P@5 64.4% and R@10 75.0%; similar-drama recommendations P@5 33.3% and R@10 44.4%. Ranking changes are tuned on a separate 50-search dev set, never on the held-out set.
 
-These numbers describe this benchmark, not every possible search. Precision@3 cannot go above 68.3% here, because title and typo searches have a single correct answer. Method, comparisons and limitations: [evaluation report](tests/reports/model_comparison_2026-09-30.md).
+These numbers describe this benchmark, not every possible search. Precision@3 cannot go above 68.3% here, because title and typo searches have a single correct answer. Method, comparisons and limitations: [evaluation report](tests/reports/model_comparison_2026-09-30.md); latest changes and what is still weak: [search quality report](tests/reports/search_quality_2026-12-27.md).
 
 ## Tech stack
 

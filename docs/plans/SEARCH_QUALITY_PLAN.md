@@ -1,5 +1,8 @@
 # Search quality plan (December 2026)
 
+> **Status (2026-12-27): done.** Results, what was tried and what is still weak:
+> [tests/reports/search_quality_2026-12-27.md](../../tests/reports/search_quality_2026-12-27.md).
+
 Goal: raise the weakest search scores without fooling the benchmark, and make the
 benchmark itself honest. Work happens on branch `claude/keen-mendel-h8odiy`
 (pull request CodesAngel/SeoulMate#12); every step is committed separately with its
