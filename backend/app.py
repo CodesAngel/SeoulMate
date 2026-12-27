@@ -1115,6 +1115,36 @@ def build_similarity_features(dramas):
 SPECIAL_TITLES = {m["Title"] for m in metadata if is_special_or_meta_title(m)}
 
 
+# MyDramaList lists a drama's most defining tags first, so a tag near the top of both
+# dramas' lists says more about similarity than one far down either list.
+TAG_POSITION_DECAY = 0.1
+
+
+def tag_position_weights(drama):
+    tags = [t.strip().lower() for t in str(drama.get("keywords", "") or "").split(",") if t.strip()]
+    tags = [t for t in tags if t not in FORMAT_KEYWORDS]
+    weights = {}
+    for rank, tag in enumerate(tags):
+        weights.setdefault(tag, 1.0 / (1.0 + TAG_POSITION_DECAY * rank))
+    return weights
+
+
+SIM_TAG_WEIGHTS = {m["Title"]: tag_position_weights(m) for m in metadata}
+
+
+def tag_position_overlap(seed_weights, candidate_weights):
+    """Rarity- and position-weighted share of the seed's tags the candidate also has (1.0 for itself)."""
+    total = sum(KEYWORD_IDF.get(t, 0.0) * w * w for t, w in seed_weights.items())
+    if total <= 0:
+        return 0.0
+    shared = sum(
+        KEYWORD_IDF.get(t, 0.0) * w * candidate_weights[t]
+        for t, w in seed_weights.items()
+        if t in candidate_weights
+    )
+    return shared / total
+
+
 def tag_centrality_score(drama, tags, scale=5):
     """Watchers, discounted by how far down the drama's tag list the tag sits.
 
@@ -1339,24 +1369,25 @@ def weighted_overlap(seed_terms, candidate_terms, idf, seed_total):
 def seed_similarity_scorer(seed_drama):
     """Return score(candidate, semantic_score) for one seed drama.
 
-    Rare shared genres/keywords count more than common ones ('Cooking' vs 'Drama').
-    Weights were tuned on SIMILAR_TEST_CASES in tests/evaluation/evaluate_accuracy.py;
+    Rare shared genres/tags count more than common ones ('Cooking' vs 'Drama'), and tags
+    near the top of both dramas' MyDramaList tag lists count more than tags far down.
+    Weights were tuned on the first 8 SIMILAR_TEST_CASES in
+    tests/evaluation/evaluate_accuracy.py and checked on the other 7 (December 2026);
+    the stored description vectors, shared director or cast and a light/dark mood
+    check were tried and added nothing.
     popularity (in SIM_PRIOR) is kept modest because a higher weight floods unrelated
     lists with the same hit dramas.
     """
     seed_genres = SIM_GENRES.get(seed_drama["Title"]) or split_metadata_terms(seed_drama.get("Genre", ""))
-    seed_keywords = SIM_KEYWORDS.get(seed_drama["Title"]) or (
-        split_metadata_terms(seed_drama.get("keywords", "")) - FORMAT_KEYWORDS
-    )
+    seed_tags = SIM_TAG_WEIGHTS.get(seed_drama["Title"]) or tag_position_weights(seed_drama)
     genre_total = sum(GENRE_IDF.get(t, 0.0) for t in seed_genres)
-    keyword_total = sum(KEYWORD_IDF.get(t, 0.0) for t in seed_keywords)
 
     def score(candidate, semantic_score=0.0):
         title = candidate["Title"]
         return (
-            weighted_overlap(seed_genres, SIM_GENRES.get(title, set()), GENRE_IDF, genre_total)
-            + 2.0 * weighted_overlap(seed_keywords, SIM_KEYWORDS.get(title, set()), KEYWORD_IDF, keyword_total)
-            + 2.0 * semantic_score
+            0.5 * weighted_overlap(seed_genres, SIM_GENRES.get(title, set()), GENRE_IDF, genre_total)
+            + tag_position_overlap(seed_tags, SIM_TAG_WEIGHTS.get(title, {}))
+            + 0.5 * semantic_score
             + SIM_PRIOR.get(title, 0.0)
         )
 
