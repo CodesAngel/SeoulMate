@@ -7,7 +7,8 @@
 #           data/skip_dramas.txt, run again.
 # The scraper "memory" (saved pages, posters, CSVs, live index) lives in a private
 # Hugging Face dataset; the search model in a private Hugging Face model repo.
-# Stage 1: by button only, --no-db (never touches the live database or the VM).
+# Timer runs and button runs with "live" ticked release after approval: database, posters,
+# index copied to the VM (scripts/deploy_index_to_vm.sh), memory saved. Without "live": build and check only.
 name: Catalog update
 
 on:
@@ -16,8 +17,8 @@ on:
     - cron: "23 2 1,15 * *"
   workflow_dispatch:
     inputs:
-      save_memory:
-        description: "After approval, save the updated scraper memory to Hugging Face"
+      live:
+        description: "Live release after approval (database, posters, VM, memory). Off = build and check only"
         type: boolean
         default: false
 
@@ -119,6 +120,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment: catalog-approval
+    env:
+      # Timer runs have no inputs and are always live (still only after your approval).
+      LIVE: ${{ github.event_name == 'schedule' || inputs.live }}
     steps:
       - uses: actions/checkout@v5
 
@@ -131,7 +135,7 @@ jobs:
         run: |
           pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
           pip install numpy==2.5.1 faiss-cpu==1.15.0 sentence-transformers==5.6.1 transformers==5.14.1 \
-            pandas==2.3.3 sqlalchemy "psycopg[binary]" pydantic-settings \
+            pandas==2.3.3 sqlalchemy "psycopg[binary]" pydantic-settings pillow==12.3.0 requests==2.31.0 \
             aiohttp aiofiles tqdm "huggingface_hub[hf_xet]"
 
       - name: Download the search model
@@ -143,8 +147,7 @@ jobs:
         run: |
           hf download "$MEMORY_REPO" --repo-type dataset --local-dir . \
             --exclude ".gitattributes" --exclude "README.md" \
-            --exclude "$S/output/dramas_html/*" --exclude "$S/output/html_pages/*" \
-            --exclude "$S/output/drama_image_cards/*"
+            --exclude "$S/output/dramas_html/*" --exclude "$S/output/html_pages/*"
           rm -rf .cache
           python scripts/memory_file_times.py restore
 
@@ -162,7 +165,8 @@ jobs:
           python run_pipeline.py --only publish
           python run_pipeline.py --only images
 
-      - name: Build and check the search index
+      - name: Build and check only (test run)
+        if: env.LIVE != 'true'
         # --no-db never connects, but import_catalog.py loads the settings, so give it placeholders.
         env:
           DATABASE_URL: postgresql://unused@localhost/unused
@@ -171,10 +175,35 @@ jobs:
           SUPABASE_SECRET_KEY: unused
         run: python scripts/update_catalog.py --skip-scrape --no-db
 
+      - name: Release (database, posters, index on the VM)
+        if: env.LIVE == 'true'
+        # update_catalog.py restores the database and the old index by itself if any step,
+        # or the health check and test search on the live API, fails.
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          for name in DATABASE_URL SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_SECRET_KEY VM_HOST VM_USER VM_SSH_KEY VM_KNOWN_HOSTS; do
+            [ -n "${!name}" ] || { echo "::error::Set the $name secret."; exit 1; }
+          done
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          export VM_SSH_KEY_FILE="$RUNNER_TEMP/vm_key"
+          printf '%s\n' "$VM_SSH_KEY" > "$VM_SSH_KEY_FILE" && chmod 600 "$VM_SSH_KEY_FILE"
+          python scripts/update_catalog.py --skip-scrape \
+            --restart-cmd "bash scripts/deploy_index_to_vm.sh" \
+            --health-url https://seoulmate.indiasouthcentral.cloudapp.azure.com
+          rm -f "$VM_SSH_KEY_FILE"
+
       - name: Save the scraper memory
-        # Only after a fully successful run, so a broken run can't spoil the memory.
-        # Timer runs have no inputs, so they always save (still only after your approval).
-        if: success() && (github.event_name == 'schedule' || inputs.save_memory)
+        # Only after a fully successful live release, so a broken run can't spoil the memory.
+        if: success() && env.LIVE == 'true'
         run: |
           python scripts/memory_file_times.py save
           hf upload "$MEMORY_REPO" . . --repo-type dataset \
@@ -188,4 +217,5 @@ jobs:
             --include "$S/output/html_pages/*" \
             --include "$S/output/by_country/*" \
             --include "$S/output/drama_image_by_id/*" \
+            --include "$S/output/drama_image_cards/*" \
             --include "$S/output/dramas_html/*"
