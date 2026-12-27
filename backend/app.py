@@ -1359,6 +1359,14 @@ def match_tropes(query: str):
     return matches
 
 
+PERSONALIZATION_POOL_FACTOR = 2
+# A genre on 5% of the catalog or fewer counts fully; Drama (on most dramas) little.
+_FULL_RARITY_IDF = math.log(20)
+get_personalization_engine().genre_rarity = {
+    genre: min(1.0, max(idf, 0.0) / _FULL_RARITY_IDF) for genre, idf in GENRE_IDF.items()
+}
+
+
 def ranking_genres(genres, matched_tags=(), matched_tropes=()):
     """Genres to filter the candidates by (ranking still sees every detected genre).
 
@@ -2953,7 +2961,10 @@ def recommend(
 
     # Copies: personalization and debug write per-request fields onto results,
     # and the records in `filtered` are the shared catalog dicts.
-    top_results = [dict(result) for result in filtered[:top_n]]
+    # A signed-in user's taste may lift a good match from just below the cut, so
+    # personalization sees more candidates and the list is cut to top_n after it.
+    pool_size = top_n * PERSONALIZATION_POOL_FACTOR if personalized else top_n
+    top_results = [dict(result) for result in filtered[:pool_size]]
 
     query_alias = title.lower().strip()
     canonical_alias_title = TITLE_ALIASES.get(query_alias)
@@ -3070,6 +3081,7 @@ def recommend(
             print(f"Warning: Personalization failed: {e}")
             # Continue with non-personalized results
             personalization_info = {"applied": False}
+    top_results = top_results[:top_n]
 
     if debug:
         for rank, result in enumerate(top_results, 1):

@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://seoulmate-azure.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-seoulmate-c63c6d?style=for-the-badge"></a>
-  <img alt="Search accuracy 78.16%" src="https://img.shields.io/badge/search%20accuracy-78.16%25-16A34A?style=for-the-badge">
+  <img alt="Search accuracy 80.39%" src="https://img.shields.io/badge/search%20accuracy-80.39%25-16A34A?style=for-the-badge">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0EA5E9?style=for-the-badge"></a>
 </p>
 
@@ -104,18 +104,18 @@ flowchart LR
 </p>
 
 > [!IMPORTANT]
-> Overall accuracy is 78.16%. It was reported as 89.10% until December 2026, when the personalization test turned out to have never measured anything (it counted as a free 100%). It now does, and scores 44%.
+> Overall accuracy is 80.39%. It was reported as 89.10% until December 2026, when the personalization test turned out to have never measured anything (it counted as a free 100%). Measured for real it scored 22%; after a fix it scores 56%.
 
 Measured on a 61-search test set covering titles, typos, actors, genres, moods and filters:
 
 | Metric | Result |
 | --- | ---: |
-| Overall accuracy | **78.16%** |
+| Overall accuracy | **80.39%** |
 | Precision@3 | 66.67% |
 | Recall@10 | 96.28% |
 | Mean reciprocal rank | 0.992 |
 | Filters, genre detection | 100% (strict genre detection 93.3%) |
-| Personalization | 44% |
+| Personalization | 56% |
 | Regression suite | 59/59 |
 | Real-world searches | 52/52 (Hit@1 98.1%) |
 

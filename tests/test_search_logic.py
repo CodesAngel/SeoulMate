@@ -60,6 +60,21 @@ def test_personalization_keeps_relevance():
     assert ranked[0]["Title"] == "Drama 0"
 
 
+def test_common_genre_taste_counts_less():
+    # Rating medical dramas also records a taste for Drama, which most dramas have.
+    # With rarity weights the rare Medical genre must lift a drama more than Drama does.
+    engine = PersonalizationEngine()
+    engine.genre_rarity = {"medical": 1.0, "drama": 0.2}
+    results = [
+        {"Title": "Plain", "Genre": "Drama"},
+        {"Title": "Hospital", "Genre": "Medical"},
+    ]
+    profile = {"preferences": {"genres": {"Drama": 1.0, "Medical": 1.0}}}
+    ranked = engine.personalize_results(results, profile)
+    assert ranked[0]["Title"] == "Hospital"
+    assert ranked[0]["boost_multiplier"] > ranked[1]["boost_multiplier"]
+
+
 def test_diversity_is_high_for_even_tastes():
     engine = PersonalizationEngine()
     even = engine._calculate_preference_diversity({"A": 0.5, "B": 0.5, "C": 0.5})

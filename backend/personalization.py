@@ -28,6 +28,9 @@ class PersonalizationEngine:
         self.actor_boost_factor = 0.3  # Up to 30% boost for favorite actors
         self.director_boost_factor = 0.2  # Up to 20% boost for favorite directors
         self.theme_boost_factor = 0.4  # Up to 40% boost for matching themes
+        # Lowercase genre -> 0..1, how rare the genre is in the catalog (set by the app).
+        # A taste for "Drama" says little (most dramas have it); one for "Medical" says a lot.
+        self.genre_rarity: Dict[str, float] = {}
 
     def personalize_results(
         self, results: List[Dict], user_profile: Dict, apply_boosting: bool = True
@@ -105,11 +108,13 @@ class PersonalizationEngine:
         else:
             genres = genres_str
 
-        # Calculate average preference score for drama's genres
+        # Preference for each of the drama's genres, discounted for common genres
         matching_scores = []
         for genre in genres:
             if genre in genre_prefs:
-                matching_scores.append(genre_prefs[genre])
+                matching_scores.append(
+                    genre_prefs[genre] * self.genre_rarity.get(genre.lower(), 1.0)
+                )
 
         if not matching_scores:
             return 0.0

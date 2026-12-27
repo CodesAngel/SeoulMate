@@ -6,13 +6,15 @@ Personalization evaluation: does a signed-in user's taste move results up?
 Profiles are written to a temporary folder, never to backend/runtime_data.
 
 For each taste profile (three dramas of one genre rated 9/10) and each search that
-does not name that genre, it compares the anonymous top 10 with the personalized
-top 10 for the same search:
-- Moved up: the profile-genre dramas rank higher on average (cases where every or
-  no result has the genre can't move, and are counted separately).
-- Kept relevant: the share of the personalized top 10 that is also in the anonymous
-  top 10 (personalization only reorders, so this should stay at 100%).
-- Top-3 share: profile-genre dramas among the first three, anonymous vs personalized.
+does not name that genre, it compares the anonymous results with the personalized top 10
+for the same search:
+- Taste score: profile-genre dramas in the top 10, each weighted 1 / (rank + 1).
+- Moved up: the personalized taste score is higher than the anonymous one. Only cases
+  that can move count: the anonymous top 20 has a profile-genre drama and the anonymous
+  top 10 isn't all profile-genre.
+- Changed: share of the personalized top 10 not in the anonymous top 10 (the cost:
+  how much a taste may replace what the search found).
+- Kept: share of the personalized top 10 that is in the anonymous top 20.
 
 Score = share of movable cases where the taste moved up.
 
@@ -72,6 +74,10 @@ PROFILES = {
 }
 QUERIES = [
     "romantic comedy",
+    "slice of life drama",
+    "love story with a happy ending",
+    "dramas about growing up",
+    "workplace drama",
     "healing drama",
     "drama about friendship",
     "office romance",
@@ -82,8 +88,8 @@ QUERIES = [
 ]
 
 
-def search(query, user_id=None):
-    params = {"title": query, "top_n": 10}
+def search(query, user_id=None, top_n=10):
+    params = {"title": query, "top_n": top_n}
     headers = {}
     if user_id:
         params["user_id"] = user_id
@@ -94,12 +100,11 @@ def search(query, user_id=None):
 
 
 def has_genre(result, genre):
-    return genre.lower() in str(result.get("Genre", "")).lower()
+    return genre.lower() in [g.strip().lower() for g in str(result.get("Genre", "")).split(",")]
 
 
-def mean_rank(results, genre):
-    ranks = [i for i, r in enumerate(results) if has_genre(r, genre)]
-    return sum(ranks) / len(ranks) if ranks else None
+def taste_score(results, genre):
+    return sum(1.0 / (rank + 1) for rank, r in enumerate(results[:10]) if has_genre(r, genre))
 
 
 def main():
@@ -117,22 +122,26 @@ def main():
         for query in QUERIES:
             if genre.lower() in query.lower():
                 continue
-            anon = search(query).get("recommendations", [])
+            pool = search(query, top_n=20).get("recommendations", [])
+            anon = pool[:10]
             data = search(query, user_id)
             mine = data.get("recommendations", [])
             applied = bool((data.get("personalization_info") or {}).get("applied"))
-            taste = sum(has_genre(r, genre) for r in anon)
-            movable = 0 < taste < len(anon)
-            before, after = mean_rank(anon, genre), mean_rank(mine, genre)
+            movable = any(has_genre(r, genre) for r in pool) and not all(
+                has_genre(r, genre) for r in anon
+            )
+            before, after = taste_score(anon, genre), taste_score(mine, genre)
             anon_titles = {r["Title"] for r in anon}
+            pool_titles = {r["Title"] for r in pool}
             cases.append(
                 {
                     "genre": genre,
                     "query": query,
                     "applied": applied,
                     "movable": movable,
-                    "moved_up": movable and after is not None and after < before - 1e-9,
-                    "kept": sum(r["Title"] in anon_titles for r in mine) / len(mine) if mine else 0.0,
+                    "moved_up": movable and after > before + 1e-9,
+                    "changed": sum(r["Title"] not in anon_titles for r in mine) / len(mine) if mine else 0.0,
+                    "kept": sum(r["Title"] in pool_titles for r in mine) / len(mine) if mine else 0.0,
                     "top3_before": sum(has_genre(r, genre) for r in anon[:3]),
                     "top3_after": sum(has_genre(r, genre) for r in mine[:3]),
                 }
@@ -141,12 +150,13 @@ def main():
         mark = "↑" if c["moved_up"] else ("·" if not c["movable"] else "✗")
         print(
             f"{mark} {c['genre']:10} {c['query']:34} applied={c['applied']!s:5} "
-            f"top3 {c['top3_before']}→{c['top3_after']}  kept {c['kept']:.0%}"
+            f"top3 {c['top3_before']}→{c['top3_after']}  changed {c['changed']:.0%}  kept {c['kept']:.0%}"
         )
     movable = [c for c in cases if c["movable"]]
     score = sum(c["moved_up"] for c in movable) / len(movable) if movable else 0.0
     applied = sum(c["applied"] for c in cases) / len(cases)
     kept = sum(c["kept"] for c in cases) / len(cases)
+    changed = sum(c["changed"] for c in cases) / len(cases)
     top3_before = sum(c["top3_before"] for c in cases) / (3 * len(cases))
     top3_after = sum(c["top3_after"] for c in cases) / (3 * len(cases))
     print("\n" + "=" * 60)
@@ -155,9 +165,10 @@ def main():
     print(f"Cases: {len(cases)} ({len(movable)} movable)")
     print(f"Applied: {applied:.1%}")
     print(f"Personalization score (taste moved up): {score:.2%}")
-    print(f"Kept relevant (same top 10): {kept:.1%}")
+    print(f"Changed (new to the top 10): {changed:.1%}")
+    print(f"Kept (from the anonymous top 20): {kept:.1%}")
     print(f"Taste share in top 3: {top3_before:.1%} -> {top3_after:.1%}")
-    print(json.dumps({"score": score, "applied": applied, "kept": kept,
+    print(json.dumps({"score": score, "applied": applied, "kept": kept, "changed": changed,
                       "top3_before": top3_before, "top3_after": top3_after}))
 
 

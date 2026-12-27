@@ -10,8 +10,8 @@ of the catalog (same titles and watcher counts), reranker off as in production.
 
 | Score | Before | After | Change |
 | --- | ---: | ---: | --- |
-| **Overall accuracy** | 89.27% | **78.16%** | personalization now measured (see below) |
-| Personalization | "100%" | 44.44% | was never measured (50% before step 4, see there) |
+| **Overall accuracy** | 89.27% | **80.39%** | personalization measured, then improved |
+| Personalization | "100%" (22.2% when really measured) | **55.56%** | step 5 |
 | Similar dramas P@5 / R@10 | 24.0% / 30.1% | **33.3% / 44.4%** | step 2 |
 | Held-out topics P@5 / R@10 / Hit@1 | 69.0% / 29.8% / 71.4% | **70.0% / 32.4% / 73.8%** | step 3, not tuned on |
 | Held-out all (52) P@5 / R@10 / Hit@1 | 73.5% / 42.7% / 76.9% | **74.2% / 44.8% / 78.8%** | step 3 |
@@ -128,6 +128,37 @@ profiles have nothing to move, so 9 instead of 10 cases can move. No case went f
 "moved up" to "did not move", and the personalization code is unchanged. Everything
 else is unchanged.
 
+## Step 5: personalization
+
+Two causes kept a user's taste from moving results:
+
+1. **Every genre of a rated drama counted the same.** Rating Hospital Playlist (Comedy,
+   Life, Drama, Medical) recorded as strong a taste for Drama as for Medical, and
+   almost every result has the Drama genre, so all results got the same boost. Genre
+   preferences are now weighted by rarity: a genre on 5% of the catalog or fewer counts
+   fully, a more common one proportionally less (Drama about 0.2, Romance and Comedy
+   about 0.3, Fantasy 0.7, Medical 1.0).
+2. **Only the top N results were reordered.** Personalization now sees the top 2×N
+   candidates and the list is cut to N afterwards. The base score still falls with
+   rank, so a taste lifts a good match from just below the cut but can't pull up a
+   poor one.
+
+The evaluator was widened at the same time, because a list can now gain taste dramas
+instead of only reordering them: 12 searches × 4 profiles (48 cases, 27 can move). The
+score is now a rank-weighted count of profile-genre dramas in the top 10, and the
+evaluator also reports how much of the list changed. On the same 48 cases:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Taste moved up (score) | 22.2% | **55.6%** |
+| Profile-genre share of the top 3 | 7.6% → 9.0% | 7.6% → **10.4%** |
+| New to the top 10 | 1.7% | 9.4% (about one drama per list) |
+| Kept from the anonymous top 20 | 100% | 100% |
+
+Searches without a signed-in user are untouched: every other score is unchanged.
+How far a taste may override a search is a product choice: `PERSONALIZATION_POOL_FACTOR`
+in `backend/app.py` and the boost factors in `backend/personalization.py` set it.
+
 ## Not fixed
 
 - **Title words still win for some topics**: "friends who stick together" returns
@@ -137,9 +168,6 @@ else is unchanged.
   don't share title words.
 - **Weak meaning-based matching of tag names** ("one-sided love", "girls love",
   "con artists"): same cause, the model is trained on query → drama, not phrase → tag.
-- **Personalization** moves results only a little and only within the top N it is
-  given. Making it stronger is a product choice (how far a taste may override the
-  search), so it is left as is; the score now shows it.
 
 ## How to reproduce
 

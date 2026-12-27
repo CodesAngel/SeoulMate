@@ -698,7 +698,7 @@ def evaluate_personalization():
         print(f"  Not measured: {e}")
         return None
     for line in run.stdout.splitlines():
-        if line[:1] in "↑·✗" or line.startswith(("Cases", "Applied", "Personalization score", "Kept", "Taste")):
+        if line[:1] in "↑·✗" or line.startswith(("Cases", "Applied", "Personalization score", "Changed", "Kept", "Taste")):
             print("  " + line)
     return summary["score"]
 
