@@ -1252,11 +1252,11 @@ TAG_PRIORS = build_tag_priors(metadata)
 TAG_PHRASES = list(TAG_PRIORS)
 TAG_PHRASE_VECTORS = model.encode(TAG_PHRASES, normalize_embeddings=True, show_progress_bar=False)
 # Word groups of the query are compared with tag phrases (a whole sentence
-# dilutes the topic word). 0.85 was chosen on tuning queries only: it keeps
-# "zombie" -> "zombies" (0.96) and drops "royal" -> "royalty" (0.83, pulled in
-# modern-day royals), "strong female" -> "physically strong" (0.80) and
-# "dark" -> "dark fiction" (0.79).
-SEMANTIC_TAG_THRESHOLD = 0.85
+# dilutes the topic word). Chosen on tuning queries only: it keeps
+# "zombie" -> "zombies" (0.96) and "falsely accused" -> "wrongfully accused" (0.84),
+# and drops "royal" -> "royalty" (0.83, pulled in modern-day royals),
+# "strong female" -> "physically strong" (0.80) and "dark" -> "dark fiction" (0.79).
+SEMANTIC_TAG_THRESHOLD = 0.84
 QUERY_FILLER_WORDS = {
     "a", "an", "the", "and", "or", "with", "about", "of", "in", "on", "to", "for", "is",
     "are", "who", "what", "that", "i", "me", "my", "some", "something", "like", "want",
@@ -1954,10 +1954,14 @@ def recommend(
 
         if detected_genres and not genre and not detected_themes and not is_similar_query:
             # Filter by detected genres (OR logic - match any detected genre)
+            # Dramas carrying a tag or trope the query also names stay in even outside
+            # the genre: "a curse on the family" keeps cursed dramas that aren't Family.
+            tagged_titles = {t for _, _, titles in matched_tags + matched_tropes for t in titles}
             filtered_metadata = [
                 r
                 for r in filtered_metadata
-                if any(drama_matches_detected_genre(r, g) for g in detected_genres)
+                if r["Title"] in tagged_titles
+                or any(drama_matches_detected_genre(r, g) for g in detected_genres)
             ]
             print(
                 f"🎯 Genre filtering applied: {len(filtered_metadata)} dramas match genres {detected_genres}"
