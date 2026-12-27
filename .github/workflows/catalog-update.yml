@@ -1,4 +1,10 @@
-# Scrapes MyDramaList for new dramas and builds a checked search index, on GitHub.
+# Finds new dramas on MyDramaList, waits for the owner's approval, then adds them.
+#   Part 1 "find": scrape, then a practice run of the publish step; the new K-drama
+#           names (with links) are shown on the run page. Nothing is added yet.
+#   Part 2 "add":  waits for approval (environment catalog-approval). Approve adds them:
+#           CSV, posters, search index, checks, memory saved. Reject adds nothing.
+#           To keep some and drop others: reject, put the unwanted links in
+#           data/skip_dramas.txt, run again.
 # The scraper "memory" (saved pages, posters, CSVs, live index) lives in a private
 # Hugging Face dataset; the search model in a private Hugging Face model repo.
 # Stage 1: by button only, --no-db (never touches the live database or the VM).
@@ -8,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       save_memory:
-        description: "Save the updated scraper memory back to Hugging Face"
+        description: "After approval, save the updated scraper memory to Hugging Face"
         type: boolean
         default: false
 
@@ -19,16 +25,97 @@ concurrency:
   group: catalog-update
   cancel-in-progress: false
 
+env:
+  HF_TOKEN: ${{ secrets.SEOULMATE_GITHUB_HF_TOKEN }}
+  MODEL_REPO: mehmoodulhaq570/seoulmate-sbert
+  MEMORY_REPO: mehmoodulhaq570/seoulmate-catalog-state
+  PYTHONIOENCODING: utf-8
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  S: scrapers/DramaList_Scrapper
+
 jobs:
-  update:
+  find:
+    name: 1. Find new dramas
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    env:
-      HF_TOKEN: ${{ secrets.SEOULMATE_GITHUB_HF_TOKEN }}
-      MODEL_REPO: mehmoodulhaq570/seoulmate-sbert
-      MEMORY_REPO: mehmoodulhaq570/seoulmate-catalog-state
-      PYTHONIOENCODING: utf-8
-      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+    timeout-minutes: 90
+    outputs:
+      changed: ${{ steps.report.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install the scraper
+        run: |
+          if [ -z "$HF_TOKEN" ]; then echo "::error::Set the SEOULMATE_GITHUB_HF_TOKEN secret."; exit 1; fi
+          pip install pandas==2.3.3 playwright beautifulsoup4 lxml aiohttp aiofiles tqdm "huggingface_hub[hf_xet]"
+          python -m playwright install --with-deps chromium
+
+      - name: Download the scraper memory (no posters or index)
+        run: |
+          hf download "$MEMORY_REPO" --repo-type dataset --local-dir . \
+            --exclude ".gitattributes" --exclude "README.md" --exclude "training/*" \
+            --exclude "$S/output/drama_image_by_id/*" --exclude "$S/output/drama_image_cards/*"
+          rm -rf .cache
+          python scripts/memory_file_times.py restore
+          touch "$RUNNER_TEMP/before-scrape"
+
+      - name: Scrape (pages and data only)
+        working-directory: ${{ env.S }}
+        run: python run_pipeline.py --refresh --skip-publish --skip-images
+
+      - name: Practice run of adding them
+        run: python "$S/steps/step4_publish_dataset.py" --dry-run
+
+      - name: List the new dramas
+        id: report
+        run: |
+          python - <<'EOF'
+          import json, os
+          r = json.load(open("data/reports/dataset_publish_report.json", encoding="utf-8"))
+          new, left_out = r.get("new", []), r.get("left_out", [])
+          lines = [f"## New K-dramas found: {len(new)}", ""]
+          lines += [f"- {d['title']} ({d.get('aired') or 'no date'}) {d.get('url', '')}" for d in new] or ["(none)"]
+          lines += ["", f"Existing dramas with updated info: {r.get('updated_count', 0)}"]
+          if left_out:
+              lines += ["", f"Left out (phone dramas, Sound:Track, skip list): {len(left_out)}"]
+              lines += [f"- {title}" for title in left_out]
+          if r.get("errors"):
+              lines += ["", "**Errors:**"] + [f"- {e}" for e in r["errors"]]
+          lines += ["", "**Approve** in part 2 to add them (CSV, posters, search index). **Reject** to add nothing.",
+                    "To drop only some: reject, add their links to `data/skip_dramas.txt`, run again."]
+          summary = "\n".join(lines)
+          print(summary)
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8").write(summary + "\n")
+          changed = r.get("metadata_changed") and not r.get("errors")
+          open(os.environ["GITHUB_OUTPUT"], "a").write(f"changed={'true' if changed else 'false'}\n")
+          if r.get("errors"):
+              raise SystemExit("The practice run found errors; see the list above.")
+          EOF
+
+      - name: Pack the scraped files for part 2
+        if: steps.report.outputs.changed == 'true'
+        run: |
+          find "$S" data/final data/reports -type f -newer "$RUNNER_TEMP/before-scrape" -print0 \
+            | tar --null -czf "$RUNNER_TEMP/scraped.tgz" -T -
+          ls -la "$RUNNER_TEMP/scraped.tgz"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.report.outputs.changed == 'true'
+        with:
+          name: scraped
+          path: ${{ runner.temp }}/scraped.tgz
+          retention-days: 7
+
+  add:
+    name: 2. Add them (after your approval)
+    needs: find
+    if: needs.find.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: catalog-approval
     steps:
       - uses: actions/checkout@v5
 
@@ -39,48 +126,47 @@ jobs:
       - name: Install packages
         # Same versions as the VM (backend/requirements-server.txt); CPU-only torch keeps the disk free.
         run: |
-          if [ -z "$HF_TOKEN" ]; then echo "::error::Set the SEOULMATE_GITHUB_HF_TOKEN secret."; exit 1; fi
           pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
           pip install numpy==2.5.1 faiss-cpu==1.15.0 sentence-transformers==5.6.1 transformers==5.14.1 \
             pandas==2.3.3 sqlalchemy "psycopg[binary]" pydantic-settings \
-            playwright beautifulsoup4 lxml aiohttp aiofiles tqdm "huggingface_hub[hf_xet]"
-          python -m playwright install --with-deps chromium
+            aiohttp aiofiles tqdm "huggingface_hub[hf_xet]"
 
       - name: Download the search model
         run: |
           hf download "$MODEL_REPO" --local-dir training/models/sbert-finetuned-full
           rm -rf training/models/sbert-finetuned-full/.cache
 
-      - name: Download the scraper memory
+      - name: Download the memory (no saved pages)
         run: |
           hf download "$MEMORY_REPO" --repo-type dataset --local-dir . \
-            --exclude ".gitattributes" --exclude "README.md"
+            --exclude ".gitattributes" --exclude "README.md" \
+            --exclude "$S/output/dramas_html/*" --exclude "$S/output/html_pages/*" \
+            --exclude "$S/output/drama_image_cards/*"
           rm -rf .cache
           python scripts/memory_file_times.py restore
-          echo "saved pages: $(ls scrapers/DramaList_Scrapper/output/dramas_html | wc -l)"
-          echo "posters: $(ls scrapers/DramaList_Scrapper/output/drama_image_by_id | wc -l)"
 
-      - name: Scrape, build and check
-        run: python scripts/update_catalog.py --no-db
+      - uses: actions/download-artifact@v4
+        with:
+          name: scraped
+          path: ${{ runner.temp }}
 
-      - name: Show the new dramas
-        if: always()
+      - name: Unpack the scraped files from part 1
+        run: tar -xzf "$RUNNER_TEMP/scraped.tgz"
+
+      - name: Add them to the CSV and download their posters
+        working-directory: ${{ env.S }}
         run: |
-          python - <<'EOF' || echo "No publish report."
-          import json
-          r = json.load(open("data/reports/dataset_publish_report.json", encoding="utf-8"))
-          print("rows:", r.get("rows_before"), "->", r.get("rows_after"),
-                "| new:", r.get("new_count"), "| updated:", r.get("updated_count"))
-          for title in r.get("new", []):
-              print("  new:", title)
-          EOF
+          python run_pipeline.py --only publish
+          python run_pipeline.py --only images
+
+      - name: Build and check the search index
+        run: python scripts/update_catalog.py --skip-scrape --no-db
 
       - name: Save the scraper memory
         # Only after a fully successful run, so a broken run can't spoil the memory.
         if: success() && inputs.save_memory
         run: |
           python scripts/memory_file_times.py save
-          S=scrapers/DramaList_Scrapper
           hf upload "$MEMORY_REPO" . . --repo-type dataset \
             --commit-message "GitHub run ${{ github.run_id }}" \
             --include "training/faiss_index/*" \
@@ -91,6 +177,5 @@ jobs:
             --include "$S/output/file_times.json" \
             --include "$S/output/html_pages/*" \
             --include "$S/output/by_country/*" \
-            --include "$S/output/drama_image_cards/*" \
             --include "$S/output/drama_image_by_id/*" \
             --include "$S/output/dramas_html/*"

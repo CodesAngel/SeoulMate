@@ -7,7 +7,7 @@ Important project history reconstructed from Git commits and project documentati
 ### Catalog update: 2,160 dramas, and a GitHub workflow for new ones
 - 23 new Korean dramas from MyDramaList (2,137 → 2,160). New phone dramas under 5 minutes an episode and the one-episode "Sound:Track" specials are left out by the scraper.
 - The scraper no longer uses fixed `D:\` paths, so it runs on any machine.
-- New GitHub workflow "Catalog update" (started by hand): it scrapes new dramas, builds and checks the search index, and keeps the scraper's saved pages and posters in a private Hugging Face dataset between runs. For now it doesn't write to the database or the server.
+- New GitHub workflow "Catalog update" (started by hand): it scrapes new dramas, builds and checks the search index, and keeps the scraper's saved pages and posters in a private Hugging Face dataset between runs. For now it doesn't write to the database or the server. It first lists the new dramas on the run page and waits for the owner's approval before adding anything. Dramas listed in `data/skip_dramas.txt` are never added.
 - The index build reuses unchanged vectors even when the earlier index was built on another machine.
 
 ### Security and reliability fixes

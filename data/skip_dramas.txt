@@ -1,0 +1,4 @@
+# Dramas that should never be added to the catalog.
+# One MyDramaList link (or its number) per line, e.g.
+#   https://mydramalist.com/12345-some-drama   # why it's skipped
+# The scraper's publish step (step4_publish_dataset.py) leaves these out.

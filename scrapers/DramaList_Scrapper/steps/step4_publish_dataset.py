@@ -37,6 +37,7 @@ SCRAPER_DIR = PROJECT_DIR / "scrapers" / "DramaList_Scrapper"
 DEFAULT_SOURCE = SCRAPER_DIR / "output" / "by_country" / "cleaned" / "kdrama_dataset.csv"
 DEFAULT_TARGET = PROJECT_DIR / "data" / "final" / "kdrama_dataset.csv"
 DEFAULT_REPORT = PROJECT_DIR / "data" / "reports" / "dataset_publish_report.json"
+SKIP_FILE = PROJECT_DIR / "data" / "skip_dramas.txt"
 
 # Columns that go into the embedding text (training/steps/step3_build_index.py). A change
 # here means the FAISS index must be rebuilt; a change elsewhere only affects metadata.
@@ -77,9 +78,20 @@ def is_blank(value):
     return str(value).strip() == ""
 
 
-def is_unwanted(row):
-    """New dramas left out on purpose: phone dramas under 5 minutes an episode and the
-    one-episode "Sound:Track - ..." specials (user's choice, 2026-12-27)."""
+def skipped_ids(path=SKIP_FILE):
+    """MyDramaList IDs from the "never add" list: one link (or ID) per line, # for comments."""
+    if not path.exists():
+        return set()
+    lines = (line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines())
+    return {mdl_id(line) or line for line in lines if line}
+
+
+def is_unwanted(row, skipped=frozenset()):
+    """New dramas left out on purpose: phone dramas under 5 minutes an episode, the
+    one-episode "Sound:Track - ..." specials (user's choice, 2026-12-27) and the
+    dramas on data/skip_dramas.txt."""
+    if mdl_id(row.get("url")) in skipped:
+        return True
     minutes = re.fullmatch(r"\s*(\d+)\s*min\.?\s*", str(row.get("duration") or ""))
     if minutes and int(minutes.group(1)) < 5:
         return True
@@ -98,6 +110,7 @@ def merge(current, scraped):
 
     merged = [dict(row) for row in current]
     matched, new_ids = set(), set()
+    skipped = skipped_ids()
     stats = {
         "new": [],
         "updated": [],
@@ -144,12 +157,14 @@ def merge(current, scraped):
             update_row(merged[index], row, stats)
         elif pid in new_ids:
             stats["duplicates_in_scrape"].append(row["title"])
-        elif is_unwanted(row):
+        elif is_unwanted(row, skipped):
             stats["left_out"].append(row["title"])
         else:
             new_ids.add(pid)
             merged.append(dict(row))
-            stats["new"].append({"title": row["title"], "aired": row["aired"], "image_id": pid})
+            stats["new"].append(
+                {"title": row["title"], "aired": row["aired"], "image_id": pid, "url": row.get("url", "")}
+            )
 
     stats["missing_from_scrape"] = len(current) - len(matched)
     return merged, stats
@@ -254,7 +269,7 @@ def publish_dataset(source, target, report_path, max_new=300, dry_run=False):
         "published": False,
         **{
             key: stats[key]
-            for key in ("new", "updated", "matched_by_title_only", "poster_held_back", "duplicates_in_scrape")
+            for key in ("new", "updated", "matched_by_title_only", "poster_held_back", "duplicates_in_scrape", "left_out")
         },
     }
 

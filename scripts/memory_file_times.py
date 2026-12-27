@@ -17,7 +17,8 @@ FOLDERS = ["scrapers/DramaList_Scrapper", "data/final"]
 
 
 def save():
-    times = {}
+    # Merge into the saved list: a job that downloaded only part of the memory keeps the other dates.
+    times = json.loads(TIMES.read_text(encoding="utf-8")) if TIMES.is_file() else {}
     for folder in FOLDERS:
         for path in (ROOT / folder).rglob("*"):
             if path.is_file() and path != TIMES and "__pycache__" not in path.parts:
