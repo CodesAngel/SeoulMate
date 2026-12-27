@@ -4,6 +4,22 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Fixes from a full code review
+- Login only returns to pages on this site: `?returnUrl=https://…` now goes to `/account`.
+- Click logging under an account ID needs that account's sign-in (guests keep their anonymous viewer ID). The analytics log files are capped at 50 MB each (`SEOULMATE_ANALYTICS_MAX_BYTES`) and rotate to `<name>.1`.
+- Search only personalizes with the account's own sign-in, also for older non-account profile IDs, so a profile's tastes are never shown to someone else.
+- Signed-in users can no longer write watchlist, rating and preference rows directly through the database API (migration `d9e1f4a7c3b6`), so Wrapped stats can't be faked.
+- "Save image" on Wrapped leaves the name off when "Show my name" is unchecked.
+- `requests` 2.31.0 → 2.32.5 (security fixes).
+- Search results are copies: personal scores and debug fields no longer stick to the shared catalog records and leak into other people's results.
+- Personalization keeps the search order as its base, so a taste boost reorders near neighbours instead of replacing relevance. The taste-diversity measure was backwards.
+- A title search no longer puts a drama at rank 1 that the chosen genre, year or rating filters exclude.
+- Query analysis matches whole words: "flawless" no longer means Law, "afterlife" no longer Life, "firefighter" no longer means trending, "news" no longer means recent, and "i'd like romance" is no longer a "dramas like X" search. In "not too dark, but funny" only "too dark" is excluded.
+- Training: steps 1, 3 and 6 work on pandas 3 (blank number cells broke `fillna("")`); step 1 ran to the end on the 2,160-drama dataset.
+- Community: "Load more" adds the next page instead of replacing the list, and the drama filter lists the dramas linked to posts (it had the mock-data IDs).
+- Drama pages show no stars until you rate (they showed 9 as if saved). Older guest saves without a catalog ID stay on the device at sign-in instead of disappearing.
+- `pytest` from the project root now runs the real tests (`tests/test_*.py`) with placeholder settings; `tests/test_api_guards.py` skips when the model files aren't there. New `tests/test_search_logic.py`.
+
 ### Catalog update: 2,160 dramas, and a GitHub workflow for new ones
 - 23 new Korean dramas from MyDramaList (2,137 → 2,160). New phone dramas under 5 minutes an episode and the one-episode "Sound:Track" specials are left out by the scraper.
 - The scraper no longer uses fixed `D:\` paths, so it runs on any machine.

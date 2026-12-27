@@ -28,6 +28,23 @@ SEARCH_LOG_FILE = ANALYTICS_DIR / "search_log.jsonl"
 # The API serves requests on a thread pool; every read-change-write of these files holds this lock.
 ANALYTICS_LOCK = threading.Lock()
 
+# Each log is capped; when one fills up it becomes "<name>.1" (replacing the older copy),
+# so anonymous traffic can never fill the disk.
+MAX_LOG_BYTES = int(os.getenv("SEOULMATE_ANALYTICS_MAX_BYTES", str(50 * 1024 * 1024)))
+
+
+def append_jsonl(path: Path, record: Dict) -> None:
+    """Append one JSON line, rotating the file first if it is over the cap."""
+    line = json.dumps(record) + "\n"
+    with ANALYTICS_LOCK:
+        try:
+            if path.stat().st_size + len(line) > MAX_LOG_BYTES:
+                os.replace(path, path.with_name(path.name + ".1"))
+        except FileNotFoundError:
+            pass
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line)
+
 
 def write_text_atomic(path: Path, text: str) -> None:
     """Write to a temp file, then swap it in, so a crash never leaves half a file."""
@@ -89,8 +106,7 @@ class AnalyticsTracker:
         }
 
         # Append to search log (JSONL format)
-        with ANALYTICS_LOCK, open(self.search_log_file, "a", encoding="utf-8") as f:
-            f.write(json.dumps(search_data) + "\n")
+        append_jsonl(self.search_log_file, search_data)
 
         return search_id
 
@@ -128,8 +144,7 @@ class AnalyticsTracker:
         }
 
         # Append to interactions log
-        with ANALYTICS_LOCK, open(self.interactions_file, "a", encoding="utf-8") as f:
-            f.write(json.dumps(interaction_data) + "\n")
+        append_jsonl(self.interactions_file, interaction_data)
 
 
 # Singleton instance

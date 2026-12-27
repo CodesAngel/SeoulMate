@@ -25,6 +25,18 @@ from typing import List, Dict, Tuple, Iterator
 from itertools import combinations, islice
 import gc
 
+
+def fill_blanks(df):
+    """Blank cells become "" (the column turns to object), as fillna("") did on pandas 2.
+
+    pandas 3 refuses fillna("") on a number column with blanks (rating_value),
+    so fill column by column; the records come out identical on both versions.
+    """
+    for col in df.columns:
+        if df[col].isna().any():
+            df[col] = df[col].astype(object).where(df[col].notna(), "")
+    return df
+
 # ======================================================
 # Configuration (using relative paths)
 # ======================================================
@@ -79,7 +91,7 @@ def load_dataset(path: str) -> pd.DataFrame:
         df = pd.read_excel(path)
     else:
         df = pd.read_csv(path, encoding="utf-8-sig")
-    df.fillna("", inplace=True)
+    fill_blanks(df)
 
     # Standardize columns
     column_mapping = {
@@ -433,7 +445,9 @@ def generate_query_variations(df: pd.DataFrame) -> List[Dict]:
 
     # Query variations for popular dramas
     popular_dramas = (
-        df.nlargest(100, "rating_value")["Title"].tolist()
+        df.assign(_rating=pd.to_numeric(df["rating_value"], errors="coerce"))
+        .nlargest(100, "_rating")["Title"]
+        .tolist()
         if "rating_value" in df.columns
         else []
     )

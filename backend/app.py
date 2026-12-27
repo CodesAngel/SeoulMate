@@ -1752,6 +1752,7 @@ def recommend(
     debug=False,
     user_id=None,  # NEW: For analytics tracking
     session_id=None,  # NEW: For session tracking
+    personalize=False,  # Only for a signed-in user's own account (set by the endpoint)
 ):
     """
     Stage-based pipeline with Phase 1 enhancements:
@@ -1797,7 +1798,7 @@ def recommend(
         debug_info["resolved_source"] = f"similar_phrase:{extracted_source}"
 
     # Visitors without a saved taste profile get the same results as anyone, so they share the cache.
-    personalized = bool(user_id) and _has_profile(user_id)
+    personalized = personalize and bool(user_id) and _has_profile(user_id)
     search_filters = {
         "genre": genre,
         "director": director,
@@ -2755,9 +2756,14 @@ def recommend(
 
     # ---- EXACT TITLE INJECTION ----
     # If query matches a title exactly or closely, ensure it's at the top
+    # Only titles that passed the explicit filters (genre, year, rating, ...) may be
+    # pinned to the top; a filtered-out title must not come back at rank 1.
+    allowed_record_ids = {id(record) for record in filtered_metadata}
     exact_match = next(
         (m for m in metadata if m["Title"].lower() == title.lower()), None
     )
+    if exact_match and id(exact_match) not in allowed_record_ids:
+        exact_match = None
     if exact_match and not title_similarity_mode:
         # Remove from current position if exists, then prepend
         filtered = [r for r in filtered if r["Title"] != exact_match["Title"]]
@@ -2769,6 +2775,8 @@ def recommend(
     if not resolved_match and not exact_match and intent not in skip_fuzzy_intents:
         resolved_match = drama
 
+    if resolved_match and id(resolved_match) not in allowed_record_ids:
+        resolved_match = None
     if resolved_match and not title_similarity_mode:
         filtered = [r for r in filtered if r["Title"] != resolved_match["Title"]]
         filtered.insert(0, resolved_match)
@@ -2862,7 +2870,9 @@ def recommend(
         filtered = fixed_head + shuffle_pool + filtered[quality_pool_size:]
         print(f"Applied browse refresh diversification: refresh={refresh}")
 
-    top_results = filtered[:top_n]
+    # Copies: personalization and debug write per-request fields onto results,
+    # and the records in `filtered` are the shared catalog dicts.
+    top_results = [dict(result) for result in filtered[:top_n]]
 
     query_alias = title.lower().strip()
     canonical_alias_title = TITLE_ALIASES.get(query_alias)
@@ -3237,6 +3247,10 @@ def get_recommendations(
         current_user is None or str(current_user.id) != user_id
     ):
         user_id = None
+    # Taste profiles belong to accounts: never personalize (or reveal a profile) without its token.
+    personalize = bool(
+        user_id and current_user is not None and str(current_user.id) == user_id
+    )
     # Generate session ID if not provided
     if user_id and not session_id:
         import uuid
@@ -3265,6 +3279,7 @@ def get_recommendations(
         debug=debug,
         user_id=user_id,
         session_id=session_id,
+        personalize=personalize,
     )
 
 
@@ -3298,7 +3313,10 @@ class InteractionRequest(BaseModel):
 
 
 @app.post("/analytics/interaction", tags=["Analytics"])
-def log_interaction(request: InteractionRequest):
+def log_interaction(
+    request: InteractionRequest,
+    current_user: AuthenticatedUser | None = Depends(optional_user),
+):
     """
     Log user interaction with a drama
     Used for:
@@ -3306,6 +3324,11 @@ def log_interaction(request: InteractionRequest):
     - Implicit feedback
     - Recommendation improvement
     """
+    # Guests log under their anonymous viewer id; an account id needs that account's token.
+    if _is_uuid(request.user_id) and (
+        current_user is None or str(current_user.id) != request.user_id
+    ):
+        raise HTTPException(status_code=403, detail="Not allowed for this user")
     try:
         analytics_tracker.log_interaction(
             user_id=request.user_id,

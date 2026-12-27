@@ -22,7 +22,10 @@ Homepage = "https://github.com/mehmoodulhaq570/Seoulmate"
 Repository = "https://github.com/mehmoodulhaq570/Seoulmate"
 
 [tool.pytest.ini_options]
-testpaths = ["tests/smoke"]
+# The real tests are tests/test_*.py. tests/smoke holds print-only scripts that
+# call a running API when imported, and evaluation/ranking need a live API too.
+testpaths = ["tests"]
+norecursedirs = ["smoke", "evaluation", "ranking", "reports", "docs", "test_profiles"]
 python_files = ["test_*.py"]
 addopts = "-q"
 

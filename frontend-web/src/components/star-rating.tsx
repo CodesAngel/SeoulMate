@@ -31,7 +31,7 @@ export function StarRating({ value, onChange, disabled = false }: StarRatingProp
 
   const activeScore = hoverScore !== null ? hoverScore : value;
   const currentLabel =
-    SCORE_LABELS[activeScore] || `${activeScore}/10`;
+    activeScore > 0 ? SCORE_LABELS[activeScore] || `${activeScore}/10` : "Not rated yet";
 
   return (
     <div className="interactive-rating-container" onMouseLeave={() => setHoverScore(null)}>

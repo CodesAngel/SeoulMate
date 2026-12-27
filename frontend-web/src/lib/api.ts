@@ -424,7 +424,7 @@ export async function saveMyRating(
   };
 }
 
-export function logInteraction(input: {
+export async function logInteraction(input: {
   userId: string;
   sessionId: string;
   dramaTitle: string;
@@ -433,9 +433,12 @@ export function logInteraction(input: {
   searchId?: string;
 }) {
   if (IS_MOCK_MODE) return Promise.resolve({ status: "mocked" });
+  // An account ID is only accepted with that account's token; guests send their viewer ID.
+  const headers = input.userId.startsWith("viewer_") ? {} : await sessionHeaders();
   return apiRequest<{ status: string }>("/analytics/interaction", {
     method: "POST",
     keepalive: true,
+    headers,
     body: JSON.stringify({
       user_id: input.userId,
       session_id: input.sessionId,

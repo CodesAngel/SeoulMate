@@ -14,6 +14,16 @@ BACKEND_DIR = PROJECT_ROOT / "backend"
 for path in (PROJECT_ROOT, BACKEND_DIR):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
+
+# The app loads the search model and FAISS index at import; they are not in Git.
+TRAINING_DIR = PROJECT_ROOT / os.environ.get("SEOULMATE_TRAINING_DIR", "training")
+if not (TRAINING_DIR / "faiss_index" / "index.faiss").exists():
+    if __name__ == "__main__":
+        sys.exit(f"Needs the search index in {TRAINING_DIR / 'faiss_index'} (see training/README.md).")
+    import pytest
+
+    pytest.skip("needs training/faiss_index and training/models", allow_module_level=True)
+
 os.chdir(BACKEND_DIR)
 
 if sys.platform == "win32":
@@ -125,6 +135,49 @@ def test_interaction_log_bounds():
     assert client.post("/analytics/interaction", json={**base, "interaction_type": "anything"}).status_code == 422
     assert client.post("/analytics/interaction", json={**base, "user_id": "u" * 65}).status_code == 422
     assert client.post("/analytics/interaction", json={**base, "position": -1}).status_code == 422
+
+
+def test_interactions_for_an_account_need_its_token():
+    base = {"drama_title": "Goblin", "interaction_type": "click"}
+    assert client.post("/analytics/interaction", json={**base, "user_id": USER_A}).status_code == 403
+    assert client.post(
+        "/analytics/interaction", json={**base, "user_id": USER_A}, headers={"x-test-user": USER_B}
+    ).status_code == 403
+    assert client.post(
+        "/analytics/interaction", json={**base, "user_id": USER_A}, headers={"x-test-user": USER_A}
+    ).status_code == 200
+    assert client.post("/analytics/interaction", json={**base, "user_id": "viewer_x"}).status_code == 200
+
+
+def test_non_uuid_profile_is_never_personalized_without_token():
+    """A legacy non-account profile id must not personalize or leak its tastes."""
+    manager = api.get_profile_manager()
+    legacy_id = "viewer_legacyprofile01"
+    profile_path = Path(manager.get_profile_path(legacy_id))
+    manager.save_profile(legacy_id, manager._create_new_profile(legacy_id))
+    try:
+        body = client.get(
+            "/recommend", params={"title": "romance", "top_n": 3, "user_id": legacy_id}
+        ).json()
+        assert not (body.get("personalization") or {}).get("applied")
+    finally:
+        profile_path.unlink(missing_ok=True)
+
+
+def test_results_do_not_leak_personal_fields_into_the_catalog():
+    manager = api.get_profile_manager()
+    profile_path = Path(manager.get_profile_path(USER_A))
+    manager.save_profile(USER_A, manager._create_new_profile(USER_A))
+    try:
+        client.get(
+            "/recommend",
+            params={"title": "romance", "top_n": 5, "user_id": USER_A, "debug": "true"},
+            headers={"x-test-user": USER_A},
+        )
+        leaked = {"personalized_score", "boost_multiplier", "boost_details", "ranking_debug"}
+        assert not any(leaked & record.keys() for record in api.metadata)
+    finally:
+        profile_path.unlink(missing_ok=True)
 
 
 def test_cache_survives_missing_keys():

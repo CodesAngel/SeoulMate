@@ -48,9 +48,14 @@ class PersonalizationEngine:
 
         preferences = user_profile.get("preferences", {})
 
-        # Apply boosting to each result
-        for drama in results:
-            base_score = drama.get("score", 0.5)
+        # Apply boosting to each result. Results arrive in relevance order and
+        # catalog records carry no "score", so the base score comes from the
+        # position: preference boosts reorder near neighbours instead of
+        # replacing relevance outright.
+        for rank, drama in enumerate(results):
+            base_score = drama.get("score")
+            if not isinstance(base_score, (int, float)):
+                base_score = 1.0 / (1.0 + 0.15 * rank)
 
             # Calculate boost from various factors
             genre_boost = self._calculate_genre_boost(drama, preferences)
@@ -284,9 +289,10 @@ class PersonalizationEngine:
         variance = sum((x - mean) ** 2 for x in values) / len(values)
         std_dev = math.sqrt(variance)
 
-        # Normalize to 0-1 range (higher std_dev = more diverse)
-        # Maximum possible std_dev is around 0.5 for our 0-1 range
-        diversity = min(std_dev * 2, 1.0)
+        # Normalize to 0-1 range. A high spread means a few genres dominate
+        # (focused); evenly spread weights (low std_dev) mean diverse tastes.
+        # Maximum possible std_dev is around 0.5 for our 0-1 range.
+        diversity = 1.0 - min(std_dev * 2, 1.0)
 
         return diversity
 

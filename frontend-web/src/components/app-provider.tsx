@@ -143,8 +143,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAccountWatchlist(watchlistResponse.items);
         setRatingEntries(ratingsResponse.items);
         if (guestItems.length) {
-          setGuestWatchlist([]);
-          setNotice(`${guestItems.length} saved ${guestItems.length === 1 ? "drama was" : "dramas were"} added to your account`);
+          // Saves without a catalog id (older saves) cannot be merged: keep them on
+          // this device instead of dropping them, and say so.
+          const unmerged = guestWatchlist.filter((drama) => !drama.drama_id);
+          setGuestWatchlist(unmerged);
+          const added = `${guestItems.length} saved ${guestItems.length === 1 ? "drama was" : "dramas were"} added to your account`;
+          setNotice(
+            unmerged.length
+              ? `${added}; ${unmerged.length} older ${unmerged.length === 1 ? "save" : "saves"} could not be moved and stay on this device`
+              : added,
+          );
         }
       } catch (error) {
         if (!active || controller.signal.aborted) return;
