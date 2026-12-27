@@ -250,7 +250,12 @@ print("✓ Query analyzer and analytics tracker initialized.")
 try:
     print("Stage 2: Loading cross-encoder reranker...")
     print(f"   {CROSS_ENCODER_MODEL} ({cross_encoder_reason})")
-    reranker = CrossEncoder(CROSS_ENCODER_MODEL)
+    # A reranker trained by step 5 records the text length it learned on.
+    reranker_settings_path = Path(CROSS_ENCODER_MODEL) / "seoulmate_reranker.json"
+    reranker_max_length = None
+    if reranker_settings_path.exists():
+        reranker_max_length = json.loads(reranker_settings_path.read_text())["max_length"]
+    reranker = CrossEncoder(CROSS_ENCODER_MODEL, max_length=reranker_max_length)
     use_reranker = True
     print("Cross-encoder reranker loaded successfully.")
 except Exception as e:
