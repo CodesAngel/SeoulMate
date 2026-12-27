@@ -263,8 +263,9 @@ RERANK_DEPTH = int(os.environ.get("SEOULMATE_RERANK_DEPTH", "20"))
 RERANK_KEEP_TOP = int(os.environ.get("SEOULMATE_RERANK_KEEP_TOP", "3"))
 # How much the reranker's order counts against the search's own order in blend mode.
 RERANK_BLEND_WEIGHT = float(os.environ.get("SEOULMATE_RERANK_BLEND_WEIGHT", "0.5"))
-# Searches the reranker leaves alone: "tropes" (curated trope lists already rank
-# them), "matched" (any trope, tag, theme or curated-list match) or "none".
+# Searches the reranker leaves alone: "curated_tags" (trope and actor searches, and
+# curated genre/theme/phrase searches unless a tag matched too), "curated" (those
+# even with a tag match), "tropes", "matched" (any match at all) or "none".
 RERANK_SKIP = os.environ.get("SEOULMATE_RERANK_SKIP", "curated_tags").strip().lower()
 TAG_PRIOR_MODE = os.environ.get("SEOULMATE_TAG_PRIORS", "on").strip().lower()
 SEMANTIC_TAG_MODE = os.environ.get("SEOULMATE_SEMANTIC_TAGS", "on").strip().lower()
