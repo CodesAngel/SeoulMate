@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from auth import AuthenticatedUser, require_user
+from user_library import _commit_with_retry
 from database.models import (
     Drama,
     DramaCredit,
@@ -30,7 +31,7 @@ from database.models import (
     WrappedShare,
 )
 from database.session import get_db
-from user_library import _storage_url
+from database.settings import storage_url
 
 
 router = APIRouter(tags=["Wrapped"])
@@ -123,8 +124,8 @@ def _drama_card(drama: Drama) -> dict:
         "title": drama.title,
         "aired": drama.aired,
         "episodes": drama.episodes,
-        "poster_url": _storage_url(drama.poster_thumbnail_key),
-        "poster_original_url": _storage_url(drama.poster_original_key),
+        "poster_url": storage_url("drama-posters", drama.poster_thumbnail_key),
+        "poster_original_url": storage_url("drama-posters", drama.poster_original_key),
     }
 
 
@@ -396,13 +397,17 @@ def share_my_wrapped(
         )
     if not request.show_name:
         stats["display_name"] = None
-    share = _share_for(db, current_user.id, request.year)
-    if share is None:
-        share = WrappedShare(user_id=current_user.id, year=request.year)
-        db.add(share)
-    share.show_name = request.show_name
-    share.stats_json = stats
-    db.commit()
+    def write():
+        share = _share_for(db, current_user.id, request.year)
+        if share is None:
+            share = WrappedShare(user_id=current_user.id, year=request.year)
+            db.add(share)
+        share.show_name = request.show_name
+        share.stats_json = stats
+        db.flush()
+        return share
+
+    share = _commit_with_retry(db, write)
     db.refresh(share)
     return {"share": _share_payload(share)}
 

@@ -26,6 +26,7 @@ import type {
 import { z } from "zod";
 import { IS_MOCK_MODE } from "@/lib/data-mode";
 import * as mock from "@/lib/mock-data";
+import { createClient } from "@/lib/supabase/client";
 
 const stringOrNumber = z.union([z.string(), z.number()]);
 const dramaSchema = z
@@ -168,6 +169,14 @@ function bearerHeaders(accessToken: string) {
   return { Authorization: `Bearer ${accessToken}` };
 }
 
+// The current visitor's token, if signed in. Server renders have no session and send none.
+async function sessionHeaders(): Promise<Record<string, string>> {
+  if (typeof window === "undefined") return {};
+  const { data } = await createClient().auth.getSession();
+  const token = data.session?.access_token;
+  return token ? bearerHeaders(token) : {};
+}
+
 export function resolvePosterUrl(value?: string | null): string | null {
   if (!value) return null;
   if (IS_MOCK_MODE && value.startsWith("/mock-posters/")) return value;
@@ -199,6 +208,8 @@ export async function searchDramas(
 
   const response = await apiRequest<RecommendationResponse>(`/recommend?${params}`, {
     ...cacheInit,
+    // An account ID only personalizes the results when its token comes with it.
+    headers: filters.userId ? await sessionHeaders() : undefined,
     signal,
   });
   recommendationSchema.parse(response);
@@ -221,14 +232,15 @@ export async function getDrama(
   return response.drama;
 }
 
-export function getProfile(userId: string, signal?: AbortSignal) {
+export async function getProfile(userId: string, signal?: AbortSignal) {
   if (IS_MOCK_MODE) return mock.mockGetProfile(userId, signal);
   return apiRequest<ProfileResponse>(`/profile/${encodeURIComponent(userId)}`, {
+    headers: await sessionHeaders(),
     signal,
   });
 }
 
-export function rateDrama(
+export async function rateDrama(
   userId: string,
   dramaTitle: string,
   rating: number,
@@ -241,15 +253,15 @@ export function rateDrama(
   });
   return apiRequest<{ success: boolean; message: string }>(
     `/profile/${encodeURIComponent(userId)}/rate?${params}`,
-    { method: "POST", signal },
+    { method: "POST", headers: await sessionHeaders(), signal },
   );
 }
 
-export function resetProfile(userId: string, signal?: AbortSignal) {
+export async function resetProfile(userId: string, signal?: AbortSignal) {
   if (IS_MOCK_MODE) return mock.mockResetProfile();
   return apiRequest<{ success: boolean; message: string }>(
     `/profile/${encodeURIComponent(userId)}`,
-    { method: "DELETE", signal },
+    { method: "DELETE", headers: await sessionHeaders(), signal },
   );
 }
 

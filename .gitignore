@@ -226,3 +226,10 @@ google-console/Search appearance.csv
 
 # /brag launch video output
 brag-output*/
+
+# Unused or local-only folders (kept on the PC, not in Git)
+frontend/
+training-new/
+tests/debug/
+tests/reports/*
+!tests/reports/model_comparison_2026-09-30.md

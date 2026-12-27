@@ -1,8 +1,8 @@
 from fastapi import Depends, FastAPI, Query, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
-from typing import Optional
+from typing import Literal, Optional
 import os
 import pickle
 import faiss
@@ -23,7 +23,6 @@ from datetime import datetime
 from pathlib import Path
 import math
 import sys
-from urllib.parse import quote
 
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8")
@@ -38,8 +37,8 @@ from user_profile import get_profile_manager
 from personalization import get_personalization_engine
 from database.models import Drama
 from database.session import SessionLocal
-from database.settings import get_database_settings
-from auth import AuthenticatedUser, require_user
+from database.settings import get_database_settings, storage_url
+from auth import AuthenticatedUser, optional_user, require_user
 from user_library import router as user_library_router
 from community import community_router
 from wrapped import router as wrapped_router
@@ -139,14 +138,6 @@ with open(os.path.join(INDEX_DIR, "meta.pkl"), "rb") as f:
 
 
 POSTER_BUCKET = "drama-posters"
-SUPABASE_PUBLIC_OBJECT_URL = (
-    f"{get_database_settings().supabase_url.rstrip('/')}/storage/v1/object/public/"
-    f"{POSTER_BUCKET}"
-)
-
-
-def public_storage_url(object_key):
-    return f"{SUPABASE_PUBLIC_OBJECT_URL}/{quote(object_key, safe='/')}"
 
 
 def attach_catalog_storage(dramas):
@@ -188,8 +179,8 @@ def attach_catalog_storage(dramas):
                 f"{row.title!r} != {drama.get('Title')!r}"
             )
 
-        original_url = public_storage_url(row.poster_original_key)
-        thumbnail_url = public_storage_url(row.poster_thumbnail_key)
+        original_url = storage_url(POSTER_BUCKET, row.poster_original_key)
+        thumbnail_url = storage_url(POSTER_BUCKET, row.poster_thumbnail_key)
         drama.pop("image_url", None)
         drama.update(
             {
@@ -206,6 +197,15 @@ def attach_catalog_storage(dramas):
 
 
 attach_catalog_storage(metadata)
+
+
+def _title_key(value) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip().casefold()
+
+
+DRAMAS_BY_TITLE: dict[str, list[dict]] = {}
+for _drama in metadata:
+    DRAMAS_BY_TITLE.setdefault(_title_key(_drama.get("Title")), []).append(_drama)
 print(f"Posters: {len(metadata)} PostgreSQL mappings attached from Supabase Storage.")
 
 titles = [m["Title"] for m in metadata]
@@ -907,12 +907,14 @@ def get_cache_key(title, top_n, genre, filters_dict):
 
 def get_cached_result(cache_key):
     """Get result from cache if exists and not expired"""
-    if cache_key in _result_cache:
-        result, timestamp = _result_cache[cache_key]
-        if time.time() - timestamp < _cache_ttl:
-            return result
-        else:
-            del _result_cache[cache_key]
+    # Requests run in parallel threads: read and drop with get/pop, never check-then-index.
+    entry = _result_cache.get(cache_key)
+    if entry is None:
+        return None
+    result, timestamp = entry
+    if time.time() - timestamp < _cache_ttl:
+        return result
+    _result_cache.pop(cache_key, None)
     return None
 
 
@@ -920,8 +922,10 @@ def cache_result(cache_key, result):
     """Cache result with timestamp"""
     # Simple LRU: remove oldest if cache is full
     if len(_result_cache) >= _cache_max_size:
-        oldest_key = min(_result_cache.keys(), key=lambda k: _result_cache[k][1])
-        del _result_cache[oldest_key]
+        entries = list(_result_cache.items())
+        if entries:
+            oldest_key = min(entries, key=lambda item: item[1][1])[0]
+            _result_cache.pop(oldest_key, None)
     _result_cache[cache_key] = (result, time.time())
 
 
@@ -1792,8 +1796,18 @@ def recommend(
         debug_info["similar_to"] = similar_to
         debug_info["resolved_source"] = f"similar_phrase:{extracted_source}"
 
+    # Visitors without a saved taste profile get the same results as anyone, so they share the cache.
+    personalized = bool(user_id) and _has_profile(user_id)
+    search_filters = {
+        "genre": genre,
+        "director": director,
+        "publisher": publisher,
+        "rating_value": rating_value,
+        "rating_count": rating_count,
+    }
+
     # ---- Check cache first (skip if personalized or debugging) ----
-    if not user_id and not debug:
+    if not personalized and not debug:
         filters_dict = {
             "genre": genre,
             "director": director,
@@ -1816,6 +1830,14 @@ def recommend(
         cached = get_cached_result(cache_key)
         if cached:
             print(f"⚡ Cache hit for query: '{title}'")
+            _log_search(
+                user_id,
+                session_id,
+                title,
+                cached["analysis"]["intent"],
+                [r["Title"] for r in cached["recommendations"]],
+                search_filters,
+            )
             return cached
 
     # ---- Stage 4.0: QUERY ANALYSIS (Phase 1) ----
@@ -2902,7 +2924,7 @@ def recommend(
 
     # ---- Stage 4.6: PERSONALIZATION (Phase 2 - NEW!) ----
     personalization_info = None
-    if user_id:
+    if personalized:
         try:
             # Load user profile
             profile_manager = get_profile_manager()
@@ -2956,7 +2978,7 @@ def recommend(
         except Exception as e:
             print(f"Warning: Personalization failed: {e}")
             # Continue with non-personalized results
-            personalization_info = {"applied": False, "error": str(e)}
+            personalization_info = {"applied": False}
 
     if debug:
         for rank, result in enumerate(top_results, 1):
@@ -2973,26 +2995,7 @@ def recommend(
     # ---- Stage 4.7: Analytics Logging (Phase 1) ----
     result_titles = [r["Title"] for r in top_results]
 
-    # Log search if user_id and session_id provided
-    if user_id and session_id:
-        try:
-            search_id = analytics_tracker.log_search(
-                user_id=user_id,
-                query=title,
-                intent=intent.value,
-                results=result_titles,
-                filters={
-                    "genre": genre,
-                    "director": director,
-                    "publisher": publisher,
-                    "rating_value": rating_value,
-                    "rating_count": rating_count,
-                },
-                session_id=session_id,
-            )
-            print(f"📊 Search logged: {search_id}")
-        except Exception as e:
-            print(f"Warning: Analytics logging failed: {e}")
+    _log_search(user_id, session_id, title, intent.value, result_titles, search_filters)
 
     # Build response with personalization info
     if debug:
@@ -3081,7 +3084,7 @@ def recommend(
         )
 
     # Cache result if not personalized
-    if not user_id and not debug:
+    if not personalized and not debug:
         filters_dict = {
             "genre": genre,
             "director": director,
@@ -3159,13 +3162,52 @@ def analyze_query(query: str = Query(..., description="Query to analyze")):
             "confidence": analysis.get("confidence", 0.8),
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+        print(f"Analysis failed: {e}")
+        raise HTTPException(status_code=500, detail="Analysis failed")
+
+
+def _has_profile(user_id: str) -> bool:
+    try:
+        return os.path.exists(get_profile_manager().get_profile_path(user_id))
+    except ValueError:  # not a valid profile id
+        return False
+
+
+def _log_search(user_id, session_id, title, intent, result_titles, filters) -> None:
+    """Log a search when the visitor sent IDs; logging never breaks a search."""
+    if not (user_id and session_id):
+        return
+    try:
+        search_id = analytics_tracker.log_search(
+            user_id=user_id,
+            query=title,
+            intent=intent,
+            results=result_titles,
+            filters=filters,
+            session_id=session_id,
+        )
+        print(f"📊 Search logged: {search_id}")
+    except Exception as e:
+        print(f"Warning: Analytics logging failed: {e}")
+
+
+def _is_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(value)
+        return True
+    except ValueError:
+        return False
+
+
+def _require_same_user(user_id: str, current_user: AuthenticatedUser) -> None:
+    if str(current_user.id) != user_id:
+        raise HTTPException(status_code=403, detail="Not allowed for this user")
 
 
 @app.get("/recommend")
 def get_recommendations(
-    title: str = Query(..., description="Kdrama title or user query"),
-    top_n: int = Query(5, description="Number of recommendations"),
+    title: str = Query(..., max_length=200, description="Kdrama title or user query"),
+    top_n: int = Query(5, ge=1, le=100, description="Number of recommendations"),
     genre: str = Query(None, description="Genre filter"),
     director: str = Query(None, description="Director filter"),
     publisher: str = Query(None, description="Publisher filter"),
@@ -3181,14 +3223,20 @@ def get_recommendations(
         description="Sort by field (e.g., rating_value, watchers, release_year, episodes, duration)",
     ),
     sort_order: str = Query("desc", description="Sort order: asc or desc"),
-    similar_to: str = Query(None, description="Find dramas similar to this title"),
+    similar_to: str = Query(None, max_length=200, description="Find dramas similar to this title"),
     refresh: int = Query(0, description="Refresh token for varied browse results"),
     seen_titles: str = Query(None, description="Pipe-separated titles already shown to the user"),
     debug: bool = Query(False, description="Include search routing/debug details"),
     user_id: str = Query(None, description="User ID for analytics (optional)"),
     session_id: str = Query(None, description="Session ID for analytics (optional)"),
+    current_user: AuthenticatedUser | None = Depends(optional_user),
 ):
     """Main recommendation endpoint with advanced filters, sorting, and Phase 1 enhancements."""
+    # Account IDs are public (community posts), so personalize for one only with its own token.
+    if user_id and _is_uuid(user_id) and (
+        current_user is None or str(current_user.id) != user_id
+    ):
+        user_id = None
     # Generate session ID if not provided
     if user_id and not session_id:
         import uuid
@@ -3226,24 +3274,9 @@ def get_drama_details(
     aired: str = Query(None, description="Optional aired range for duplicate titles"),
 ):
     """Return one drama record for the production frontend detail page."""
-    normalized_title = re.sub(r"\s+", " ", drama_title).strip().casefold()
-    normalized_aired = re.sub(r"\s+", " ", aired or "").strip().casefold()
-
-    matches = [
-        drama
-        for drama in metadata
-        if re.sub(r"\s+", " ", str(drama.get("Title", ""))).strip().casefold()
-        == normalized_title
-    ]
-    if normalized_aired:
-        matches = [
-            drama
-            for drama in matches
-            if re.sub(r"\s+", " ", str(drama.get("Release Years", "")))
-            .strip()
-            .casefold()
-            == normalized_aired
-        ]
+    matches = DRAMAS_BY_TITLE.get(_title_key(drama_title), [])
+    if _title_key(aired):
+        matches = [d for d in matches if _title_key(d.get("Release Years")) == _title_key(aired)]
 
     if not matches:
         raise HTTPException(status_code=404, detail=f"Drama '{drama_title}' not found")
@@ -3256,12 +3289,12 @@ def get_drama_details(
 # ANALYTICS ENDPOINTS (Phase 1)
 # ======================================================
 class InteractionRequest(BaseModel):
-    user_id: str
-    drama_title: str
-    interaction_type: str
-    search_id: Optional[str] = None
-    position: Optional[int] = None
-    session_id: Optional[str] = None
+    user_id: str = Field(min_length=1, max_length=64)
+    drama_title: str = Field(min_length=1, max_length=200)
+    interaction_type: Literal["click", "view_details", "watchlist_add", "watchlist_remove"]
+    search_id: Optional[str] = Field(None, max_length=64)
+    position: Optional[int] = Field(None, ge=0, le=1000)
+    session_id: Optional[str] = Field(None, max_length=64)
 
 
 @app.post("/analytics/interaction", tags=["Analytics"])
@@ -3284,99 +3317,16 @@ def log_interaction(request: InteractionRequest):
         )
         return {"status": "success", "message": "Interaction logged"}
     except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to log interaction: {str(e)}"
-        )
-
-
-@app.get("/analytics/popular", tags=["Analytics"])
-def get_popular_dramas(
-    days: int = Query(7, description="Look back period in days"),
-    limit: int = Query(20, description="Number of results"),
-):
-    """
-    Get most popular dramas based on user interactions
-    Useful for:
-    - Trending section
-    - Homepage recommendations
-    - Popular now widget
-    """
-    try:
-        popular = analytics_tracker.get_popular_dramas(days=days, limit=limit)
-        return {"popular_dramas": popular, "period_days": days}
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to get popular dramas: {str(e)}"
-        )
-
-
-@app.get("/analytics/trending-searches", tags=["Analytics"])
-def get_trending_searches(
-    days: int = Query(7, description="Look back period in days"),
-    limit: int = Query(20, description="Number of results"),
-):
-    """
-    Get trending search queries
-    Useful for:
-    - Search suggestions
-    - Understanding user interests
-    - Content discovery
-    """
-    try:
-        trending = analytics_tracker.get_trending_searches(days=days, limit=limit)
-        return {"trending_searches": trending, "period_days": days}
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to get trending searches: {str(e)}"
-        )
-
-
-@app.get("/analytics/summary", tags=["Analytics"])
-def get_analytics_summary(
-    days: int = Query(7, description="Look back period in days"),
-):
-    """
-    Get overall analytics summary
-    Includes:
-    - Total searches
-    - Total interactions
-    - Click-through rate
-    - Unique users
-    """
-    try:
-        summary = analytics_tracker.get_analytics_summary(days=days)
-        return summary
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to get analytics summary: {str(e)}"
-        )
-
-
-@app.get("/analytics/search-quality", tags=["Analytics"])
-def get_search_quality_report(
-    days: int = Query(7, description="Look back period in days"),
-    limit: int = Query(20, description="Number of rows per section"),
-):
-    """
-    Show search quality signals from runtime analytics:
-    - Queries with searches but no clicks/watchlist adds
-    - Recent searches without feedback
-    - Positive query-drama examples for future training data
-    """
-    try:
-        report = analytics_tracker.get_search_quality_report(days=days, limit=limit)
-        return report
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to get search quality report: {str(e)}"
-        )
+        print(f"Failed to log interaction: {e}")
+        raise HTTPException(status_code=500, detail="Failed to log interaction")
 
 
 # ======================================================
 # USER PROFILE ENDPOINTS (Phase 2)
 # ======================================================
 @app.get("/profile/{user_id}", tags=["Personalization"])
-def get_user_profile(user_id: str):
+def get_user_profile(user_id: str, current_user: AuthenticatedUser = Depends(require_user)):
+    _require_same_user(user_id, current_user)
     """
     Get user's taste profile with preferences and statistics
 
@@ -3433,9 +3383,8 @@ def get_user_profile(user_id: str):
         import traceback
 
         print(f"ERROR in get_user_profile: {traceback.format_exc()}")
-        raise HTTPException(
-            status_code=500, detail=f"Failed to get user profile: {str(e)}"
-        )
+        print(f"Failed to get user profile: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get user profile")
 
 
 @app.post("/profile/{user_id}/rate", tags=["Personalization"])
@@ -3443,7 +3392,9 @@ def rate_drama(
     user_id: str,
     drama_title: str = Query(..., description="Title of the drama to rate"),
     rating: float = Query(..., ge=0.0, le=10.0, description="Rating from 0-10"),
+    current_user: AuthenticatedUser = Depends(require_user),
 ):
+    _require_same_user(user_id, current_user)
     """
     Rate a drama and update user preferences
 
@@ -3483,7 +3434,7 @@ def rate_drama(
             drama_title=drama_title,
             action="rating",
             position=None,
-            metadata={"drama_data": drama_data, "rating": rating},
+            metadata={"rating": rating},
         )
 
         return {
@@ -3494,11 +3445,13 @@ def rate_drama(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to rate drama: {str(e)}")
+        print(f"Failed to rate drama: {e}")
+        raise HTTPException(status_code=500, detail="Failed to rate drama")
 
 
 @app.delete("/profile/{user_id}", tags=["Personalization"])
-def reset_user_profile(user_id: str):
+def reset_user_profile(user_id: str, current_user: AuthenticatedUser = Depends(require_user)):
+    _require_same_user(user_id, current_user)
     """
     Reset a user's profile (clear all preferences)
 
@@ -3525,30 +3478,8 @@ def reset_user_profile(user_id: str):
                 "message": f"No profile found for user {user_id} (nothing to reset)",
             }
     except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to reset profile: {str(e)}"
-        )
-
-
-@app.get("/analytics/user-stats/{user_id}", tags=["Analytics"])
-def get_user_statistics(user_id: str):
-    """
-    Get statistics for a specific user
-    Includes:
-    - Total clicks
-    - Watchlist additions
-    - Interaction history
-    - Preferences
-    """
-    try:
-        stats = analytics_tracker.get_user_stats(user_id)
-        if not stats:
-            return {"user_id": user_id, "message": "No data found for this user"}
-        return {"user_id": user_id, "stats": stats}
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to get user stats: {str(e)}"
-        )
+        print(f"Failed to reset profile: {e}")
+        raise HTTPException(status_code=500, detail="Failed to reset profile")
 
 
 # ======================================================

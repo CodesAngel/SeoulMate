@@ -11,12 +11,14 @@ import requests
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from analytics import ANALYTICS_LOCK, write_text_atomic
 from auth import AuthenticatedUser, require_user
 from database.models import Drama, Profile, Rating, WatchlistItem
 from database.session import get_db
-from database.settings import get_database_settings
+from database.settings import get_database_settings, storage_url
 
 
 WatchStatus = Literal["planned", "watching", "completed", "paused", "dropped"]
@@ -58,24 +60,8 @@ class ProfileUpdate(BaseModel):
         return cleaned
 
 
-def _storage_url(object_key: str | None) -> str | None:
-    if not object_key:
-        return None
-    base = get_database_settings().supabase_url.rstrip("/")
-    encoded_key = quote(object_key, safe="/")
-    return f"{base}/storage/v1/object/public/drama-posters/{encoded_key}"
-
-
-def _avatar_url(object_key: str | None) -> str | None:
-    if not object_key:
-        return None
-    base = get_database_settings().supabase_url.rstrip("/")
-    encoded_key = quote(object_key, safe="/")
-    return f"{base}/storage/v1/object/public/avatars/{encoded_key}"
-
-
 def _drama_payload(drama: Drama) -> dict:
-    thumbnail_url = _storage_url(drama.poster_thumbnail_key)
+    thumbnail_url = storage_url("drama-posters", drama.poster_thumbnail_key)
     return {
         "drama_id": drama.id,
         "Title": drama.title,
@@ -88,7 +74,7 @@ def _drama_payload(drama: Drama) -> dict:
         "image_id": drama.image_id,
         "poster_original_path": drama.poster_original_key,
         "poster_thumbnail_path": drama.poster_thumbnail_key,
-        "poster_original_url": _storage_url(drama.poster_original_key),
+        "poster_original_url": storage_url("drama-posters", drama.poster_original_key),
         "poster_thumbnail_url": thumbnail_url,
         "Image": thumbnail_url,
     }
@@ -129,13 +115,17 @@ def _require_drama(db: Session, drama_id: int) -> Drama:
 
 
 def _get_or_create_profile(db: Session, current_user: AuthenticatedUser) -> Profile:
-    profile = db.get(Profile, current_user.id)
-    if profile is None:
-        fallback_name = current_user.email.split("@", 1)[0] if current_user.email else None
-        profile = Profile(id=current_user.id, display_name=fallback_name)
-        db.add(profile)
-        db.commit()
-        db.refresh(profile)
+    def write():
+        profile = db.get(Profile, current_user.id)
+        if profile is None:
+            fallback_name = current_user.email.split("@", 1)[0] if current_user.email else None
+            profile = Profile(id=current_user.id, display_name=fallback_name)
+            db.add(profile)
+            db.flush()
+        return profile
+
+    profile = _commit_with_retry(db, write)
+    db.refresh(profile)
     return profile
 
 
@@ -144,7 +134,7 @@ def _profile_payload(profile: Profile) -> dict:
         "id": str(profile.id),
         "display_name": profile.display_name,
         "avatar_path": profile.avatar_path,
-        "avatar_url": _avatar_url(profile.avatar_path),
+        "avatar_url": storage_url("avatars", profile.avatar_path),
         "created_at": profile.created_at,
         "updated_at": profile.updated_at,
     }
@@ -177,11 +167,10 @@ def _profile_statistics(db: Session, user_id) -> dict:
     }
 
 
-def _delete_storage_avatar(object_key: str | None) -> None:
-    if not object_key:
-        return
+def _delete_storage_avatar(user_id) -> None:
+    # Always the user's own fixed key, never the stored path: that column is user-editable.
     settings = get_database_settings()
-    encoded_key = quote(object_key, safe="/")
+    encoded_key = quote(f"{user_id}/avatar", safe="/")
     response = requests.delete(
         f"{settings.supabase_url.rstrip('/')}/storage/v1/object/avatars/{encoded_key}",
         headers={
@@ -197,25 +186,29 @@ def _delete_storage_avatar(object_key: str | None) -> None:
         )
 
 
+def _commit_with_retry(db: Session, write):
+    """A double click can insert the same row twice; the loser re-reads it and updates instead."""
+    try:
+        result = write()
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        result = write()
+        db.commit()
+    return result
+
+
 def _purge_legacy_user_data(user_id: str) -> None:
     backend_dir = Path(__file__).resolve().parent
     profile_path = backend_dir / "runtime_data" / "user_profiles" / f"{user_id}.json"
     profile_path.unlink(missing_ok=True)
 
     analytics_dir = backend_dir / "runtime_data" / "analytics"
-    stats_path = analytics_dir / "user_stats.json"
-    if stats_path.exists():
-        try:
-            stats = json.loads(stats_path.read_text(encoding="utf-8"))
-            if isinstance(stats, dict) and user_id in stats:
-                del stats[user_id]
-                stats_path.write_text(
-                    json.dumps(stats, ensure_ascii=False, indent=2),
-                    encoding="utf-8",
-                )
-        except (OSError, json.JSONDecodeError):
-            pass
+    with ANALYTICS_LOCK:
+        _purge_legacy_analytics(analytics_dir, user_id)
 
+
+def _purge_legacy_analytics(analytics_dir: Path, user_id: str) -> None:
     for filename in ("interactions.jsonl", "search_log.jsonl"):
         path = analytics_dir / filename
         if not path.exists():
@@ -231,7 +224,7 @@ def _purge_legacy_user_data(user_id: str) -> None:
                 if record.get("user_id") != user_id:
                     kept_lines.append(line)
             output = "\n".join(kept_lines)
-            path.write_text(f"{output}\n" if output else "", encoding="utf-8")
+            write_text_atomic(path, f"{output}\n" if output else "")
         except OSError:
             pass
 
@@ -277,7 +270,7 @@ def update_account_profile(
                     detail="Invalid avatar object path",
                 )
         elif profile.avatar_path:
-            _delete_storage_avatar(profile.avatar_path)
+            _delete_storage_avatar(current_user.id)
         profile.avatar_path = update.avatar_path
     db.commit()
     db.refresh(profile)
@@ -293,8 +286,8 @@ def delete_account(
     db: Session = Depends(get_db),
 ):
     profile = db.get(Profile, current_user.id)
-    if profile is not None:
-        _delete_storage_avatar(profile.avatar_path)
+    if profile is not None and profile.avatar_path:
+        _delete_storage_avatar(current_user.id)
 
     settings = get_database_settings()
     response = requests.delete(
@@ -333,19 +326,24 @@ def save_watchlist_item(
     db: Session = Depends(get_db),
 ):
     drama = _require_drama(db, drama_id)
-    item = db.get(
-        WatchlistItem,
-        {"user_id": current_user.id, "drama_id": drama_id},
-    )
-    if item is None:
-        item = WatchlistItem(
-            user_id=current_user.id,
-            drama_id=drama_id,
-            status="planned",
+
+    def write():
+        item = db.get(
+            WatchlistItem,
+            {"user_id": current_user.id, "drama_id": drama_id},
         )
-        db.add(item)
-    _apply_status(item, drama, update.status)
-    db.commit()
+        if item is None:
+            item = WatchlistItem(
+                user_id=current_user.id,
+                drama_id=drama_id,
+                status="planned",
+            )
+            db.add(item)
+        _apply_status(item, drama, update.status)
+        db.flush()
+        return item
+
+    item = _commit_with_retry(db, write)
     db.refresh(item)
     return {"item": _watchlist_payload(item, drama)}
 
@@ -393,29 +391,33 @@ def merge_guest_watchlist(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Unknown drama IDs: {missing_ids}",
             )
-        existing_ids = set(
-            db.scalars(
-                select(WatchlistItem.drama_id).where(
-                    WatchlistItem.user_id == current_user.id,
-                    WatchlistItem.drama_id.in_(requested),
-                )
-            ).all()
-        )
-        for drama_id, watch_status in requested.items():
-            if drama_id not in existing_ids:
-                db.add(
-                    WatchlistItem(
-                        user_id=current_user.id,
-                        drama_id=drama_id,
-                        status=watch_status,
-                        completed_at=(
-                            datetime.now(timezone.utc)
-                            if watch_status == "completed"
-                            else None
-                        ),
+
+        def write():
+            existing_ids = set(
+                db.scalars(
+                    select(WatchlistItem.drama_id).where(
+                        WatchlistItem.user_id == current_user.id,
+                        WatchlistItem.drama_id.in_(requested),
                     )
-                )
-        db.commit()
+                ).all()
+            )
+            for drama_id, watch_status in requested.items():
+                if drama_id not in existing_ids:
+                    db.add(
+                        WatchlistItem(
+                            user_id=current_user.id,
+                            drama_id=drama_id,
+                            status=watch_status,
+                            completed_at=(
+                                datetime.now(timezone.utc)
+                                if watch_status == "completed"
+                                else None
+                            ),
+                        )
+                    )
+            db.flush()
+
+        _commit_with_retry(db, write)
 
     items = [
         _watchlist_payload(item, drama)
@@ -471,34 +473,38 @@ def save_rating(
     db: Session = Depends(get_db),
 ):
     drama = _require_drama(db, drama_id)
-    rating = db.get(
-        Rating,
-        {"user_id": current_user.id, "drama_id": drama_id},
-    )
-    if rating is None:
-        rating = Rating(
-            user_id=current_user.id,
-            drama_id=drama_id,
-            rating=Decimal(str(update.rating)),
-        )
-        db.add(rating)
-    else:
-        rating.rating = Decimal(str(update.rating))
 
-    watchlist_item = db.get(
-        WatchlistItem,
-        {"user_id": current_user.id, "drama_id": drama_id},
-    )
-    if watchlist_item is None:
-        watchlist_item = WatchlistItem(
-            user_id=current_user.id,
-            drama_id=drama_id,
-            status="planned",
+    def write():
+        rating = db.get(
+            Rating,
+            {"user_id": current_user.id, "drama_id": drama_id},
         )
-        db.add(watchlist_item)
-    _apply_status(watchlist_item, drama, "completed")
+        if rating is None:
+            rating = Rating(
+                user_id=current_user.id,
+                drama_id=drama_id,
+                rating=Decimal(str(update.rating)),
+            )
+            db.add(rating)
+        else:
+            rating.rating = Decimal(str(update.rating))
 
-    db.commit()
+        watchlist_item = db.get(
+            WatchlistItem,
+            {"user_id": current_user.id, "drama_id": drama_id},
+        )
+        if watchlist_item is None:
+            watchlist_item = WatchlistItem(
+                user_id=current_user.id,
+                drama_id=drama_id,
+                status="planned",
+            )
+            db.add(watchlist_item)
+        _apply_status(watchlist_item, drama, "completed")
+        db.flush()
+        return rating, watchlist_item
+
+    rating, watchlist_item = _commit_with_retry(db, write)
     db.refresh(rating)
     db.refresh(watchlist_item)
     return {

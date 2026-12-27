@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -34,3 +35,11 @@ class DatabaseSettings(BaseSettings):
 @lru_cache(maxsize=1)
 def get_database_settings() -> DatabaseSettings:
     return DatabaseSettings()
+
+
+def storage_url(bucket: str, object_key: str | None) -> str | None:
+    """Public Supabase Storage URL for an object key, or None when there is no key."""
+    if not object_key:
+        return None
+    base = get_database_settings().supabase_url.rstrip("/")
+    return f"{base}/storage/v1/object/public/{bucket}/{quote(object_key, safe='/')}"

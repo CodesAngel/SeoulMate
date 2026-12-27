@@ -12,7 +12,6 @@ keywords = [
   "recommendation-system",
   "k-drama",
   "fastapi",
-  "streamlit",
   "faiss",
   "sentence-transformers",
   "semantic-search"

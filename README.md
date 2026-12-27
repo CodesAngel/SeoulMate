@@ -178,7 +178,6 @@ To check search quality while the API is running: `.\scripts\run_accuracy.ps1`.
 | `scripts/` | Launch, catalog release and evaluation scripts |
 | `tests/` | Accuracy tests, regression suite and reports |
 | `supabase/` | Local Supabase config and email templates |
-| `frontend/` | Internal Streamlit tool for testing and analytics |
 | `docs/` | Guides, deployment, plans and archives |
 
 ## Documentation

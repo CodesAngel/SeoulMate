@@ -16,8 +16,14 @@ const EMAIL_LINK_TYPES = new Set<EmailOtpType>([
   "magiclink",
 ]);
 
-function safePath(value: string | null, fallback: string) {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : fallback;
+// Browsers read "/\evil.com" as "//evil.com", so check the resolved origin, not the prefix.
+function safePath(value: string | null, fallback: string, origin: string) {
+  if (!value) return fallback;
+  try {
+    return new URL(value, origin).origin === origin ? value : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 export async function GET(request: Request) {
@@ -29,6 +35,7 @@ export async function GET(request: Request) {
   const next = safePath(
     requestUrl.searchParams.get("next"),
     isRecovery ? "/auth/update-password" : "/account",
+    requestUrl.origin,
   );
   const redirectTo = (path: string) => NextResponse.redirect(new URL(path, requestUrl.origin));
 

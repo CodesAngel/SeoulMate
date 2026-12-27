@@ -144,88 +144,6 @@ def test_click_tracking():
             print(f"  ✗ Exception: {e}")
 
 
-def test_analytics_endpoints():
-    """Test analytics endpoints"""
-    print("\n\n📈 TEST 4: Analytics Endpoints")
-    print("-" * 80)
-
-    # Test popular dramas
-    print("\n1. Popular Dramas (Last 7 days):")
-    try:
-        response = requests.get(
-            f"{BASE_URL}/analytics/popular", params={"days": 7, "limit": 5}, timeout=5
-        )
-        if response.status_code == 200:
-            data = response.json()
-            popular = data.get("popular_dramas", [])
-            print(f"   Found {len(popular)} popular dramas")
-            for drama in popular[:3]:
-                print(
-                    f"   - {drama['drama_title']}: Score={drama['score']}, Clicks={drama['click_count']}"
-                )
-        else:
-            print(f"   ✗ Error: {response.status_code}")
-    except Exception as e:
-        print(f"   ✗ Exception: {e}")
-
-    # Test trending searches
-    print("\n2. Trending Searches:")
-    try:
-        response = requests.get(
-            f"{BASE_URL}/analytics/trending-searches", params={"days": 7}, timeout=5
-        )
-        if response.status_code == 200:
-            data = response.json()
-            trending = data.get("trending_searches", [])
-            print(f"   Found {len(trending)} trending searches")
-            for search in trending[:3]:
-                print(
-                    f"   - '{search['query']}': {search['count']} searches (intent: {search['intent']})"
-                )
-        else:
-            print(f"   ✗ Error: {response.status_code}")
-    except Exception as e:
-        print(f"   ✗ Exception: {e}")
-
-    # Test analytics summary
-    print("\n3. Analytics Summary:")
-    try:
-        response = requests.get(
-            f"{BASE_URL}/analytics/summary", params={"days": 7}, timeout=5
-        )
-        if response.status_code == 200:
-            data = response.json()
-            print(f"   Total Searches: {data.get('total_searches', 0)}")
-            print(f"   Total Interactions: {data.get('total_interactions', 0)}")
-            print(f"   Total Clicks: {data.get('total_clicks', 0)}")
-            print(f"   Average CTR: {data.get('average_ctr', 0):.2%}")
-            print(f"   Unique Users: {data.get('unique_users', 0)}")
-        else:
-            print(f"   ✗ Error: {response.status_code}")
-    except Exception as e:
-        print(f"   ✗ Exception: {e}")
-
-    # Test user stats
-    print(f"\n4. User Stats ({TEST_USER_ID}):")
-    try:
-        response = requests.get(
-            f"{BASE_URL}/analytics/user-stats/{TEST_USER_ID}", timeout=5
-        )
-        if response.status_code == 200:
-            data = response.json()
-            stats = data.get("stats", {})
-            print(f"   Total Clicks: {stats.get('total_clicks', 0)}")
-            print(f"   Watchlist Adds: {stats.get('watchlist_adds', 0)}")
-            print(f"   Interaction Count: {stats.get('interaction_count', 0)}")
-            clicked = stats.get("clicked_dramas", [])
-            if clicked:
-                print(f"   Recently Clicked: {', '.join(clicked[:3])}")
-        else:
-            print(f"   ✗ Error: {response.status_code}")
-    except Exception as e:
-        print(f"   ✗ Exception: {e}")
-
-
 def test_dynamic_alpha_comparison():
     """Compare results with different intent types"""
     print("\n\n⚖️  TEST 5: Dynamic Alpha Comparison")
@@ -283,7 +201,6 @@ def main():
     test_query_intent()
     test_query_expansion()
     test_click_tracking()
-    test_analytics_endpoints()
     test_dynamic_alpha_comparison()
 
     print("\n" + "=" * 80)

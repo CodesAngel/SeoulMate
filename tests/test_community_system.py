@@ -452,6 +452,21 @@ def test_cascades_and_foreign_keys():
         db.close()
 
 
+def test_search_matches_wildcards_literally():
+    """"_" and "%" in the search box are plain characters, not LIKE wildcards."""
+    global current_mock_user
+    current_mock_user = USER_1
+    for title in ("Rated 100% worth it", "Plain review title"):
+        res = client.post("/community/posts", json={"title": title, "body": "Body text", "post_type": "discussion"})
+        assert res.status_code == 201, res.text
+    current_mock_user = None
+    titles = lambda q: {p["title"] for p in client.get("/community/posts", params={"search": q, "limit": 50}).json()["posts"]}
+    assert titles("100%") == {"Rated 100% worth it"}
+    assert titles("_") == set()
+    assert client.get("/community/posts", params={"search": "x" * 101}).status_code == 422
+    print("✅ Search treats % and _ literally.")
+
+
 if __name__ == "__main__":
     setup_module()
     test_anonymous_reading_and_rejection()
@@ -460,4 +475,5 @@ if __name__ == "__main__":
     test_reactions_like_and_unlike()
     test_trending_deterministic_calculation()
     test_cascades_and_foreign_keys()
-    print("\n🎉 ALL 6 COMMUNITY TEST SUITES PASSED FLAWLESSLY! 🎉\n")
+    test_search_matches_wildcards_literally()
+    print("\n🎉 ALL 7 COMMUNITY TEST SUITES PASSED FLAWLESSLY! 🎉\n")

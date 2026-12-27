@@ -1,15 +1,16 @@
 """Community discussions, reviews, recommendations, comments, and reactions."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Literal
-from urllib.parse import quote
 from uuid import UUID
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import desc, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from auth import AuthenticatedUser, optional_user, require_user
@@ -21,19 +22,11 @@ from database.models import (
     Profile,
 )
 from database.session import get_db
-from database.settings import get_database_settings
+from database.settings import storage_url
 
 PostType = Literal["discussion", "review", "recommendation"]
 
 community_router = APIRouter(prefix="/community", tags=["Community"])
-
-
-def _storage_url(object_key: str | None) -> str | None:
-    if not object_key:
-        return None
-    base = get_database_settings().supabase_url.rstrip("/")
-    encoded_key = quote(object_key, safe="/")
-    return f"{base}/storage/v1/object/public/{encoded_key}"
 
 
 def _clean_text(val: str) -> str:
@@ -178,11 +171,60 @@ def calculate_trending_score(likes: int, comments: int, created_at: datetime) ->
     return float(likes + (comments * 2) + recency_bonus)
 
 
+TRENDING_WINDOW_DAYS = 30
+
+
+def _engagement_counts(db: Session, post_ids: list[UUID]) -> tuple[dict[UUID, int], dict[UUID, int]]:
+    """Like and comment counts per post, in two grouped queries."""
+    if not post_ids:
+        return {}, {}
+    likes = db.execute(
+        select(CommunityReaction.post_id, func.count())
+        .where(
+            CommunityReaction.post_id.in_(post_ids),
+            CommunityReaction.reaction_type == "like",
+        )
+        .group_by(CommunityReaction.post_id)
+    ).all()
+    comments = db.execute(
+        select(CommunityComment.post_id, func.count())
+        .where(CommunityComment.post_id.in_(post_ids))
+        .group_by(CommunityComment.post_id)
+    ).all()
+    return dict(likes), dict(comments)
+
+
+def _trending_page(db: Session, stmt, offset: int, limit: int) -> list[CommunityPost]:
+    """Posts from the last 30 days ranked by trending score, then older posts newest first.
+
+    Only the recent window is loaded and scored, so the cost doesn't grow with the archive.
+    """
+    cutoff = datetime.now(timezone.utc) - timedelta(days=TRENDING_WINDOW_DAYS)
+    recent = db.scalars(stmt.where(CommunityPost.created_at >= cutoff)).all()
+    likes, comments = _engagement_counts(db, [p.id for p in recent])
+    ranked = sorted(
+        recent,
+        key=lambda p: calculate_trending_score(
+            likes.get(p.id, 0), comments.get(p.id, 0), p.created_at
+        ),
+        reverse=True,
+    )
+    page = list(ranked[offset : offset + limit])
+    if len(page) < limit:
+        page += db.scalars(
+            stmt.where(CommunityPost.created_at < cutoff)
+            .order_by(desc(CommunityPost.created_at))
+            .offset(max(0, offset - len(ranked)))
+            .limit(limit - len(page))
+        ).all()
+    return page
+
+
 def serialize_author(profile: Profile | None, user_id: UUID) -> AuthorSummary:
     display_name = (
         profile.display_name if profile and profile.display_name else f"User {str(user_id)[:8]}"
     )
-    avatar_url = _storage_url(profile.avatar_path) if profile else None
+    avatar_url = storage_url("avatars", profile.avatar_path) if profile else None
     return AuthorSummary(
         user_id=user_id,
         display_name=display_name,
@@ -193,7 +235,7 @@ def serialize_author(profile: Profile | None, user_id: UUID) -> AuthorSummary:
 def serialize_drama(drama: Drama | None) -> DramaSummary | None:
     if not drama:
         return None
-    thumb = _storage_url(drama.poster_thumbnail_key)
+    thumb = storage_url("drama-posters", drama.poster_thumbnail_key)
     year = drama.aired.split("-")[0].strip() if drama.aired else None
     return DramaSummary(
         drama_id=drama.id,
@@ -214,7 +256,7 @@ def list_community_posts(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=50),
     post_type: PostType | None = Query(None),
-    search: str | None = Query(None),
+    search: str | None = Query(None, max_length=100),
     drama_id: int | None = Query(None),
     sort: str = Query("trending", pattern="^(trending|recent)$"),
     user: AuthenticatedUser | None = Depends(optional_user),
@@ -230,11 +272,13 @@ def list_community_posts(
         stmt = stmt.where(CommunityPost.drama_id == drama_id)
 
     if search:
-        search_pattern = f"%{search.strip()}%"
+        # Escape LIKE wildcards so "_" or "100%" match literally.
+        literal = re.sub(r"([\\%_])", r"\\\1", search.strip())
+        search_pattern = f"%{literal}%"
         stmt = stmt.where(
             or_(
-                CommunityPost.title.ilike(search_pattern),
-                CommunityPost.body.ilike(search_pattern),
+                CommunityPost.title.ilike(search_pattern, escape="\\"),
+                CommunityPost.body.ilike(search_pattern, escape="\\"),
             )
         )
 
@@ -242,34 +286,21 @@ def list_community_posts(
     count_stmt = select(func.count()).select_from(stmt.subquery())
     total = db.scalar(count_stmt) or 0
 
-    posts = db.scalars(stmt).all()
+    start = (page - 1) * limit
+    if sort == "recent":
+        paged_posts = db.scalars(
+            stmt.order_by(desc(CommunityPost.created_at)).offset(start).limit(limit)
+        ).all()
+    else:  # trending
+        paged_posts = _trending_page(db, stmt, start, limit)
+    has_more = (start + limit) < total
 
-    # Pre-fetch counts and user reactions
-    post_ids = [p.id for p in posts]
-    likes_by_post: dict[UUID, int] = {}
-    comments_by_post: dict[UUID, int] = {}
+    # Counts and the visitor's likes for this page only
+    post_ids = [p.id for p in paged_posts]
+    likes_by_post, comments_by_post = _engagement_counts(db, post_ids)
     my_likes: set[UUID] = set()
 
     if post_ids:
-        like_counts = db.execute(
-            select(CommunityReaction.post_id, func.count())
-            .where(
-                CommunityReaction.post_id.in_(post_ids),
-                CommunityReaction.reaction_type == "like",
-            )
-            .group_by(CommunityReaction.post_id)
-        ).all()
-        for pid, cnt in like_counts:
-            likes_by_post[pid] = cnt
-
-        comment_counts = db.execute(
-            select(CommunityComment.post_id, func.count())
-            .where(CommunityComment.post_id.in_(post_ids))
-            .group_by(CommunityComment.post_id)
-        ).all()
-        for pid, cnt in comment_counts:
-            comments_by_post[pid] = cnt
-
         if user:
             liked_pids = db.scalars(
                 select(CommunityReaction.post_id).where(
@@ -279,25 +310,6 @@ def list_community_posts(
                 )
             ).all()
             my_likes = set(liked_pids)
-
-    # Sort
-    if sort == "recent":
-        sorted_posts = sorted(posts, key=lambda p: p.created_at, reverse=True)
-    else:  # trending
-        sorted_posts = sorted(
-            posts,
-            key=lambda p: calculate_trending_score(
-                likes_by_post.get(p.id, 0),
-                comments_by_post.get(p.id, 0),
-                p.created_at,
-            ),
-            reverse=True,
-        )
-
-    # Pagination slice
-    start = (page - 1) * limit
-    paged_posts = sorted_posts[start : start + limit]
-    has_more = (start + limit) < total
 
     result_items: list[CommunityPostResponse] = []
     for p in paged_posts:
@@ -333,29 +345,12 @@ def get_homepage_trending(
     db: Session = Depends(get_db),
 ):
     """Get exactly four top trending community posts for the homepage."""
-    posts = db.scalars(select(CommunityPost)).all()
-
-    if not posts:
+    top_four = _trending_page(db, select(CommunityPost), 0, 4)
+    if not top_four:
         return []
 
-    post_ids = [p.id for p in posts]
-
-    like_counts = db.execute(
-        select(CommunityReaction.post_id, func.count())
-        .where(
-            CommunityReaction.post_id.in_(post_ids),
-            CommunityReaction.reaction_type == "like",
-        )
-        .group_by(CommunityReaction.post_id)
-    ).all()
-    likes_map = {pid: cnt for pid, cnt in like_counts}
-
-    comment_counts = db.execute(
-        select(CommunityComment.post_id, func.count())
-        .where(CommunityComment.post_id.in_(post_ids))
-        .group_by(CommunityComment.post_id)
-    ).all()
-    comments_map = {pid: cnt for pid, cnt in comment_counts}
+    post_ids = [p.id for p in top_four]
+    likes_map, comments_map = _engagement_counts(db, post_ids)
 
     # Fetch participant avatars for each post (up to 3 distinct avatars)
     participants_by_post: dict[UUID, list[str]] = {}
@@ -369,29 +364,17 @@ def get_homepage_trending(
         for pid, av_path in commenter_rows:
             if pid not in participants_by_post:
                 participants_by_post[pid] = []
-            url = _storage_url(av_path)
+            url = storage_url("avatars", av_path)
             if url and url not in participants_by_post[pid] and len(participants_by_post[pid]) < 3:
                 participants_by_post[pid].append(url)
 
-    # Sort deterministic trending score
-    ranked = sorted(
-        posts,
-        key=lambda p: calculate_trending_score(
-            likes_map.get(p.id, 0),
-            comments_map.get(p.id, 0),
-            p.created_at,
-        ),
-        reverse=True,
-    )
-
-    top_four = ranked[:4]
     items: list[TrendingPostItem] = []
     for p in top_four:
         short_title = p.title[:45] + ("…" if len(p.title) > 45 else "")
-        drama_thumb = _storage_url(p.drama.poster_thumbnail_key) if p.drama else None
+        drama_thumb = storage_url("drama-posters", p.drama.poster_thumbnail_key) if p.drama else None
         avatars = participants_by_post.get(p.id, [])
         if not avatars and p.author and p.author.avatar_path:
-            author_av = _storage_url(p.author.avatar_path)
+            author_av = storage_url("avatars", p.author.avatar_path)
             if author_av:
                 avatars.append(author_av)
 
@@ -800,7 +783,11 @@ def like_post(
             reaction_type="like",
         )
         db.add(reaction)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # A double click already inserted this like; liking is idempotent.
+            db.rollback()
 
     like_count = (
         db.scalar(

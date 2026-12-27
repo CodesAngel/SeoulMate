@@ -2,7 +2,7 @@
 
 Status: proposed 2026-11-16. **Feature 2 (K-drama Wrapped) is built and live** (2026-11-17, see the CHANGELOG); the other five are proposals. Six features that give fans something to do on SeoulMate besides searching. Each one uses data the project already has; none needs an LLM.
 
-Mockups: open `design/fan-features/index.html`. One page per feature shows today's site next to the proposed design (phone and computer, light and dark, every state), with what changes and open questions.
+Mockups (local only, not in Git): open `design/fan-features/index.html`. One page per feature shows today's site next to the proposed design (phone and computer, light and dark, every state), with what changes and open questions.
 
 Suggested build order (reasons in the summary at the end):
 
