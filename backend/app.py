@@ -37,6 +37,7 @@ from user_profile import get_profile_manager
 from personalization import get_personalization_engine
 from database.models import Drama
 from model_paths import folder_name, index_model_name, select_bi_encoder, select_cross_encoder
+from rerank_text import reranker_document
 from database.session import SessionLocal
 from database.settings import get_database_settings, storage_url
 from auth import AuthenticatedUser, optional_user, require_user
@@ -258,6 +259,7 @@ except Exception as e:
     print(f"Warning: Could not load reranker ({e}). Continuing without it.")
 
 RERANK_MODE = os.environ.get("SEOULMATE_RERANK", "off").strip().lower()
+RERANK_DEPTH = int(os.environ.get("SEOULMATE_RERANK_DEPTH", "30"))
 TAG_PRIOR_MODE = os.environ.get("SEOULMATE_TAG_PRIORS", "on").strip().lower()
 SEMANTIC_TAG_MODE = os.environ.get("SEOULMATE_SEMANTIC_TAGS", "on").strip().lower()
 
@@ -2983,6 +2985,12 @@ def recommend(
     # A signed-in user's taste may lift a good match from just below the cut, so
     # personalization sees more candidates and the list is cut to top_n after it.
     pool_size = top_n * PERSONALIZATION_POOL_FACTOR if personalized else top_n
+    reranking = (
+        RERANK_MODE in {"replace", "blend"} and use_reranker and reranker and not drama and not similar_to
+    )
+    if reranking:
+        # The reranker may also lift a good match from just below the cut.
+        pool_size = max(pool_size, RERANK_DEPTH)
     top_results = [dict(result) for result in filtered[:pool_size]]
 
     query_alias = title.lower().strip()
@@ -3017,11 +3025,11 @@ def recommend(
     # ---- Stage 4.5: Optional Reranking ----
     # Off by default (SEOULMATE_RERANK=replace|blend to test). Typed queries only:
     # title and similar-to searches keep their franchise/seed ordering.
-    if RERANK_MODE in {"replace", "blend"} and use_reranker and reranker and not drama and not similar_to:
+    if reranking:
         try:
-            # Limit to top 20 candidates to reduce reranking time
-            rerank_candidates = top_results[:20]
-            pairs = [[query_text, r["Description"]] for r in rerank_candidates]
+            rerank_candidates = top_results[:RERANK_DEPTH]
+            # The words the user typed, like the training searches (not the expanded query).
+            pairs = [[title, reranker_document(r)] for r in rerank_candidates]
             rerank_scores = reranker.predict(pairs)
             if RERANK_MODE == "blend":
                 # Average of the two rank positions; ties keep the original order
@@ -3039,7 +3047,7 @@ def recommend(
                 order = sorted(
                     range(len(rerank_candidates)), key=lambda i: -rerank_scores[i]
                 )
-            top_results = [rerank_candidates[i] for i in order] + top_results[20:]
+            top_results = [rerank_candidates[i] for i in order] + top_results[RERANK_DEPTH:]
         except Exception as e:
             print(f"Reranking failed: {e}")
 
