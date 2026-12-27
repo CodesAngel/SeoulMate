@@ -4,6 +4,34 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Security and reliability fixes
+
+- The taste profile routes (`/profile/{id}`, `/analytics/user-stats/{id}`) now need the owner's sign-in. Signed-out visitors see "Sign in to see your taste profile" on `/profile`; search and the browser watchlist work as before.
+- Personalized search only uses an account's taste profile when the request is signed in as that account.
+- Email confirmation links only redirect to pages on this site.
+- Removed the unused analytics report routes (`/analytics/summary`, `/analytics/search-quality`, `/analytics/trending-searches`, `/analytics/popular`).
+- Analytics files are written one request at a time and swapped in whole, so parallel clicks can no longer corrupt them. A file damaged by the old code is read back where possible.
+- Search rejects `top_n` outside 1 to 100 and queries over 200 characters (422).
+- Double-clicking Save, Rate or Like no longer returns an error.
+- The community list sorts and pages in the database; trending scores posts from the last 30 days, then lists older posts newest first.
+- Community avatars and drama posters now load: their image URLs were missing the storage bucket name.
+- Cleanup: one shared Storage URL helper and one token check.
+- Profile IDs in search requests may only contain letters, digits, `_` and `-`.
+- Signed-in users can no longer write profiles and community rows directly through the database API; all writes go through the backend (migration `a7d3c9e15b42`). Removing an avatar only ever deletes the user's own file.
+- Click logging (`/analytics/interaction`) checks field lengths and the interaction type (422 otherwise).
+- Searches from visitors without a taste profile now use the result cache, so repeated searches are faster.
+- Taste profile files are written safely (temp file, then swap).
+- Removed about 460 lines of unused analytics report code and the unused `search_events`, `recommendation_events` and `interactions` tables (they were empty).
+- New tests: `tests/test_user_library.py` (9: watchlist, ratings, merge, Wrapped share, parallel analytics writes, avatar removal, profile IDs) and `tests/test_api_guards.py` (7). Evaluator 89.10%, regression 59/59; search results unchanged.
+- A rating on the Profile page now counts once in the taste profile (it counted twice).
+- Removed the per-user click stats file (`user_stats.json`) and its route `/analytics/user-stats/{id}`. Nothing on the site read them, and anyone could write stats under any user ID. The click log itself stays.
+- Signing in with saved guest dramas, sharing Wrapped twice quickly, or opening two pages on the first visit no longer returns an error.
+- Community search treats `%` and `_` as plain characters and accepts up to 100 characters.
+- Deleting an account rewrites the click logs safely (temp file, then swap).
+- Server errors no longer include internal error text in the response.
+- The drama detail lookup uses an index built at startup instead of scanning every drama.
+- Tests: community 7, library 9, API guards 9.
+
 ### People pages for actors, directors and writers
 
 - New page for every person in the catalog, for example `/people/park-bo-young`. It lists all their dramas with a Lead, Supporting, Director or Writer label, sorted by most watched, newest or highest rated, with a "Lead roles only" switch.

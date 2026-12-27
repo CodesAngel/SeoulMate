@@ -146,7 +146,8 @@ export default function ProfilePage() {
   const profile = useQuery({
     queryKey: ["profile", userId],
     queryFn: ({ signal }) => getProfile(userId, signal),
-    enabled: ready && Boolean(userId),
+    // The server profile is tied to the account token; signed-out visitors don't call it.
+    enabled: ready && Boolean(user) && Boolean(userId),
     retry: false,
   });
 
@@ -266,7 +267,9 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {profile.isLoading ? (
+            {!user ? (
+              <p className="muted">Sign in to see your taste profile.</p>
+            ) : profile.isLoading ? (
               <div className="profile-loading">
                 <span />
                 <span />
@@ -396,7 +399,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Reset Action */}
-          <div className="profile-card danger-zone-card">
+          {user && <div className="profile-card danger-zone-card">
             <h3>Reset Model Profile</h3>
             <p className="muted text-note">
               Clear all taste embeddings and start fresh from default cold-start weights.
@@ -418,7 +421,7 @@ export default function ProfilePage() {
               <RotateCcw size={14} style={{ display: "inline", marginRight: 6 }} />
               {reset.isPending ? "Resetting…" : "Reset Taste Profile"}
             </button>
-          </div>
+          </div>}
         </aside>
       </div>
     </>

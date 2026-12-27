@@ -10,9 +10,12 @@ from typing import Dict, List, Optional
 from datetime import datetime, timedelta
 from collections import defaultdict
 import json
+import re
 import os
 import math
 from pathlib import Path
+
+from analytics import write_json_atomic
 
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -37,6 +40,9 @@ class UserProfileManager:
 
     def get_profile_path(self, user_id: str) -> str:
         """Get file path for user profile"""
+        # IDs come from query strings: "./<uuid>" or "../x" must not reach another file.
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", user_id or ""):
+            raise ValueError("Invalid user id")
         return os.path.join(self.profiles_dir, f"{user_id}.json")
 
     def load_profile(self, user_id: str) -> Dict:
@@ -58,8 +64,7 @@ class UserProfileManager:
         profile_path = self.get_profile_path(user_id)
         profile["last_updated"] = datetime.now().isoformat()
 
-        with open(profile_path, "w", encoding="utf-8") as f:
-            json.dump(profile, f, indent=2, ensure_ascii=False)
+        write_json_atomic(Path(profile_path), profile)
 
     def _create_new_profile(self, user_id: str) -> Dict:
         """Create a new user profile with default values"""
