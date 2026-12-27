@@ -259,7 +259,13 @@ except Exception as e:
     print(f"Warning: Could not load reranker ({e}). Continuing without it.")
 
 RERANK_MODE = os.environ.get("SEOULMATE_RERANK", "off").strip().lower()
-RERANK_DEPTH = int(os.environ.get("SEOULMATE_RERANK_DEPTH", "30"))
+RERANK_DEPTH = int(os.environ.get("SEOULMATE_RERANK_DEPTH", "20"))
+RERANK_KEEP_TOP = int(os.environ.get("SEOULMATE_RERANK_KEEP_TOP", "3"))
+# How much the reranker's order counts against the search's own order in blend mode.
+RERANK_BLEND_WEIGHT = float(os.environ.get("SEOULMATE_RERANK_BLEND_WEIGHT", "0.5"))
+# Searches the reranker leaves alone: "tropes" (curated trope lists already rank
+# them), "matched" (any trope, tag, theme or curated-list match) or "none".
+RERANK_SKIP = os.environ.get("SEOULMATE_RERANK_SKIP", "curated_tags").strip().lower()
 TAG_PRIOR_MODE = os.environ.get("SEOULMATE_TAG_PRIORS", "on").strip().lower()
 SEMANTIC_TAG_MODE = os.environ.get("SEOULMATE_SEMANTIC_TAGS", "on").strip().lower()
 
@@ -2988,6 +2994,23 @@ def recommend(
     reranking = (
         RERANK_MODE in {"replace", "blend"} and use_reranker and reranker and not drama and not similar_to
     )
+    if reranking and RERANK_SKIP == "tropes":
+        reranking = not matched_tropes
+    elif reranking and RERANK_SKIP in {"curated", "curated_tags"}:
+        # Hand-built answers (trope, genre and theme lists, curated phrases) and
+        # actor searches, which the reranker can't judge from the text it reads.
+        curated = bool(
+            matched_tropes
+            or detected_actors
+            or active_extra_priors
+            or detected_themes
+            or any(get_genre_prior_titles(g)[0] for g in detected_genres)
+        )
+        reranking = not (matched_tropes or detected_actors) and (
+            not curated or (RERANK_SKIP == "curated_tags" and bool(matched_tags))
+        )
+    elif reranking and RERANK_SKIP == "matched":
+        reranking = not (matched_tags or matched_tropes or active_extra_priors or detected_themes)
     if reranking:
         # The reranker may also lift a good match from just below the cut.
         pool_size = max(pool_size, RERANK_DEPTH)
@@ -3041,12 +3064,14 @@ def recommend(
                 }
                 order = sorted(
                     range(len(rerank_candidates)),
-                    key=lambda i: (i + rerank_position[i], i),
+                    key=lambda i: (i + RERANK_BLEND_WEIGHT * rerank_position[i], i),
                 )
             else:
                 order = sorted(
                     range(len(rerank_candidates)), key=lambda i: -rerank_scores[i]
                 )
+            # The first RERANK_KEEP_TOP places keep the search's own order.
+            order = list(range(RERANK_KEEP_TOP)) + [i for i in order if i >= RERANK_KEEP_TOP]
             top_results = [rerank_candidates[i] for i in order] + top_results[RERANK_DEPTH:]
         except Exception as e:
             print(f"Reranking failed: {e}")
