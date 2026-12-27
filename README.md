@@ -189,7 +189,7 @@ To check search quality while the API is running: `.\scripts\run_accuracy.ps1`.
 - [Training](training/README.md): models and index building
 - [Deployment architecture](docs/deployment/DEPLOYMENT_ARCHITECTURE.md): how production is set up
 - [Website](frontend-web/README.md): frontend settings and routes
-- [All docs](docs/README.md), [changelog](CHANGELOG.md) and [contributing](CONTRIBUTING.md)
+- [All docs](docs/README.md), [changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md)
 
 ## What's next
 

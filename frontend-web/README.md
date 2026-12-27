@@ -2,7 +2,7 @@
 
 The production user interface for SeoulMate, built with Next.js 16, React 19, TypeScript, Tailwind CSS, TanStack Query, Zod, and Lucide icons.
 
-Streamlit remains available under `frontend/` for internal model testing and analytics. This application provides the public discovery experience.
+This application provides the public discovery experience.
 
 ## Features
 
