@@ -12,8 +12,8 @@ import type { Drama } from "@/lib/types";
 type Props = { params: Promise<{ slug: string }> };
 
 // Render each drama page on its first visit, then serve it from Vercel's cache
-// for a day. Without this the page re-renders on every request (bots included).
-export const revalidate = 86400;
+// for a week. Without this the page re-renders on every request (bots included).
+export const revalidate = 604800; // a week, same as the catalog fetch cache
 export async function generateStaticParams() {
   return [];
 }

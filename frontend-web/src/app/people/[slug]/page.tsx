@@ -12,8 +12,8 @@ import { absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/site";
 
 type Props = { params: Promise<{ slug: string }> };
 
-// Rendered on the first visit, then served from cache for a day (like drama pages).
-export const revalidate = 86400;
+// Rendered on the first visit, then served from cache for a week (like drama pages).
+export const revalidate = 604800; // a week, same as the catalog fetch cache
 export async function generateStaticParams() {
   return [];
 }

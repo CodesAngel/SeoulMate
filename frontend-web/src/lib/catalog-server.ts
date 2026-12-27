@@ -1,5 +1,5 @@
 // Server-only catalog helpers for SEO: slug lookup, sitemap entries and
-// server-rendered drama pages. Results are cached by Next.js for a day.
+// server-rendered drama pages. Results are cached by Next.js for a week.
 import { cache } from "react";
 import { getCommunityTrending, getDrama, getHomepageCommunity, searchDramas } from "@/lib/api";
 import { IS_MOCK_MODE } from "@/lib/data-mode";
@@ -7,8 +7,9 @@ import { dramaSlug, slugify } from "@/lib/drama";
 import { MOCK_DRAMAS } from "@/lib/mock-data";
 import type { Drama } from "@/lib/types";
 
-const DAY = 86_400;
-const CACHE: RequestInit = { next: { revalidate: DAY } };
+// The catalog only changes with a data release; a week keeps crawler rebuilds (Vercel CPU) low.
+const WEEK = 604_800;
+const CACHE: RequestInit = { next: { revalidate: WEEK } };
 // Supabase returns at most 1,000 rows per request.
 const PAGE_SIZE = 1000;
 
@@ -220,7 +221,7 @@ export function catalogRowToDrama(row: CardRow): Drama {
 /**
  * Popular, well-rated dramas straight from the catalog (not the search API,
  * whose generic home query leans on title words). Adult titles are removed
- * here. Cached for a day; empty on error so the page still renders.
+ * here. Cached for a week; empty on error so the page still renders.
  */
 export const getHomeDiscoveryServer = cache(async (): Promise<Drama[]> => {
   if (IS_MOCK_MODE) return MOCK_DRAMAS;
