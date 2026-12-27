@@ -29,7 +29,9 @@ if sys.platform == "win32":
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 BASE_URL = os.environ.get("SEOULMATE_API_URL", "http://127.0.0.1:8001")
-CASES_PATH = Path(__file__).with_name("heldout_queries.json")
+# SEOULMATE_EVAL_CASES points at another file in the same format (dev_queries.json is
+# the set ranking changes are tuned on; this held-out file never is).
+CASES_PATH = Path(os.environ.get("SEOULMATE_EVAL_CASES") or Path(__file__).with_name("heldout_queries.json"))
 DATASET_PATH = Path(
     os.environ.get("SEOULMATE_EVAL_DATASET", PROJECT_DIR / "training" / "faiss_index" / "dataset.csv")
 )
