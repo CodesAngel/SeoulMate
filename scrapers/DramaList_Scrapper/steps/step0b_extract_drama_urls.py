@@ -9,6 +9,9 @@ each drama's own page.
 import csv
 import os
 
+# The scraper folder, wherever the repo is (PC or GitHub runner).
+SCRAPER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 from bs4 import BeautifulSoup
 
 BASE_URL = "https://mydramalist.com"
@@ -117,6 +120,6 @@ def extract_from_folder(folder_path, output_csv):
 
 
 if __name__ == "__main__":
-    folder_path = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\html_pages"
-    output_csv = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\mydramalist_data.csv"
+    folder_path = rf"{SCRAPER_DIR}/output/html_pages"
+    output_csv = rf"{SCRAPER_DIR}/mydramalist_data.csv"
     extract_from_folder(folder_path, output_csv)

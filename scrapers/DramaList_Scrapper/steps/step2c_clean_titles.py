@@ -9,12 +9,15 @@ Reads output/dramalist_all_dramas.deduped.csv (Step 2b's output) and:
 Writes the result to a separate file rather than overwriting the input.
 """
 
+import os
+# The scraper folder, wherever the repo is (PC or GitHub runner).
+SCRAPER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import html
 
 import pandas as pd
 
-INPUT_CSV = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\dramalist_all_dramas.deduped.csv"
-OUTPUT_CSV = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\dramalist_all_dramas.deduped.cleantitle.csv"
+INPUT_CSV = rf"{SCRAPER_DIR}/output/dramalist_all_dramas.deduped.csv"
+OUTPUT_CSV = rf"{SCRAPER_DIR}/output/dramalist_all_dramas.deduped.cleantitle.csv"
 
 
 def clean_titles(input_csv=INPUT_CSV, output_csv=OUTPUT_CSV):

@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from datetime import datetime
 import numpy as np
 import pandas as pd
@@ -200,7 +201,10 @@ def load_reusable_vectors(reuse_dir):
         return {}
     with open(paths["build_info.json"], encoding="utf-8") as f:
         previous_info = json.load(f)
-    if os.path.abspath(previous_info.get("model", "")) != os.path.abspath(model_id):
+    # Compare folder names, not full paths: PC (D:\...) and GitHub (/home/...) builds use the same model;
+    # the spot-check below still re-encodes a sample to prove the vectors match.
+    folder = lambda path: re.split(r"[\\/]", str(path).rstrip("\\/"))[-1]
+    if folder(previous_info.get("model", "")) != folder(model_id):
         print(f"Reuse: earlier index used another model ({previous_info.get('model')}); encoding everything.")
         return {}
     previous_index = faiss.read_index(paths["index.faiss"])

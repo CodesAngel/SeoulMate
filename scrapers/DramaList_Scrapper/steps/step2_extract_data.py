@@ -1,6 +1,9 @@
 # code is 10x faster using lxml and multithreading
 import json
 import os
+
+# The scraper folder, wherever the repo is (PC or GitHub runner).
+SCRAPER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import csv
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -287,9 +290,9 @@ def process_folder(
 
 if __name__ == "__main__":
     process_folder(
-        r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\dramas_html",
-        output_csv=r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\dramalist_all_dramas.csv",
+        rf"{SCRAPER_DIR}/output/dramas_html",
+        output_csv=rf"{SCRAPER_DIR}/output/dramalist_all_dramas.csv",
         max_workers=None,
         skip_existing=True,
-        failed_list=r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\dramas_html_failed.txt",
+        failed_list=rf"{SCRAPER_DIR}/output/dramas_html_failed.txt",
     )

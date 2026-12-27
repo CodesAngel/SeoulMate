@@ -32,6 +32,9 @@ Usage:
 Which countries are downloaded and the refresh intervals are set in steps/scrape_settings.py.
 """
 
+import os
+# The scraper folder, wherever the repo is (PC or GitHub runner).
+SCRAPER_DIR = os.path.dirname(os.path.abspath(__file__))
 import argparse
 import asyncio
 
@@ -49,7 +52,7 @@ from steps import (
     step4_publish_dataset,
 )
 
-BASE = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper"
+BASE = SCRAPER_DIR
 
 STEPS = ["listing", "urls", "html", "data", "dedupe", "clean", "split", "cleandata", "publish", "images"]
 
@@ -68,8 +71,8 @@ def run_listing():
 def run_urls():
     print("\n=== Step 0b/10: extracting drama URLs from listing pages ===")
     step0b_extract_drama_urls.extract_from_folder(
-        rf"{BASE}\output\html_pages",
-        rf"{BASE}\mydramalist_data.csv",
+        rf"{BASE}/output/html_pages",
+        rf"{BASE}/mydramalist_data.csv",
     )
 
 
@@ -84,8 +87,8 @@ def run_html():
 def run_data():
     print("\n=== Step 2/10: extracting data to CSV ===")
     step2_extract_data.process_folder(
-        rf"{BASE}\output\dramas_html",
-        output_csv=rf"{BASE}\output\dramalist_all_dramas.csv",
+        rf"{BASE}/output/dramas_html",
+        output_csv=rf"{BASE}/output/dramalist_all_dramas.csv",
         max_workers=None,
         skip_existing=True,
         failed_list=step1_download_html.FAILED_LIST,
@@ -94,30 +97,30 @@ def run_data():
 
 def run_dedupe():
     print("\n=== Step 2b/10: removing duplicate rows (by url) ===")
-    step2b_dedupe_data.dedupe(rf"{BASE}\output\dramalist_all_dramas.csv")
+    step2b_dedupe_data.dedupe(rf"{BASE}/output/dramalist_all_dramas.csv")
 
 
 def run_clean():
     print("\n=== Step 2c/10: cleaning titles (HTML entities, Special/BTS rows) ===")
     step2c_clean_titles.clean_titles(
-        rf"{BASE}\output\dramalist_all_dramas.deduped.csv",
-        rf"{BASE}\output\dramalist_all_dramas.deduped.cleantitle.csv",
+        rf"{BASE}/output/dramalist_all_dramas.deduped.csv",
+        rf"{BASE}/output/dramalist_all_dramas.deduped.cleantitle.csv",
     )
 
 
 def run_split():
     print("\n=== Step 2d/10: splitting cleaned data by country ===")
     step2d_split_by_country.split_by_country(
-        rf"{BASE}\output\dramalist_all_dramas.deduped.cleantitle.csv",
-        rf"{BASE}\output\by_country",
+        rf"{BASE}/output/dramalist_all_dramas.deduped.cleantitle.csv",
+        rf"{BASE}/output/by_country",
     )
 
 
 def run_cleandata():
     print("\n=== Step 2e/10: cleaning each per-country dataset ===")
     step2e_clean_country_datasets.clean_country_datasets(
-        rf"{BASE}\output\by_country",
-        rf"{BASE}\output\by_country\cleaned",
+        rf"{BASE}/output/by_country",
+        rf"{BASE}/output/by_country/cleaned",
     )
 
 

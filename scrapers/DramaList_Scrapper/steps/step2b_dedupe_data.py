@@ -10,9 +10,12 @@ original stays available to compare against or fall back to.
 
 import os
 
+# The scraper folder, wherever the repo is (PC or GitHub runner).
+SCRAPER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 import pandas as pd
 
-CSV_PATH = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\dramalist_all_dramas.csv"
+CSV_PATH = rf"{SCRAPER_DIR}/output/dramalist_all_dramas.csv"
 
 
 def dedupe(csv_path=CSV_PATH):

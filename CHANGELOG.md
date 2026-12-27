@@ -4,6 +4,12 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Catalog update: 2,160 dramas, and a GitHub workflow for new ones
+- 23 new Korean dramas from MyDramaList (2,137 → 2,160). New phone dramas under 5 minutes an episode and the one-episode "Sound:Track" specials are left out by the scraper.
+- The scraper no longer uses fixed `D:\` paths, so it runs on any machine.
+- New GitHub workflow "Catalog update" (started by hand): it scrapes new dramas, builds and checks the search index, and keeps the scraper's saved pages and posters in a private Hugging Face dataset between runs. For now it doesn't write to the database or the server.
+- The index build reuses unchanged vectors even when the earlier index was built on another machine.
+
 ### Security and reliability fixes
 
 - The taste profile routes (`/profile/{id}`, `/analytics/user-stats/{id}`) now need the owner's sign-in. Signed-out visitors see "Sign in to see your taste profile" on `/profile`; search and the browser watchlist work as before.
@@ -32,6 +38,7 @@ Important project history reconstructed from Git commits and project documentati
 - The drama detail lookup uses an index built at startup instead of scanning every drama.
 - Tests: community 7, library 9, API guards 9.
 - Repo cleanup: the old Streamlit app (`frontend/`), the unused `training-new/` experiment, design mockups, debug scripts and generated test reports are no longer in Git (`.gitignore`). The evaluation report linked from the README stays. Streamlit removed from `requirements.txt`.
+- Drama and people pages, and the catalog data they load, are now cached for a week instead of a day. This cuts the server work when search engines re-crawl the site.
 - New `SECURITY.md` (report security problems privately through GitHub), `CODE_OF_CONDUCT.md` and a "Search problem" issue template. Removed the old Streamlit steps from CONTRIBUTING, the quick start guide and the website README.
 
 ### People pages for actors, directors and writers

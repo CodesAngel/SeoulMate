@@ -9,10 +9,13 @@ corrected in COUNTRY_PREFIXES below).
 
 import os
 
+# The scraper folder, wherever the repo is (PC or GitHub runner).
+SCRAPER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 import pandas as pd
 
-INPUT_CSV = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\dramalist_all_dramas.deduped.cleantitle.csv"
-OUTPUT_DIR = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\by_country"
+INPUT_CSV = rf"{SCRAPER_DIR}/output/dramalist_all_dramas.deduped.cleantitle.csv"
+OUTPUT_DIR = rf"{SCRAPER_DIR}/output/by_country"
 
 COUNTRY_PREFIXES = {
     "South Korea": "k",

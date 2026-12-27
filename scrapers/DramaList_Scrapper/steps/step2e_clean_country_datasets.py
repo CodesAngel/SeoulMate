@@ -20,12 +20,15 @@ the input — the folder itself signals it's the cleaned version.
 
 import glob
 import os
+
+# The scraper folder, wherever the repo is (PC or GitHub runner).
+SCRAPER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import re
 
 import pandas as pd
 
-INPUT_DIR = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\by_country"
-OUTPUT_DIR = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\by_country\cleaned"
+INPUT_DIR = rf"{SCRAPER_DIR}/output/by_country"
+OUTPUT_DIR = rf"{SCRAPER_DIR}/output/by_country/cleaned"
 
 COLUMNS_TO_DROP = [
     "country",

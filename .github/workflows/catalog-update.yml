@@ -1,0 +1,96 @@
+# Scrapes MyDramaList for new dramas and builds a checked search index, on GitHub.
+# The scraper "memory" (saved pages, posters, CSVs, live index) lives in a private
+# Hugging Face dataset; the search model in a private Hugging Face model repo.
+# Stage 1: by button only, --no-db (never touches the live database or the VM).
+name: Catalog update
+
+on:
+  workflow_dispatch:
+    inputs:
+      save_memory:
+        description: "Save the updated scraper memory back to Hugging Face"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      HF_TOKEN: ${{ secrets.SEOULMATE_GITHUB_HF_TOKEN }}
+      MODEL_REPO: mehmoodulhaq570/seoulmate-sbert
+      MEMORY_REPO: mehmoodulhaq570/seoulmate-catalog-state
+      PYTHONIOENCODING: utf-8
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install packages
+        # Same versions as the VM (backend/requirements-server.txt); CPU-only torch keeps the disk free.
+        run: |
+          if [ -z "$HF_TOKEN" ]; then echo "::error::Set the SEOULMATE_GITHUB_HF_TOKEN secret."; exit 1; fi
+          pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy==2.5.1 faiss-cpu==1.15.0 sentence-transformers==5.6.1 transformers==5.14.1 \
+            pandas sqlalchemy "psycopg[binary]" pydantic-settings \
+            playwright beautifulsoup4 lxml aiohttp aiofiles tqdm "huggingface_hub[hf_xet]"
+          python -m playwright install --with-deps chromium
+
+      - name: Download the search model
+        run: |
+          hf download "$MODEL_REPO" --local-dir training/models/sbert-finetuned-full
+          rm -rf training/models/sbert-finetuned-full/.cache
+
+      - name: Download the scraper memory
+        run: |
+          hf download "$MEMORY_REPO" --repo-type dataset --local-dir . \
+            --exclude ".gitattributes" --exclude "README.md"
+          rm -rf .cache
+          python scripts/memory_file_times.py restore
+          echo "saved pages: $(ls scrapers/DramaList_Scrapper/output/dramas_html | wc -l)"
+          echo "posters: $(ls scrapers/DramaList_Scrapper/output/drama_image_by_id | wc -l)"
+
+      - name: Scrape, build and check
+        run: python scripts/update_catalog.py --no-db
+
+      - name: Show the new dramas
+        if: always()
+        run: |
+          python - <<'EOF' || echo "No publish report."
+          import json
+          r = json.load(open("data/reports/dataset_publish_report.json", encoding="utf-8"))
+          print("rows:", r.get("rows_before"), "->", r.get("rows_after"),
+                "| new:", r.get("new_count"), "| updated:", r.get("updated_count"))
+          for title in r.get("new", []):
+              print("  new:", title)
+          EOF
+
+      - name: Save the scraper memory
+        # Only after a fully successful run, so a broken run can't spoil the memory.
+        if: success() && inputs.save_memory
+        run: |
+          python scripts/memory_file_times.py save
+          S=scrapers/DramaList_Scrapper
+          hf upload "$MEMORY_REPO" . . --repo-type dataset \
+            --commit-message "GitHub run ${{ github.run_id }}" \
+            --include "training/faiss_index/*" \
+            --include "data/final/kdrama_dataset.csv" \
+            --include "$S/mydramalist_data.csv" \
+            --include "$S/output/dramalist_all_dramas*.csv" \
+            --include "$S/output/dramas_html_failed.txt" \
+            --include "$S/output/file_times.json" \
+            --include "$S/output/html_pages/*" \
+            --include "$S/output/by_country/*" \
+            --include "$S/output/drama_image_cards/*" \
+            --include "$S/output/drama_image_by_id/*" \
+            --include "$S/output/dramas_html/*"

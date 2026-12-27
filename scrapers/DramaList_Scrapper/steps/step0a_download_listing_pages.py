@@ -15,6 +15,9 @@ the archived pages. Step 0b reads every subfolder, so old and new pages are comb
 import argparse
 import asyncio
 import os
+
+# The scraper folder, wherever the repo is (PC or GitHub runner).
+SCRAPER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import random
 import re
 from datetime import date
@@ -29,7 +32,7 @@ USER_AGENTS = [
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
 ]
 
-HTML_PAGES_DIR = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\output\html_pages"
+HTML_PAGES_DIR = rf"{SCRAPER_DIR}/output/html_pages"
 
 # Each listing source has its own URL pattern, its own subfolder (named after the
 # source) and its own hardcoded last page. MyDramaList doesn't expose a clean "total

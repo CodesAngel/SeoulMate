@@ -94,7 +94,7 @@
 # #  Main function — parallel downloads
 # # ===============================================
 # async def main():
-#     CSV_FILE = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper\mydramalist_data.csv"
+#     CSV_FILE = rf"{SCRAPER_DIR}/mydramalist_data.csv"
 #     OUTPUT_DIR = "dramas_html"
 #     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
@@ -133,6 +133,9 @@ import argparse
 import asyncio
 import random
 import os
+
+# The scraper folder, wherever the repo is (PC or GitHub runner).
+SCRAPER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import pandas as pd
 import re
 import time
@@ -144,13 +147,13 @@ try:
 except ImportError:  # run directly as steps/step1_download_html.py
     import scrape_settings as settings
 
-BASE = r"D:\Projects\SeoulMate\scrapers\DramaList_Scrapper"
-CSV_FILE = rf"{BASE}\mydramalist_data.csv"
-OUTPUT_DIR = rf"{BASE}\output\dramas_html"
+BASE = SCRAPER_DIR
+CSV_FILE = rf"{BASE}/mydramalist_data.csv"
+OUTPUT_DIR = rf"{BASE}/output/dramas_html"
 # Step 2 output, read for each saved drama's air dates (refresh schedule).
-EXTRACTED_CSV = rf"{BASE}\output\dramalist_all_dramas.csv"
+EXTRACTED_CSV = rf"{BASE}/output/dramalist_all_dramas.csv"
 # Written by Step 2: saved pages it couldn't parse, one drama ID per line.
-FAILED_LIST = rf"{BASE}\output\dramas_html_failed.txt"
+FAILED_LIST = rf"{BASE}/output/dramas_html_failed.txt"
 
 # -------------------------------------------
 # User-Agent rotation
