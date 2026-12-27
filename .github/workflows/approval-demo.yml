@@ -1,0 +1,43 @@
+# Practice run of the "approve new dramas" step, with fake names. Changes nothing.
+# Delete this file once the real catalog workflow has the approval step.
+name: Approval demo (fake dramas)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    name: 1. Find new dramas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: List the new K-dramas (fake)
+        run: |
+          {
+            echo "## New K-dramas found (3) — FAKE, practice only"
+            echo "- Moonlight Bakery (2027)"
+            echo "- The Last Train to Busan Station (2027)"
+            echo "- My Neighbor Is a Detective (2027)"
+            echo
+            echo "Also 12 existing dramas have updated info."
+            echo
+            echo "Left out: 2 phone dramas, 1 Sound:Track special."
+            echo
+            echo "**Approve** to add them (CSV, posters, search index). **Reject** to add nothing."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  add:
+    name: 2. Add them (after your approval)
+    needs: find
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: catalog-approval
+    steps:
+      - name: Pretend to add them
+        run: |
+          echo "Approved. The real workflow would now add the dramas to the CSV,"
+          echo "download their posters, build the search index and save the memory."
+          echo "## Approved — nothing was really changed (practice run)" >> "$GITHUB_STEP_SUMMARY"
