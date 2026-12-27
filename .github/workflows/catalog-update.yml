@@ -11,6 +11,9 @@
 name: Catalog update
 
 on:
+  schedule:
+    # About every two weeks: 02:23 UTC on the 1st and the 15th (off the hour; GitHub drops more :00 runs).
+    - cron: "23 2 1,15 * *"
   workflow_dispatch:
     inputs:
       save_memory:
@@ -164,7 +167,8 @@ jobs:
 
       - name: Save the scraper memory
         # Only after a fully successful run, so a broken run can't spoil the memory.
-        if: success() && inputs.save_memory
+        # Timer runs have no inputs, so they always save (still only after your approval).
+        if: success() && (github.event_name == 'schedule' || inputs.save_memory)
         run: |
           python scripts/memory_file_times.py save
           hf upload "$MEMORY_REPO" . . --repo-type dataset \
