@@ -195,6 +195,19 @@ SEOULMATE_RERANK=blend  # defaults: SEOULMATE_RERANK_DEPTH=20 SEOULMATE_RERANK_B
 | Search NDCG@10 | **0.964** | 0.960 |
 | Overall | **81.13%** | 81.06% |
 
+The model is in the private Hugging Face model repo `mehmoodulhaq570/seoulmate-sbert`,
+folder `cross-enc-topics/` (with a model card); production still runs the reranker off.
+
+**Checked by hand (places 4-10 off vs on):** better for "doctor hospital drama"
+(medical dramas replace a music drama and a vet drama) and "restaurant food" (Pasta and
+Secret Ingredient move up, unrelated web shorts drop); mixed for "law firm corruption"
+(Hyena and The Good Wife up, but My Mister comes in and Stranger drops out); slightly
+worse for "healing slice of life" (A Piece of Your Mind drops out) and "school drama" (a
+game-world drama moves up, two high-school dramas drop out).
+
+**Speed** (20 topic searches, cache cleared, 4 CPUs): median 54-58 ms off vs 66-68 ms
+on; searches it reranks take about 0.5 s longer (90th percentile 66 ms -> 560-610 ms).
+
 Everything else is unchanged. It stays off because of the strict no-regression
 rule: five curated genre/theme searches ("doctor hospital drama", "restaurant food",
 "law firm corruption", "healing slice of life", and "school drama" up) get places
