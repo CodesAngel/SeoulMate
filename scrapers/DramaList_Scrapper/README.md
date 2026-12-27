@@ -199,6 +199,9 @@ downloaded for exactly what was published.
   poster image ID (the database's `source_key` in `scripts/import_catalog.py`), then by
   `(title, aired)`, then by title alone when exactly one existing drama with that title wasn't
   matched otherwise (poster and air date both changed).
+- **Left out:** new dramas under 5 minutes an episode (phone dramas), the one-episode
+  "Sound:Track - ..." specials and the links in `data/skip_dramas.txt` are never added. They are
+  listed under `left_out` in the report.
 - **`url` migration:** if the scraped CSV has `url` and `data/final` doesn't, the column is added
   once (in the scraper's column order) and filled in for every matched drama.
 - **Merge rules:** existing rows keep their order and new dramas are appended. Dramas missing from

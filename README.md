@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Find your next K-drama by describing what you want to feel.</b><br>
-  Natural-language search and personal recommendations across 2,130 Korean dramas.
+  Natural-language search and personal recommendations across 2,160 Korean dramas.
 </p>
 
 <p align="center">

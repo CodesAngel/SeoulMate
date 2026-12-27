@@ -2,6 +2,8 @@
 
 Date: 2026-10-04. Status: proposal, not implemented. This document does not install a scheduled task, run scraping, download images, rebuild indexes, or retrain models.
 
+Progress (2026-12-27): scheduled releases are implemented as a GitHub Actions workflow (`.github/workflows/catalog-update.yml`, 1st and 15th of each month) with an approval step before anything is added; see [catalog updates](../guides/CATALOG_UPDATES.md).
+
 Progress (2026-10-21): delivery steps 1 and 2 are implemented. The scraper refreshes new and due pages (`run_pipeline.py --refresh`, Korean only via `steps/scrape_settings.py`) and publishes into `data/final` with validation. `scripts/update_catalog.py` builds a candidate index and runs the catalog import, poster audit, thumbnails and upload. It then activates the release, with rollback, a lock, logs and `status.json`.
 
 Differences from this plan:

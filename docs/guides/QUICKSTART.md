@@ -44,7 +44,7 @@ Apply the application schema and import the validated catalog:
 .\.venv\Scripts\python.exe scripts\import_catalog.py
 ```
 
-The importer is idempotent. It requires the final CSV (2,130 dramas), matching FAISS metadata, and the complete `drama_image_by_id/` poster directory. It does not import legacy test analytics or store remote poster URLs.
+The importer is idempotent. It requires the final CSV (2,160 dramas), matching FAISS metadata, and the complete `drama_image_by_id/` poster directory. It does not import legacy test analytics or store remote poster URLs.
 
 Open the local Supabase Studio at `http://127.0.0.1:54323`. Stop this project's stack without deleting its local data with:
 

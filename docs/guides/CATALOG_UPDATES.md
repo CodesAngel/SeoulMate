@@ -1,6 +1,6 @@
 # Catalog updates: dataset, posters and releases
 
-How the drama catalog (currently **2,130 Korean dramas**) is collected from MyDramaList, turned into a search index, and released to the database and poster storage.
+How the drama catalog (currently **2,160 Korean dramas**) is collected from MyDramaList, turned into a search index, and released to the database and poster storage.
 
 ## Dataset
 
@@ -42,7 +42,17 @@ Without `--restart-cmd`, the backend keeps serving the old index until it is res
 > [!WARNING]
 > The release writes to whichever database `backend/.env` points to. Check which one is active before running it, especially with `--prune`.
 
-`--ranking-indexes` also regenerates `backend/ranking/indexes/`. It is off by default because it changes ranking; re-run the evaluation if you use it. Scheduled (nightly) releases are not set up yet; see the [automatic dataset update plan](../plans/AUTOMATED_DATASET_UPDATE_PLAN.md).
+`--ranking-indexes` also regenerates `backend/ranking/indexes/`. It is off by default because it changes ranking; re-run the evaluation if you use it. Scheduled releases run on GitHub Actions; see below.
+
+## Scheduled releases on GitHub (`.github/workflows/catalog-update.yml`)
+
+The workflow runs on the 1st and the 15th of each month and can be started by hand.
+
+1. **Find new dramas.** Scrapes MyDramaList and does a practice run of the publish step. The run page lists the new dramas with their links. Nothing is added yet.
+2. **Wait for approval.** The second part uses a GitHub environment with a required reviewer. Reject adds nothing. To drop only some dramas, reject, add their links to `data/skip_dramas.txt` and run again; dramas on that list are never added.
+3. **Release.** After approval: publish, posters, index build and checks, database import, poster upload, then the index is copied to the API server and the backend restarted (`scripts/deploy_index_to_vm.sh`). If the health check or the test search fails, the database and the previous index are restored.
+
+The scraper's saved pages, posters and the live index are kept between runs in a private Hugging Face dataset, the search model in a private Hugging Face model repo. `scripts/memory_file_times.py` keeps the file dates, because the scraper picks pages to refresh by file age. Started by hand without `live`, the workflow only builds and checks.
 
 In production, the search index also has to be copied to the API server and the backend restarted after a release; see [deployment architecture](../deployment/DEPLOYMENT_ARCHITECTURE.md).
 
