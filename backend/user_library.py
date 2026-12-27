@@ -91,6 +91,21 @@ def _watchlist_payload(item: WatchlistItem, drama: Drama) -> dict:
     }
 
 
+# Set by the app: (user_id, catalog_index, interaction_type, rating) -> None. Library
+# saves feed the taste profile that personalizes search; a failure never fails the save.
+taste_listener = None
+TASTE_INTERACTIONS = {"planned": "watchlist", "watching": "watchlist", "completed": "watched"}
+
+
+def _record_taste(user_id, drama: Drama, interaction_type: str, rating: float | None = None) -> None:
+    if taste_listener is None:
+        return
+    try:
+        taste_listener(str(user_id), drama.catalog_index, interaction_type, rating)
+    except Exception as error:  # personalization must never break the library
+        print(f"Warning: taste profile update failed: {error}")
+
+
 def _apply_status(item: WatchlistItem, drama: Drama, new_status: str) -> None:
     """Sets the status and keeps `completed_at` / progress in step with it.
 
@@ -345,6 +360,9 @@ def save_watchlist_item(
 
     item = _commit_with_retry(db, write)
     db.refresh(item)
+    # Dropped dramas say the user didn't like it; they don't add to the taste.
+    if update.status in TASTE_INTERACTIONS:
+        _record_taste(current_user.id, drama, TASTE_INTERACTIONS[update.status])
     return {"item": _watchlist_payload(item, drama)}
 
 
@@ -513,6 +531,7 @@ def save_rating(
     rating, watchlist_item, added_to_watchlist = _commit_with_retry(db, write)
     db.refresh(rating)
     db.refresh(watchlist_item)
+    _record_taste(current_user.id, drama, "watched", float(update.rating))
     return {
         "item": {
             "drama": _drama_payload(drama),

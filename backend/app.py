@@ -40,6 +40,7 @@ from model_paths import folder_name, index_model_name, select_bi_encoder, select
 from database.session import SessionLocal
 from database.settings import get_database_settings, storage_url
 from auth import AuthenticatedUser, optional_user, require_user
+import user_library
 from user_library import router as user_library_router
 from community import community_router
 from wrapped import router as wrapped_router
@@ -85,6 +86,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(user_library_router)
+
+
+def record_library_taste(user_id, catalog_index, interaction_type, rating=None):
+    """Ratings and watchlist saves in the library update the search taste profile."""
+    if not 0 <= catalog_index < len(metadata):
+        return
+    get_profile_manager().update_from_interaction(
+        user_id=user_id,
+        drama_data=metadata[catalog_index],
+        interaction_type=interaction_type,
+        rating=rating,
+    )
+
+
+user_library.taste_listener = record_library_taste
 app.include_router(community_router)
 app.include_router(wrapped_router)
 
@@ -1364,6 +1380,9 @@ PERSONALIZATION_POOL_FACTOR = 2
 _FULL_RARITY_IDF = math.log(20)
 get_personalization_engine().genre_rarity = {
     genre: min(1.0, max(idf, 0.0) / _FULL_RARITY_IDF) for genre, idf in GENRE_IDF.items()
+}
+get_personalization_engine().theme_rarity = {
+    tag: min(1.0, max(idf, 0.0) / _FULL_RARITY_IDF) for tag, idf in KEYWORD_IDF.items()
 }
 
 
