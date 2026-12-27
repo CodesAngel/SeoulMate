@@ -410,10 +410,17 @@ export async function mockSaveRating(dramaId: number, rating: number) {
   await delay();
   const drama = dramaById(dramaId);
   const item: RatingEntry = { drama, rating, created_at: timestamp, updated_at: new Date().toISOString() };
-  const watchlistItem: WatchlistEntry = { drama, status: "completed", created_at: timestamp, updated_at: new Date().toISOString() };
+  // Same rule as the API: a rating keeps the user's status; a new drama is added as completed.
+  const existing = mockWatchlist.find((entry) => entry.drama.drama_id === dramaId);
+  const watchlistItem: WatchlistEntry = existing ?? {
+    drama,
+    status: "completed",
+    created_at: timestamp,
+    updated_at: new Date().toISOString(),
+  };
   mockRatings = [item, ...mockRatings.filter((entry) => entry.drama.drama_id !== dramaId)];
   mockWatchlist = [watchlistItem, ...mockWatchlist.filter((entry) => entry.drama.drama_id !== dramaId)];
-  return { item, watchlist_item: watchlistItem };
+  return { item, watchlist_item: watchlistItem, added_to_watchlist: !existing };
 }
 
 // ==========================================

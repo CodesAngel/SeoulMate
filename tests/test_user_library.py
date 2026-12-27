@@ -132,14 +132,29 @@ def test_library_is_private_per_user():
     assert client.get("/me/watchlist").status_code == 401
 
 
-def test_rating_marks_drama_completed():
+def test_rating_adds_unlisted_drama_as_completed():
     as_user(USER_A)
     body = client.put("/me/ratings/203", json={"rating": 8}).json()
     item = body["watchlist_item"]
     assert item["status"] == "completed"
-    assert item["completed_at"]
+    # Nobody knows when it was watched, so Wrapped must not count it for this year.
+    assert item["completed_at"] is None
+    assert body["added_to_watchlist"] is True
     # Poster URLs name the bucket.
     assert "/storage/v1/object/public/drama-posters/dramas/203/" in item["drama"]["poster_thumbnail_url"]
+
+
+def test_rating_keeps_the_chosen_status():
+    as_user(USER_B)
+    for status in ("dropped", "watching"):
+        assert client.put("/me/watchlist/202", json={"status": status}).status_code == 200
+        body = client.put("/me/ratings/202", json={"rating": 4}).json()
+        item = body["watchlist_item"]
+        assert body["added_to_watchlist"] is False
+        assert item["status"] == status
+        assert item["completed_at"] is None
+    client.delete("/me/ratings/202")
+    client.delete("/me/watchlist/202")
 
 
 def test_double_save_is_safe():

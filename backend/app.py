@@ -36,6 +36,7 @@ from analytics import get_tracker
 from user_profile import get_profile_manager
 from personalization import get_personalization_engine
 from database.models import Drama
+from model_paths import folder_name, index_model_name, select_bi_encoder, select_cross_encoder
 from database.session import SessionLocal
 from database.settings import get_database_settings, storage_url
 from auth import AuthenticatedUser, optional_user, require_user
@@ -92,38 +93,35 @@ app.include_router(wrapped_router)
 # ======================================================
 print("Stage 1: Loading models and FAISS index...")
 
-# Try to load a fine-tuned bi-encoder first, fallback to pretrained. Model folder
-# names vary across training trees (e.g. sbert-finetuned-full, e5-kdrama-finetuned),
-# so any subfolder that isn't a cross-encoder/reranker folder is treated as the
-# bi-encoder candidate.
-model_subdirs = (
-    sorted(
-        d
-        for d in os.listdir(MODEL_DIR)
-        if not d.startswith(".")  # skip HF cache dirs like .locks
-        and os.path.isfile(os.path.join(MODEL_DIR, d, "config.json"))
-    )
-    if os.path.exists(MODEL_DIR)
-    else []
-)
-finetuned_models = [d for d in model_subdirs if "cross" not in d.lower()]
-cross_encoder_dirs = [d for d in model_subdirs if "cross" in d.lower()]
+# The bi-encoder must be the model that built the FAISS index, and a newly trained
+# model is only used once chosen on purpose: see backend/model_paths.py for the order
+# (SEOULMATE_BI_ENCODER, the index's build_info.json, training/models/active_models.json,
+# then the first model folder).
+selected_bi_encoder, bi_encoder_reason = select_bi_encoder(MODEL_DIR, INDEX_DIR)
+selected_cross_encoder, cross_encoder_reason = select_cross_encoder(MODEL_DIR)
 
 # Using fine-tuned cross-encoder trained on K-drama data, if present.
 CROSS_ENCODER_MODEL = (
-    os.path.join(MODEL_DIR, cross_encoder_dirs[0])
-    if cross_encoder_dirs
+    str(selected_cross_encoder)
+    if selected_cross_encoder
     else str(TRAINING_DIR / "models" / "cross-enc-excellent")
 )
 
-if finetuned_models:
-    model_path = os.path.join(MODEL_DIR, finetuned_models[0])
-    print(f"Loading fine-tuned bi-encoder from: {model_path}")
+if selected_bi_encoder:
+    model_path = str(selected_bi_encoder)
+    print(f"Loading fine-tuned bi-encoder from: {model_path} ({bi_encoder_reason})")
     model = SentenceTransformer(model_path)
 else:
     model_path = MODEL_NAME
     print(f"No fine-tuned model found, using pretrained: {MODEL_NAME}")
     model = SentenceTransformer(MODEL_NAME, cache_folder=MODEL_DIR)
+
+index_built_with = index_model_name(INDEX_DIR)
+if index_built_with and index_built_with != folder_name(model_path):
+    print(
+        f"WARNING: the index was built with '{index_built_with}' but queries use "
+        f"'{folder_name(model_path)}'; results will be poor until the index is rebuilt."
+    )
 
 # E5 models expect "query: "/"passage: " prefixes on input text for correct
 # asymmetric retrieval; MPNet and other non-E5 models don't use this convention.
@@ -234,6 +232,7 @@ print("✓ Query analyzer and analytics tracker initialized.")
 # ======================================================
 try:
     print("Stage 2: Loading cross-encoder reranker...")
+    print(f"   {CROSS_ENCODER_MODEL} ({cross_encoder_reason})")
     reranker = CrossEncoder(CROSS_ENCODER_MODEL)
     use_reranker = True
     print("Cross-encoder reranker loaded successfully.")

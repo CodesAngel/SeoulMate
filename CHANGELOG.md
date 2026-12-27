@@ -5,6 +5,9 @@ Important project history reconstructed from Git commits and project documentati
 ## [Unreleased]
 
 ### Fixes from a full code review
+- Model choice has one rule for the backend and the catalog release (`backend/model_paths.py`): queries use the model that built the index (`build_info.json`), then `training/models/active_models.json`, then the old first-folder rule. `train_pipeline.py --mode full` builds the index with the model it just trained and records it; a newly trained reranker is recorded too. `SEOULMATE_BI_ENCODER` / `SEOULMATE_CROSS_ENCODER` override.
+- Rating a drama no longer changes its status: a dropped or half-watched drama stays as it is. A drama not on the list yet is added as Completed without a finish date, so Wrapped doesn't count it for this year. The response says whether the drama was added (`added_to_watchlist`).
+- New GitHub workflow "Tests" on pushes to main and pull requests: pytest on pandas 2.3.3 and 3.0.5, one Alembic head, training step 1 on the dataset, and frontend lint, type check and mock-mode build.
 - Login only returns to pages on this site: `?returnUrl=https://…` now goes to `/account`.
 - Click logging under an account ID needs that account's sign-in (guests keep their anonymous viewer ID). The analytics log files are capped at 50 MB each (`SEOULMATE_ANALYTICS_MAX_BYTES`) and rotate to `<name>.1`.
 - Search only personalizes with the account's own sign-in, also for older non-account profile IDs, so a profile's tastes are never shown to someone else.

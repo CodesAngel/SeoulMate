@@ -299,7 +299,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         response.watchlist_item,
         ...current.filter((entry) => !sameDrama(entry.drama, drama)),
       ]);
-      setNotice(`Rated ${rating}/10 and marked completed`);
+      // The server says whether the rating put the drama on the list (the local
+      // list may still be loading).
+      setNotice(
+        response.added_to_watchlist ? `Rated ${rating}/10 and added to Completed` : `Rated ${rating}/10`,
+      );
     },
     [getAccessToken, user],
   );

@@ -55,6 +55,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_DIR / "backend"))
+from model_paths import select_bi_encoder  # noqa: E402  (no heavy imports)
 SCRAPER_DIR = PROJECT_DIR / "scrapers" / "DramaList_Scrapper"
 FINAL_CSV = PROJECT_DIR / "data" / "final" / "kdrama_dataset.csv"
 PUBLISH_REPORT = PROJECT_DIR / "data" / "reports" / "dataset_publish_report.json"
@@ -274,17 +276,13 @@ def poster_ids():
 
 
 def backend_model_dir():
-    """The bi-encoder the backend loads: the first model folder (sorted) with a
-    config.json whose name doesn't contain "cross" (see backend/app.py, Stage 1)."""
-    names = sorted(
-        name
-        for name in os.listdir(MODEL_DIR)
-        if not name.startswith(".") and (MODEL_DIR / name / "config.json").is_file()
-    )
-    bi_encoders = [name for name in names if "cross" not in name.lower()]
-    if not bi_encoders:
+    """The bi-encoder the backend loads, by the same rule (backend/model_paths.py):
+    the live index is rebuilt with the model that built it, unless one is chosen on purpose."""
+    model_dir, reason = select_bi_encoder(MODEL_DIR, LIVE_DIR)
+    if model_dir is None:
         raise StageError(f"No bi-encoder model folder in {MODEL_DIR}")
-    return MODEL_DIR / bi_encoders[0]
+    print(f"Bi-encoder: {model_dir} ({reason})")
+    return model_dir
 
 
 def ensure_live_snapshot(run):

@@ -413,6 +413,7 @@ export async function saveMyRating(
   const response = await apiRequest<{
     item: RatingEntry;
     watchlist_item: WatchlistEntry;
+    added_to_watchlist?: boolean;
   }>(`/me/ratings/${dramaId}`, {
     method: "PUT",
     headers: bearerHeaders(accessToken),
@@ -421,6 +422,7 @@ export async function saveMyRating(
   return {
     item: ratingEntrySchema.parse(response.item),
     watchlist_item: watchlistEntrySchema.parse(response.watchlist_item),
+    added_to_watchlist: response.added_to_watchlist === true,
   };
 }
 
