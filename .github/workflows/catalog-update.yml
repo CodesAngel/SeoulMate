@@ -163,6 +163,12 @@ jobs:
           python run_pipeline.py --only images
 
       - name: Build and check the search index
+        # --no-db never connects, but import_catalog.py loads the settings, so give it placeholders.
+        env:
+          DATABASE_URL: postgresql://unused@localhost/unused
+          SUPABASE_URL: https://unused.invalid
+          SUPABASE_PUBLISHABLE_KEY: unused
+          SUPABASE_SECRET_KEY: unused
         run: python scripts/update_catalog.py --skip-scrape --no-db
 
       - name: Save the scraper memory
