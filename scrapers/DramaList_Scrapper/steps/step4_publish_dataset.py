@@ -77,6 +77,15 @@ def is_blank(value):
     return str(value).strip() == ""
 
 
+def is_unwanted(row):
+    """New dramas left out on purpose: phone dramas under 5 minutes an episode and the
+    one-episode "Sound:Track - ..." specials (user's choice, 2026-12-27)."""
+    minutes = re.fullmatch(r"\s*(\d+)\s*min\.?\s*", str(row.get("duration") or ""))
+    if minutes and int(minutes.group(1)) < 5:
+        return True
+    return str(row.get("title") or "").startswith("Sound:Track - ")
+
+
 def read_dataset(path):
     return pd.read_csv(path, encoding="utf-8-sig", dtype=str, keep_default_na=False)
 
@@ -95,6 +104,7 @@ def merge(current, scraped):
         "matched_by_title_only": [],
         "poster_held_back": [],
         "duplicates_in_scrape": [],
+        "left_out": [],
     }
 
     # Pass 1: match on MyDramaList ID, then image ID, then (title, aired).
@@ -134,6 +144,8 @@ def merge(current, scraped):
             update_row(merged[index], row, stats)
         elif pid in new_ids:
             stats["duplicates_in_scrape"].append(row["title"])
+        elif is_unwanted(row):
+            stats["left_out"].append(row["title"])
         else:
             new_ids.add(pid)
             merged.append(dict(row))
