@@ -15,10 +15,11 @@ Last updated 2026-12-28.
    - `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
    No new packages or migrations for PR #20.
 2. **Then test live:** `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com
-   python tests/evaluation/search_regression_suite.py` should pass 76/76.
+   python tests/evaluation/search_regression_suite.py` should pass 76/76
+   (91/91 once item 4 is merged).
 3. Tick items 1, 2, 3 and 11 on issue #4.
-4. **Next work: issue #4, item 4** (words mistaken for titles): `gumiho` leaves out Tale of the
-   Nine-Tailed, `Rain` (the actor) finds Something in the Rain, `D.O.` finds D.P.
+4. **Item 4 is done on branch `claude/sweet-feynman-c0eg94`, not merged yet.** After merging, update
+   the server as in step 1; the suite then has 91 cases. **Next work: item 6** (Korean names).
 
 ## State
 
@@ -36,9 +37,15 @@ Last updated 2026-12-28.
 | 3 and 11. Years, decades and episode counts | Merged (PR #20), not live yet |
 | 10. Typos and franchise names | Partly: `Reply series` still open |
 | 17. Seasons crowding "like X", same writer | Partly |
-| 4 to 9, 12 to 16, 18 | Open |
+| 4. Words mistaken for titles | Done on `claude/sweet-feynman-c0eg94`, not merged yet |
+| 18. BL and webtoon data | Partly: BL works, webtoon still open |
+| 5 to 9, 12 to 16 | Open |
 
 Small follow-ups found on the way:
+- `Park Seo Joon drama` and `IU drama` hide their dramas without the "Drama" genre (What's Wrong with Secretary
+  Kim, Hotel del Luna). Dropping that filter for all actors is one condition in `recommend()`, but lowers real-world
+  Hit@1 98.1% → 94.2%, because the expected answers for those cases don't list the dramas it adds.
+- `top dramas` still finds The King of Dramas.
 - "completed" is not checked: `completed dramas from 2026` can show dramas still airing.
 - A topic plus a year gets the year right but not always the topic: `time travel romance 2022`
   lists Business Proposal fourth.
@@ -56,15 +63,15 @@ Small follow-ups found on the way:
 |---|---:|
 | Overall accuracy | 81.13% (measured before PR #19; every part below is unchanged since) |
 | Search P@3 / R@10 / MRR / NDCG@10 | 66.67% / 96.28% / 0.992 / 0.964 |
-| Held-out topics P@5 / R@10 / Hit@1 | 70.0% / 32.4% / 73.8% |
+| Held-out topics P@5 / R@10 / Hit@1 | 72.4% / 33.6% / 76.2% |
 | Held-out actors P@5 | 92.0% |
 | Dev topics P@5 / R@10 / Hit@1 | 65.6% / 34.2% / 74.0% |
 | Similar dramas P@5 / R@10 | 36.0% / 49.2% |
 | Tropes P@5 / R@10 | 64.4% / 75.0% |
 | Personalization (taste moved up) | 59.3% |
 | Real-world searches | 52/52, Hit@1 98.1% |
-| Regression suite | 76/76 |
-| pytest | 76 passed |
+| Regression suite | 91/91 |
+| pytest | 103 passed |
 
 Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 
@@ -137,7 +144,7 @@ The "SeoulMate" cloud environment can reach the live API over HTTPS, but not log
 
 ## Next steps (after "Start here")
 
-1. Continue issue #4 in its order: item 4, then 6 (Korean names), then 5, 7 and 8.
+1. Continue issue #4 in its order: item 6 (Korean names), then 5, 7 and 8.
 2. Weakest scores: held-out R@10 (32%) and similar dramas (36% / 49%). Both likely need a
    better-trained search model, which is best done on a GPU.
 3. Reranker: only revisit with better training data. Version 2's combinations didn't help.

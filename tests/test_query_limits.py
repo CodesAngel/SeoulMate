@@ -1,4 +1,4 @@
-"""Years and episode counts read from a search (issue #4, items 3 and 11). No models or database."""
+"""Limits and one-word actor names read from a search (issue #4, items 3, 4 and 11). No models or database."""
 
 import sys
 from pathlib import Path
@@ -7,6 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
+from query_analyzer import QueryAnalyzer
 from query_limits import FIRST_YEAR, LAST_YEAR, MAX_EPISODES, parse_query_limits
 
 TITLE_YEARS = frozenset({"reply 1988", "school 2015", "tailed 1938"})
@@ -85,3 +86,71 @@ def test_distance():
     assert limits.episode_distance(9) == 0
     assert limits.episode_distance(16) == 7
     assert limits.episode_distance(0) > 1000  # unknown count
+
+
+@pytest.mark.parametrize(
+    "query, rating",
+    [
+        ("dramas rated above 9", (9.0, False)),
+        ("highly rated dramas above 8.5", (8.5, False)),
+        ("romance with a rating of at least 8", (8.0, True)),
+        ("thriller rated 8.5 or higher", (8.5, True)),
+        ("9+ rating", (9.0, True)),
+        ("top rated thriller", None),
+        ("rated dramas over 20 episodes", None),
+        ("best rated thriller after 2020", None),
+        ("room no. 9", None),
+    ],
+)
+def test_ratings(query, rating):
+    assert parse_query_limits(query).rating == rating
+
+
+@pytest.mark.parametrize(
+    "query, networks",
+    [
+        ("tvN dramas", ("tvN",)),
+        ("jtbc or sbs romance", ("JTBC", "SBS")),
+        ("KBS2 family drama", ("KBS2",)),
+        ("disney+ thriller", ("Disney+",)),
+        ("thriller not on netflix", ()),
+        ("athena goddess of war", ()),
+    ],
+)
+def test_networks(query, networks):
+    assert parse_query_limits(query).networks == networks
+
+
+def test_underrated_and_upcoming():
+    assert parse_query_limits("underrated hidden gem").underrated
+    assert parse_query_limits("upcoming dramas").upcoming
+    assert not parse_query_limits("hidden identity")
+
+
+@pytest.mark.parametrize(
+    "query, only",
+    [("tvN dramas", True), ("underrated hidden gem", True), ("dramas rated above 9", True), ("tvN romance", False)],
+)
+def test_nothing_but_limits(query, only):
+    assert parse_query_limits(query).only_limits is only
+
+
+STAGE_CREDITS = {"Rain": 11, "Key": 2, "Signal": 9, "Lee Min Ho": 16}
+
+
+@pytest.mark.parametrize(
+    "query, actors",
+    [
+        ("Rain", ["Rain"]),
+        ("rain dramas", ["Rain"]),
+        ("actor Key", ["Key"]),
+        ("key", []),  # too few credits for an everyday word
+        ("love in the rain", []),
+        ("signal", []),  # a drama's title
+        ("D.O.", ["Doh Kyung Soo"]),
+    ],
+)
+def test_one_word_stage_names(query, actors):
+    analyzer = QueryAnalyzer()
+    analyzer.set_stage_names(STAGE_CREDITS, ["Signal"])
+    assert analyzer.analyze(query)["entities"]["actors"] == actors

@@ -4,6 +4,13 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Topics, people and limits are no longer read as title words (issue #4, item 4)
+- **People:** one-word stage names from the cast lists are recognised ("Rain", "Rain dramas", "actor Key"), and "D.O.", "Rowoon", "Seohyun" and "Yoona" find the name they are credited under. These names are also everyday words, so they only count when the search is about nothing else ("love in the rain" is not), and a drama's own title wins. A one-word name must match a whole cast entry.
+- **Topics:** "gumiho" shows the nine-tailed fox dramas (Tale of the Nine-Tailed first) instead of dramas like My Girlfriend Is a Gumiho. "BL drama" and "male lead dies" are topics too. A misspelled full title still wins over the topic in it ("my roomate is a gumiho").
+- **Limits:** "rated above 9", "tvN dramas" (and other networks), "underrated"/"hidden gem" (rated 8 or more with under 30,000 watchers) and "upcoming" are followed like years and episode counts (`backend/query_limits.py`). When nothing fits ("rated above 9.5"), the closest are shown under "No exact matches"; `no_exact_match` has a new `other` list for these.
+- "tvN dramas" and "2024 dramas" no longer leave out dramas without the "Drama" genre, such as What's Wrong with Secretary Kim.
+- Real-world Recall@10 0.902 → 0.921, held-out topic P@5 70.0% → 72.4% and R@10 32.4% → 33.6% (all from its one LGBTQ+ search, which "BL" now covers). No score dropped. 15 new regression cases (91) and 27 parser tests.
+
 ### Years, decades and episode counts in a search are followed (issue #4, items 3 and 11)
 - "best thriller of 2023", "romcom from the 2000s", "short drama under 10 episodes" and "dramas I can binge in a weekend" (up to 10 episodes) only return dramas that fit. Before, the year or number barely mattered: 2 of the first 8 results for "best thriller of 2023" were from 2023. Ranges, "before/after/since 2020", "50+ episodes" and "16-episode romance" work too (`backend/query_limits.py`).
 - A drama counts for a year when it aired in any part of it, like the year filter. Dramas with an unknown episode count never count as a match. The year filter on the page wins over a year in the search.

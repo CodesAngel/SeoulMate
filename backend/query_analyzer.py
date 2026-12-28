@@ -142,6 +142,11 @@ ACTOR_ALIASES = {
     "Ji Chang Wook": ["ji chang wook", "ji chang-wook"],
     "Gong Yoo": ["gong yoo"],
     "IU": ["iu", "lee ji eun", "lee ji-eun"],
+    # Stage names the catalog credits under the full name (issue #4, item 4)
+    "Doh Kyung Soo": ["doh kyung soo", "do kyung soo", "d.o"],
+    "Ro Woon": ["ro woon", "rowoon"],
+    "Seo Hyun": ["seo hyun", "seohyun"],
+    "Lim Yoon A": ["lim yoon a", "im yoon ah", "yoona"],
     "Lee Jong Suk": ["lee jong suk", "lee jong-suk"],
     "Park Bo Gum": ["park bo gum", "park bo-gum"],
     "Nam Joo Hyuk": ["nam joo hyuk", "nam joo-hyuk"],
@@ -189,6 +194,14 @@ ACTOR_ALIASES = {
     "Lee Yeol Eum": ["lee yeol eum", "lee yul eum"],
 }
 
+# Words around a one-word stage name that leave it the subject: "Rain dramas", "actor Rain"
+STAGE_NAME_CUES = {"actor", "actress", "singer", "idol", "starring"}
+STAGE_NAME_FILLER = STAGE_NAME_CUES | {
+    "a", "all", "best", "by", "drama", "dramas", "in", "kdrama", "kdramas", "k-drama", "k-dramas",
+    "korean", "series", "show", "shows", "the", "with",
+}
+STAGE_NAME_MIN_CREDITS = 3
+
 
 class QueryAnalyzer:
     """Analyzes user queries to extract intent, entities, and expand terms"""
@@ -197,6 +210,7 @@ class QueryAnalyzer:
         self.synonyms = SYNONYMS
         self.intent_patterns = INTENT_PATTERNS
         self.known_actors = {}
+        self.stage_names = {}
 
     def set_known_actors(self, names):
         """Register catalog cast names (2+ words) so any credited actor is detected."""
@@ -205,6 +219,28 @@ class QueryAnalyzer:
             key = " ".join(re.findall(r"[a-z0-9]+", name.lower()))
             if len(key.split()) >= 2:
                 self.known_actors.setdefault(key, name)
+
+    def set_stage_names(self, credits, titles):
+        """Register one-word cast names ("Rain") with their number of dramas. A name
+        that is also a drama's title or nickname stays a title search."""
+        titles = {title.lower() for title in titles}
+        self.stage_names = {
+            name.lower(): (name, count)
+            for name, count in credits.items()
+            if len(name.split()) == 1 and name.lower() not in titles
+        }
+
+    def _stage_name(self, query: str) -> Optional[str]:
+        """The one-word actor the whole query is about. These names are also everyday
+        words, so "love in the rain" is not about Rain, and a little-credited name
+        needs a cue ("actor Key")."""
+        words = query.split()
+        names = [word for word in words if word not in STAGE_NAME_FILLER]
+        if len(names) != 1:
+            return None
+        name, count = self.stage_names.get(names[0], (None, 0))
+        cued = bool(STAGE_NAME_CUES & set(words))
+        return name if count >= STAGE_NAME_MIN_CREDITS or (count and cued) else None
 
     def analyze(self, query: str) -> Dict:
         """
@@ -358,6 +394,10 @@ class QueryAnalyzer:
                     for actor in detected_actors
                 ):
                     detected_actors.append(name)
+
+        stage_name = None if detected_actors else self._stage_name(query_lower)
+        if stage_name:
+            detected_actors.append(stage_name)
 
         # Then use pattern matching for other actors
         actor_pattern = r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)\b"

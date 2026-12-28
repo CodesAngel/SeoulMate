@@ -116,5 +116,13 @@
     "aliases": ["dual personality", "dual personalities", "split personality", "multiple personalities", "multiple personality", "hidden personality", "personality disorder", "dissociative identity", "jekyll and hyde"],
     "tags": ["Hidden Personality", "Dissociative Identity Disorder", "Personality Change"],
     "lead": ["Kill Me, Heal Me", "Hyde, Jekyll, Me"]
+  },
+  "gumiho": {
+    "aliases": ["gumiho", "gumihos", "kumiho", "nine tailed fox", "nine tailed foxes"],
+    "tags": ["Nine-tailed Fox"]
+  },
+  "boys love": {
+    "aliases": ["bl", "bls", "boys love", "boy love", "gay romance"],
+    "tags": ["Gay Romance"]
   }
 }

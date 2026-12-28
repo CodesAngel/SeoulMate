@@ -101,6 +101,7 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
         missed.genres.length ? `tagged ${missed.genres.join(" or ")}` : "",
         missed.years ? `${/^(before|after|since)/.test(missed.years) ? "aired" : "from"} ${missed.years}` : "",
         missed.episodes ? `with ${missed.episodes}` : "",
+        ...(missed.other ?? []),
       ].filter(Boolean)
     : [];
   const people = matched ? [] : (result.data?.analysis?.actors ?? []).slice(0, 2);

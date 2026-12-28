@@ -1,5 +1,6 @@
-"""Years and episode counts named in a search ("best thriller of 2023",
-"romcom from the 2000s", "short drama under 10 episodes") as limits on the catalog.
+"""Limits on the catalog named in a search: years and episode counts ("best thriller
+of 2023", "short drama under 10 episodes"), ratings ("rated above 9"), networks
+("tvN dramas"), "underrated" and "upcoming".
 """
 
 import re
@@ -22,12 +23,35 @@ MORE = r"(?:more than|over|above|longer than)"
 AT_LEAST = r"(?:at least|min(?:imum)?(?: of)?|no less than|no fewer than)"
 ABOUT = r"(?:about|around|approximately|roughly)"
 
+# Search word -> how the catalog's Network field starts.
+NETWORKS = {
+    r"tvn": "tvN",
+    r"jtbc": "JTBC",
+    r"sbs": "SBS",
+    r"mbc": "MBC",
+    r"kbs\s*2": "KBS2",
+    r"kbs\s*1": "KBS1",
+    r"kbs": "KBS",
+    r"ocn": "OCN",
+    r"ena": "ENA",
+    r"mbn": "MBN",
+    r"netflix": "Netflix",
+    r"tving": "TVING",
+    r"wavve": "Wavve",
+    r"disney\s*(?:\+|plus)": "Disney+",
+    r"coupang(?:\s*(?:play|tv))?": "Coupang",
+    r"tv\s*chosun": "TV Chosun",
+}
+RATING_WORDS = r"\b(?:rated|ratings?|scored?|scores|stars?)\b"
+UNDERRATED = r"\b(?:under-?rated|hidden[\s-]+gems?|lesser[\s-]+known|overlooked|under[\s-]the[\s-]radar)\b"
+UPCOMING = r"\b(?:upcoming|unaired|unreleased|coming soon|airing soon|not (?:yet )?(?:aired|released)(?: yet)?)\b"
+
 # Words that say nothing about the story. With only these left, rank by quality.
 FILLER = set(
-    "a about after aired airing all an and any are best binge binged bingeable can completed could "
+    "a about actually after aired airing all an and any are best binge binged bingeable can completed could "
     "drama dramas ended episode episodes ep eps famous find finish finished for from give good "
-    "great have highly i in is it k kdrama kdramas korean list long made me most must my of "
-    "on one please popular rated recommend released see series short show shows some something "
+    "great have highly i in is it k kdrama kdramas korean list long made me most must my network of "
+    "on one original originals please popular rated recommend released see series short show shows some something "
     "still that the there these to top tv want watch watched watching what which with year years".split()
 )
 
@@ -38,10 +62,36 @@ class QueryLimits:
     years_label: str = ""
     episodes: tuple[int, int] | None = None
     episodes_label: str = ""
+    rating: tuple[float, bool] | None = None  # lowest rating, and whether it counts itself
+    rating_label: str = ""
+    networks: tuple[str, ...] = ()
+    underrated: bool = False
+    upcoming: bool = False
     only_limits: bool = False  # the search names no story, genre or person
 
     def __bool__(self):
-        return bool(self.years or self.episodes)
+        return bool(self.labels)
+
+    @property
+    def labels(self) -> dict[str, str]:
+        """Limit name -> how to say it, for the limits this search has."""
+        labels = {
+            "years": self.years_label if self.years else "",
+            "episodes": self.episodes_label if self.episodes else "",
+            "rating": self.rating_label if self.rating else "",
+            "networks": f"on {' or '.join(self.networks)}" if self.networks else "",
+            "underrated": "rated highly by few viewers" if self.underrated else "",
+            "upcoming": "still to air" if self.upcoming else "",
+        }
+        return {name: label for name, label in labels.items() if label}
+
+    def rating_fits(self, rating: float) -> bool:
+        low, included = self.rating
+        return rating > low or (included and rating == low)
+
+    def network_fits(self, network) -> bool:
+        names = [name.strip().casefold() for name in str(network or "").split(",")]
+        return any(name.startswith(wanted.casefold()) for name in names for wanted in self.networks)
 
     def year_distance(self, aired_years) -> int:
         """0 if the drama aired in an allowed year, else how many years off (unknown: far off)."""
@@ -128,6 +178,35 @@ def _episodes(text):
     return None, "", text
 
 
+def _rating(text):
+    """((lowest, included), label, text without the rating words)"""
+    if not re.search(RATING_WORDS, text):
+        return None, "", text
+    number = r"(?:a\s+)?(\d{1,2}(?:\.\d+)?)(?![\d.]*\d)(?:\s*/\s*10|\s+out of 10)?"
+    for pattern, included in (
+        (rf"\b(?:above|over|more than|higher than|greater than|better than)\s+{number}", False),
+        (rf"\b(?:at least|min(?:imum)?(?: of)?)\s+{number}", True),
+        (rf"\b{number}\s*(?:\+|(?:and|or)\s+(?:above|higher|up|over|more|better)\b)", True),
+    ):
+        found = re.search(pattern, text)
+        if found and 0 < float(found.group(1)) <= 10:
+            label = f"rated {found.group(1)} or higher" if included else f"rated above {found.group(1)}"
+            rest = re.sub(RATING_WORDS, " ", text.replace(found.group(0), " "))
+            return (float(found.group(1)), included), label, rest
+    return None, "", text
+
+
+def _networks(text):
+    """(networks, text without them). "not on Netflix" is not a search for Netflix."""
+    found = []
+    for pattern, name in NETWORKS.items():
+        match = re.search(rf"(?<!\w)(?<!not )(?<!not on )(?<!no )(?<!without )(?<!except ){pattern}(?!\w)", text)
+        if match:
+            found.append(name)
+            text = text.replace(match.group(0), " ")
+    return tuple(found), text
+
+
 def parse_query_limits(query: str, title_years=frozenset()) -> QueryLimits:
     """Limits named in the query. `title_years` holds word-year pairs from catalog
     titles ("reply 1988", "school 2015"): those years are names, not limits."""
@@ -138,11 +217,21 @@ def parse_query_limits(query: str, title_years=frozenset()) -> QueryLimits:
             text = re.sub(rf"\b{re.escape(pair)}\b", " title ", text)
     episodes, episodes_label, text = _episodes(text)
     years, years_label, text = _years(text)
+    rating, rating_label, text = _rating(text)
+    networks, text = _networks(text)
+    underrated, upcoming = bool(re.search(UNDERRATED, text)), bool(re.search(UPCOMING, text))
+    text = re.sub(UPCOMING, " ", re.sub(UNDERRATED, " ", text))
     words = set(re.findall(r"[^\W\d_]+", text))
     return QueryLimits(
         years=years,
         years_label=years_label,
         episodes=episodes,
         episodes_label=episodes_label,
-        only_limits=bool(years or episodes) and words <= FILLER,
+        rating=rating,
+        rating_label=rating_label,
+        networks=networks,
+        underrated=underrated,
+        upcoming=upcoming,
+        only_limits=bool(years or episodes or rating or networks or underrated or upcoming)
+        and words <= FILLER,
     )
