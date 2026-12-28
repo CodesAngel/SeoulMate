@@ -250,6 +250,24 @@ export async function getSuggestions(text: string, signal?: AbortSignal): Promis
   return suggestionsSchema.parse(await apiRequest(`/suggest?${new URLSearchParams({ q })}`, { signal }, 4_000)) as Suggestions;
 }
 
+export type SimilarActor = { name: string; known_for: Drama };
+
+const similarActorsSchema = z.object({
+  actors: z.array(
+    z.object({
+      name: z.string(),
+      known_for: z.object({ Title: z.string(), "Release Years": z.string().nullish().transform((aired) => aired ?? undefined) }),
+    }),
+  ),
+});
+
+/** Actors who play in the same kinds of drama, most alike first. */
+export async function getSimilarActors(name: string, cacheInit?: RequestInit): Promise<SimilarActor[]> {
+  if (IS_MOCK_MODE) return [];
+  const path = `/people/similar?${new URLSearchParams({ name })}`;
+  return similarActorsSchema.parse(await apiRequest(path, cacheInit)).actors;
+}
+
 export async function getDrama(
   title: string,
   aired?: string,

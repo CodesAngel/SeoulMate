@@ -4,7 +4,8 @@ import { cache } from "react";
 import { CARD_COLUMNS, type CardRow, catalogRest, catalogRowToDrama } from "@/lib/catalog-server";
 import { IS_MOCK_MODE } from "@/lib/data-mode";
 import { canonicalPersonName, personSlug } from "@/lib/people";
-import { getTmdbMedia } from "@/lib/tmdb";
+import { getSimilarActors } from "@/lib/api";
+import { getTmdbMedia, getTmdbPerson, type TmdbCastMember, type TmdbPerson } from "@/lib/tmdb";
 import type { Drama } from "@/lib/types";
 
 /** Billing order 0 and 1 (the first two names) count as lead roles. */
@@ -15,6 +16,8 @@ const MAX_CO_STARS = 12;
 const MAX_CREW = 8;
 /** Dramas tried, most watched first, when looking for a TMDB photo. */
 const PHOTO_TRIES = 3;
+const MAX_SIMILAR = 6;
+const WEEK = 604_800;
 
 export type PersonRole = "actor" | "director" | "screenwriter";
 
@@ -33,6 +36,8 @@ export type PersonCredit = {
 
 export type CoWorker = { name: string; slug: string; shared: number; role: PersonRole };
 
+export type SimilarPerson = { name: string; slug: string; photo: string | null; knownFor: string };
+
 export type PersonPageData = {
   slug: string;
   name: string;
@@ -42,6 +47,9 @@ export type PersonPageData = {
   crew: CoWorker[];
   /** TMDB profile path ("/abc.jpg"), when their face could be matched. */
   photo: string | null;
+  /** Birthday and birthplace from TMDB, for the same matched person. */
+  life: TmdbPerson | null;
+  similar: SimilarPerson[];
 };
 
 type PersonRow = { id: number; name: string; drama_credits: { count: number }[] };
@@ -120,18 +128,59 @@ function coWorkers(
 }
 
 // TMDB's cast list for one of their best-known dramas, matched by name the
-// same way the drama page does. Actors only; crew are not in TMDB's cast.
-async function findPhoto(name: string, credits: PersonCredit[]) {
-  const acted = credits
+// same way the drama page does, so a namesake can't be picked. Actors only;
+// crew are not in TMDB's cast.
+async function findOnTmdb(name: string, dramas: Drama[]): Promise<TmdbCastMember | null> {
+  let found: TmdbCastMember | null = null;
+  for (const drama of dramas) {
+    const media = await getTmdbMedia(drama.Title, drama["Release Years"], [name]);
+    const member = media.cast?.main.find((item) => item.name === name && item.id);
+    if (member?.photo) return member;
+    found ??= member ?? null;
+  }
+  return found;
+}
+
+function actedIn(credits: PersonCredit[]) {
+  return credits
     .filter((credit) => credit.roles.includes("actor"))
     .sort((a, b) => (b.drama.watchers ?? 0) - (a.drama.watchers ?? 0))
-    .slice(0, PHOTO_TRIES);
-  for (const credit of acted) {
-    const media = await getTmdbMedia(credit.drama.Title, credit.drama["Release Years"], [name]);
-    const photo = media.cast?.main.find((member) => member.name === name)?.photo;
-    if (photo) return photo;
+    .slice(0, PHOTO_TRIES)
+    .map((credit) => credit.drama);
+}
+
+async function loadSimilarActors(name: string) {
+  try {
+    return await getSimilarActors(name, { next: { revalidate: WEEK } });
+  } catch {
+    // The API is down or older than the site. This page is cached for a week, but a
+    // request with a shorter life makes Next.js build it again after ten minutes.
+    return getSimilarActors(name, { next: { revalidate: 600 } }).catch(() => []);
   }
-  return null;
+}
+
+/** The most alike actors, of the same gender when TMDB gives both. */
+async function similarActors(name: string, gender: number): Promise<SimilarPerson[]> {
+  const candidates = await loadSimilarActors(name);
+  const similar: SimilarPerson[] = [];
+  // A few at a time: each one not in the cache yet is a request to TMDB.
+  for (let start = 0; start < candidates.length && similar.length < MAX_SIMILAR; start += MAX_SIMILAR) {
+    const group = candidates.slice(start, start + MAX_SIMILAR);
+    const members = await Promise.all(
+      group.map((actor) => findOnTmdb(actor.name, [actor.known_for]).catch(() => null)),
+    );
+    group.forEach((actor, index) => {
+      const member = members[index];
+      if (gender && member?.gender && member.gender !== gender) return;
+      similar.push({
+        name: actor.name,
+        slug: personSlug(actor.name),
+        photo: member?.photo ?? null,
+        knownFor: actor.known_for.Title,
+      });
+    });
+  }
+  return similar.slice(0, MAX_SIMILAR);
 }
 
 export const getPersonPage = cache(async (slug: string): Promise<PersonPageData | null> => {
@@ -161,12 +210,17 @@ export const getPersonPage = cache(async (slug: string): Promise<PersonPageData 
   );
   if (!credits.length) return null;
 
-  const [coRows, photo] = await Promise.all([
+  const role = topRole(credits);
+  const [coRows, member] = await Promise.all([
     catalogRest<CoCreditRow>(
       `drama_credits?select=person_id,role,drama_id,people(name)` +
         `&drama_id=in.(${[...byDrama.keys()].join(",")})&order=drama_id,person_id`,
     ),
-    findPhoto(person.name, credits).catch(() => null),
+    findOnTmdb(person.name, actedIn(credits)).catch(() => null),
+  ]);
+  const [life, similar] = await Promise.all([
+    member?.id ? getTmdbPerson(member.id) : null,
+    role === "actor" ? similarActors(person.name, member?.gender ?? 0) : [],
   ]);
 
   // Ties between co-workers go to the better-known person (more watchers in
@@ -182,11 +236,13 @@ export const getPersonPage = cache(async (slug: string): Promise<PersonPageData 
   return {
     slug,
     name: person.name,
-    role: topRole(credits),
+    role,
     credits,
     coStars: coWorkers(coRows, slug, watchersBySlug, (role) => role === "actor", MAX_CO_STARS),
     crew: coWorkers(coRows, slug, watchersBySlug, (role) => role !== "actor", MAX_CREW),
-    photo,
+    photo: member?.photo ?? null,
+    life,
+    similar,
   };
 });
 
