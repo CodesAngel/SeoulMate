@@ -5,6 +5,7 @@ of 2023", "short drama under 10 episodes"), ratings ("rated above 9"), networks
 
 import re
 from dataclasses import dataclass
+from datetime import date
 
 FIRST_YEAR, LAST_YEAR = 1950, 2099
 MAX_EPISODES = 10_000
@@ -124,6 +125,15 @@ def _years(text):
     if found and (re.match(r"\s*(?:between|from)", found.group(0)) or " and " not in found.group(0)):
         low, high = sorted((int(found.group(1)), int(found.group(2))))
         return ((low, high),), f"{low}–{high}", text.replace(found.group(0), " ")
+    today = date.today().year
+    found = re.search(r"\b(this|last) year(?:'s)?\b", text)
+    if found:
+        year = today - (found.group(1) == "last")
+        return ((year, year),), str(year), text.replace(found.group(0), " ")
+    found = re.search(r"\b(?:in |from |of )?(?:the )?(?:last|past) (\d{1,2}) years\b", text)
+    if found:
+        year = today - int(found.group(1))
+        return ((year, LAST_YEAR),), f"since {year}", text.replace(found.group(0), " ")
     point = rf"(?:the\s+)?({YEAR})\b(?!'?s)"
     for words, bounds, label in (
         (r"(?:before|prior to|older than)", lambda y: (FIRST_YEAR, y - 1), "before {}"),

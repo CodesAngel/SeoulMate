@@ -22,13 +22,13 @@ EMPTY_NOUNS = {
     "drama", "dramas", "kdrama", "kdramas", "ending", "endings", "end", "one", "ones", "scene", "scenes",
     "series", "show", "shows", "stories", "story", "stuff", "things",
 }
-LEADING_WORDS = r"^(?:(?:a|an|any|the|all|too|so|very|much|many|overly|really|that|about|set in|in|on)\s+)+"
+LEADING_WORDS = r"^(?:(?:a|an|any|anything|something|the|all|too|so|very|much|many|overly|really|that|about|set in|in|on)\s+)+"
 EXCLUSION = re.compile(
     r"(?:\b(?:and|but|with|has|have|having|is|are|it'?s|that|which)\s+)*"
-    r"\b(?:(?P<sure>without|except(?:\s+for)?|excluding|exclude|minus)|not|no|isn'?t|aren'?t|less)\s+"
+    r"\b(?:(?P<sure>without|except(?:\s+for)?|excluding|exclude|minus)|not|no|isn'?t|aren'?t|less|(?:i\s+)?(?:(?:don'?t|do not) want|hate|dislike|can'?t stand))\s+"
     # "not yet aired", "no more than 16 episodes" are limits, not things to leave out
     r"(?!(?:yet|aired|released|more|less|fewer|longer|later|earlier|only|just)\b)"
-    r"(?P<what>.+?)(?=\s*(?:[,.;!?]|\bbut\b|\bwith\b|$))"
+    r"(?P<what>.+?)(?=\s*(?:[,.;!?]|\b(?:but|with|no|not|without)\b|$))"
 )
 
 
@@ -84,7 +84,7 @@ def plain_twist(twist: str) -> str:
 
 # "I just finished X", "what to watch after X", "if I liked X": X is what to go by.
 SEEN = re.compile(
-    r"\b(?:finished|binged|watched|completed|loved|liked|enjoyed|obsessed with|after)\s+(?:watching\s+|the\s+drama\s+)?(?P<rest>.+)$",
+    r"\b(?:fav(?:ou?rite)?(?:\s+(?:k-?)?(?:drama|show|series))?\s+(?:is|was)|finished|binged|watched|completed|loved|liked|enjoyed|obsessed with|after)\s+(?:watching\s+|the\s+drama\s+)?(?P<rest>.+)$",
     re.I,
 )
 # What they want now, after the drama's name: "... and want something funny"
@@ -130,9 +130,9 @@ JOBS = {
     "secretary": ("secretary",), "bodyguard": ("bodyguard",), "vampire": ("vampire",), "ceos": ("company president (ceo)",),
 }
 JOB = "|".join(sorted(JOBS, key=len, reverse=True))
-FEMALE = r"(?:female leads?|heroine|fl|main girl|main woman|lead actress character)"
-MALE = r"(?:male leads?|hero|ml|main guy|main man)"
-BETWEEN = r"(?:\s+(?:is|who|who's|that|works|working|as|being|a|an|the|character|was|be))*\s+"
+FEMALE = r"(?:female leads?|heroine|fl|main girl|main woman|(?:lead )?actress|she(?:'s)?)"
+MALE = r"(?:male leads?|hero|ml|main guy|main man|(?:lead )?actor|he(?:'s)?)"
+BETWEEN = r"(?:\s+(?:is|who|who's|that|plays|playing|works|working|as|being|a|an|the|character|was|be))*\s+"
 
 
 def lead_job(query: str):
@@ -153,10 +153,15 @@ def lead_job(query: str):
     return found
 
 
-SERIES = re.compile(r"^(?:the\s+|all\s+)*(?P<name>.+?)\s+(?:drama\s+)?(?:series|franchise|seasons)$", re.I)
+SERIES = re.compile(r"^(?:the\s+|all\s+|of\s+)*(?P<name>.+?)\s+(?:drama\s+)?(?:series|franchise|seasons)$", re.I)
+ALL_OF = re.compile(r"^(?:all|every)\s+(?:of\s+)?(?:the\s+)?(?P<name>.+?)\s+(?:dramas?|shows?)$", re.I)
+# "director of The Glory", "who directed Signal", "same director as Signal"
+DIRECTOR_OF = re.compile(
+    r"\b(?:directors?\s+(?:of|behind|who made)|who\s+(?:directed|made)|same\s+director\s+as)\s+(?P<title>.+?)[\s?.!]*$", re.I
+)
 
 
-DIRECTOR_CUE = r"\b(?:director|directors|directed|filmmaker|pd)\b(?:\s+by\b)?(?:'s\b)?"
+DIRECTOR_CUE = r"\b(?:director|directors|directed|filmmaker|pd|made(?=\s+by\b))\b(?:\s+by\b)?(?:'s\b)?"
 
 
 def person_key(name: str) -> str:

@@ -20,7 +20,7 @@ Last updated 2026-12-28.
    python tests/evaluation/search_regression_suite.py` should pass 123/123 (143/143 with items 9 to 16). One run takes about
    two minutes against the live server; three parallel parts took 40 seconds.
 4. Tick items 1 to 8 and 11 on issue #4.
-5. **Items 9 to 16 are done** on `claude/search-items-9-16`, built on #24. Merge it last; the live
+5. **Items 9 to 16 are done** on `claude/search-items-9-16`, built on #24. PR #25. Merge it last; the live
    suite then has 143 cases. **Next work:** what is left of items 17 and 18, then the follow-ups below.
 
 ## State
@@ -52,9 +52,9 @@ Small follow-ups found on the way:
 - `Park Seo Joon drama` and `IU drama` hide their dramas without the "Drama" genre (What's Wrong with Secretary
   Kim, Hotel del Luna). Dropping that filter for all actors is one condition in `recommend()`, but lowers real-world
   Hit@1 98.1% → 94.2%, because the expected answers for those cases don't list the dramas it adds.
-- `top dramas` still finds The King of Dramas.
-- Two genres outside the setting genres still match with "or": `medical romance` lists Business Proposal
-  fifth, `action comedy` second. Requiring both everywhere lowered several scores.
+- Two genres match with "or" unless one is a setting genre, or a subject the catalog tags reliably
+  (`SUBJECT_GENRES`) next to romance or comedy. Requiring both everywhere lowered several scores.
+- `something really short` is not read as a length, and `female judge` has no matching tag.
 - The namesake list has only Kim Soo Hyun; other shared names (Kim Ji Hoon) are not split.
 - "completed" is not checked: `completed dramas from 2026` can show dramas still airing.
 - A topic plus a year gets the year right but not always the topic: `time travel romance 2022`
@@ -81,7 +81,8 @@ Small follow-ups found on the way:
 | Personalization (taste moved up) | 61.5% |
 | Real-world searches | 52/52, Hit@1 98.1% |
 | Regression suite | 143/143 |
-| pytest | 171 passed |
+| Search audit (`search_audit.py`) | 175/175; 84% on wordings never tuned for (blind round of 43) |
+| pytest | 178 passed |
 
 Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 
@@ -147,7 +148,7 @@ The local setup was in a temporary folder and is gone. To rebuild it:
    poster_thumbnail_key` (the poster keys can be any text). pytest needs the same variables once
    the model files are in place.
 4. Start the API (`uvicorn app:app` in `backend/`), set `SEOULMATE_API_URL`, then run:
-   `evaluate_accuracy.py`, `search_regression_suite.py`, `evaluate_heldout.py`,
+   `evaluate_accuracy.py`, `search_regression_suite.py`, `search_audit.py`, `evaluate_heldout.py`,
    `evaluate_heldout.py` with `SEOULMATE_EVAL_CASES=tests/evaluation/dev_queries.json`,
    `evaluate_real_world_search.py`, and `evaluate_personalization.py` (needs `DATABASE_URL`).
 

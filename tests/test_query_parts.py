@@ -21,6 +21,8 @@ from query_parts import DirectorFinder, lead_job, plain_twist, seen_title, split
         ("historical but not sad", "historical", [("sad", False)]),
         ("thriller not on netflix", "thriller", [("netflix", False)]),
         ("romance", "romance", []),
+        ("romance no historical no fantasy", "romance", [("historical", False), ("fantasy", False)]),
+        ("i hate love triangles", "", [("love triangles", False)]),
         ("no more than 16 episodes", "no more than 16 episodes", []),
         ("not yet aired", "not yet aired", []),
         ("another notable story", "another notable story", []),
@@ -80,6 +82,7 @@ TITLES = {"goblin": "Goblin", "signal": "Signal", "crash landing on you": "Crash
         ("I loved Goblin and want something funny", ("Goblin", "funny")),
         ("what to watch after Signal", ("Signal", "")),
         ("I loved romance", (None, "")),
+        ("my favorite drama is Signal", ("Signal", "")),
         ("life after signal", (None, "")),  # nobody asks what to watch
         ("time travel", (None, "")),
     ],
@@ -97,6 +100,9 @@ def test_seen_title(query, seen):
         ("dramas about a female detective", [{"detective female lead"}]),
         ("strong female lead", []),
         ("lawyer drama", []),
+        ("she is a prosecutor", [{"prosecutor female lead"}]),
+        ("lead actress plays a teacher", [{"teacher female lead"}]),
+        ("the doctor", []),
     ],
 )
 def test_lead_job(query, tags):

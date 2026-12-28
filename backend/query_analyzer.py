@@ -157,7 +157,7 @@ ACTOR_ALIASES = {
     "Song Hye Kyo": ["song hye kyo", "song hye-kyo"],
     "Jun Ji Hyun": ["jun ji hyun", "jeon ji hyun", "jun ji-hyun"],
     "Park Shin Hye": ["park shin hye", "park shin-hye"],
-    "Bae Suzy": ["suzy", "bae suzy"],
+    "Bae Suzy": ["suzy", "bae suzy", "bae su ji", "bae soo ji"],
     "Han Ji Min": ["han ji min", "han ji-min"],
     "Son Ye Jin": ["son ye jin", "son ye-jin"],
     "Kim Ji Won": ["kim ji won", "kim ji-won"],

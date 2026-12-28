@@ -13,6 +13,7 @@ Important project history reconstructed from Git commits and project documentati
 - **The drama just seen (15):** "I just finished Goblin and I'm sad", "if I liked X" and "what to watch after X" work like "like X". "... and want something funny" is followed too.
 - **Junk entries (16):** dramas not aired yet, without a genre, or extras of another drama (epilogues, special editions, one-off shorts) come last. They are still found by name, and by "upcoming".
 - Overall accuracy 81.13% → 81.58%, personalization 59.3% → 61.5%, held-out topic R@10 33.6% → 34.5%, dev topic P@5 65.6% → 66.0%. No score dropped. 20 new regression cases (143) and 13 unit tests.
+- **Second round:** `tests/evaluation/search_audit.py` runs fan-style wordings of items 1 to 16 and searches that only look like one. The first run got 122 of 136 right; the 14 gaps are fixed ("medical romance", "tragic ending romance", "top dramas", "no historical no fantasy", "last year's best dramas", "who directed Signal", "she is a prosecutor", "Lee Jun" for Lee Joon...). A blind round of 43 new searches then got 36 right (84%), and 41 after fixing the patterns behind the misses. The audit now has 175 searches, all passing. Scores unchanged.
 
 ### Korean-script searches work (issue #4, item 6)
 - "사랑의 불시착" finds Crash Landing on You, "도깨비" finds Goblin and "박보영" shows Park Bo Young's dramas. Before, they returned unrelated dramas.
