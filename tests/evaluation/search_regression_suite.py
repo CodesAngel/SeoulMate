@@ -120,6 +120,20 @@ def all_on_network(network: str):
     return check
 
 
+def none_still_airing(data: dict):
+    today = date.today()
+    off = []
+    for item in data.get("recommendations", []):
+        last = str(item.get("Release Years", "")).split(" - ")[-1].strip()
+        try:
+            ended = datetime.strptime(last, "%b %d, %Y").date() < today
+        except ValueError:
+            ended = False
+        if not ended:
+            off.append((item.get("Title"), last))
+    return bool(titles(data)) and not off, f"all have ended, off={off}"
+
+
 def none_aired(data: dict):
     today = date.today()
     off = []
@@ -806,6 +820,42 @@ CASES = [
         name="an actor who shares a director's name stays an actor without the cue",
         params={"title": "Shin Won Ho", "top_n": 8, "debug": True},
         checks=[has_debug_value("search_mode", "actor_based"), title_in_top("Big", 3)],
+    ),
+    # Same writer, origins and the follow-ups found on the way (issue #4, items 17 and 18)
+    *[
+        SearchCase(
+            name=f"follow-up {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[no_exact_match(None), *checks],
+        )
+        for query, checks in [
+            ("dramas like My Mister", [title_in_top("My Liberation Notes", 8)]),
+            ("like Signal", [any_title_in_top(["Kingdom", "Ghost", "Sign", "Revenant"], 8)]),
+            ("webtoon based drama", [title_in_top("Itaewon Class", 5), title_absent("Today's Webtoon")]),
+            ("thriller based on a webtoon", [all_in_genre("Thriller"), title_in_top("All of Us Are Dead", 5)]),
+            ("romance not based on a webtoon", [all_in_genre("Romance"), title_absent("True Beauty")]),
+            ("drama about a webtoon artist", [title_in_top("Today's Webtoon", 8), title_absent("Itaewon Class")]),
+            ("웹툰 원작 드라마", [title_in_top("Itaewon Class", 5)]),
+            ("IU drama", [title_in_top("Hotel del Luna", 3), title_in_top("My Mister", 5)]),
+            ("Park Seo Joon drama", [title_in_top("What's Wrong with Secretary Kim", 3), title_in_top("Itaewon Class", 3)]),
+            ("something really short", [all_episodes_between(1, 8)]),
+            ("something short and funny", [all_episodes_between(1, 12), all_in_genre("Comedy")]),
+            ("female judge", [title_in_top("The Judge from Hell", 2), title_in_top("Miss Hammurabi", 4), title_in_top("Judge vs. Judge", 4)]),
+            ("romance thriller", [all_in_genre("Romance"), all_in_genre("Thriller")]),
+            ("action comedy", [all_in_genre("Action"), all_in_genre("Comedy")]),
+            ("family mystery", [has_debug_value("resolved_title", None)]),
+            ("Kim Ji Hoon", [title_absent("Go Ho's Starry Night"), title_absent("Dear X Who Doesn't Love Me")]),
+            ("Kim Jae Won", [title_in_top("King the Land", 1), title_absent("Can You Hear My Heart")]),
+            ("completed dramas from 2026", [all_aired_in(2026, 2026), none_still_airing]),
+            ("completed romance dramas", [all_in_genre("Romance"), none_still_airing]),
+            ("time travel romance 2022", [all_aired_in(2022, 2022), title_in_top("Again My Life", 4)]),
+            ("revenge thriller 2023", [all_aired_in(2023, 2023), all_in_genre("Thriller")]),
+        ]
+    ],
+    SearchCase(
+        name="the closest dramas for a missed genre go by how near their genres are",
+        params={"title": "Song Joong Ki thriller", "top_n": 8, "debug": True},
+        checks=[no_exact_match(["Thriller"]), title_in_top("Vincenzo", 1)],
     ),
     # Years, decades and episode counts in the search are limits (issue #4, items 3 and 11)
     *[

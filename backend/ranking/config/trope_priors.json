@@ -124,5 +124,9 @@
   "boys love": {
     "aliases": ["bl", "bls", "boys love", "boy love", "gay romance"],
     "tags": ["Gay Romance"]
+  },
+  "girls love": {
+    "aliases": ["gl", "gls", "girls love", "girl love", "lesbian romance"],
+    "tags": ["Lesbian Romance", "Lesbian Relationship", "Lesbian Female Lead"]
   }
 }

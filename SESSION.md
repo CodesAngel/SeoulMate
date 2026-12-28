@@ -5,20 +5,21 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **Update the Azure server.** PRs #20 and #22 to #25 are merged but not live. Checked on 2026-12-28 at
-   12:16 UTC: the live API still reads `dramas directed by Shin Won Ho` as an actor search and does not
-   translate `로맨스 드라마`. On the server, one at a time:
-   - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
-     look at them first, don't force)
-   - `sudo systemctl restart seoulmate-api` (up after about a minute)
-   - `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
-   No new packages or migrations.
-2. **Then test live**, with `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com`:
-   `python tests/evaluation/search_regression_suite.py` should pass 143/143 and
-   `python tests/evaluation/search_audit.py` 175/175. The suite takes about two minutes against the
-   live server.
-3. Tick items 1 to 16 on issue #4.
-4. **Next work:** what is left of items 17 and 18, then the follow-ups below.
+1. **Merge pull request #27, then update the Azure server** (steps below). It finishes items 17 and 18 of
+   issue #4 and the search follow-ups. No new packages or migrations. The writers come from
+   `training/faiss_index/dataset.csv`, or `data/final/kdrama_dataset.csv` when that is missing.
+2. Test live: `search_regression_suite.py` should pass 165/165 and `search_audit.py` 208/208.
+3. Tick items 17 and 18 on issue #4. Items 1 to 16 are done, live and ticked.
+
+To update the Azure server after a merge, one at a time:
+- `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
+  look at them first, don't force)
+- `sudo systemctl restart seoulmate-api` (up after about a minute)
+- `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
+
+Then run both suites above with
+`SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com`. They only read, and can
+run at the same time.
 
 ## State
 
@@ -37,26 +38,20 @@ Last updated 2026-12-28.
 |---|---|
 | 1. Genre words that match nothing gave an empty page | Done and live (PR #19) |
 | 2. One actor under two spellings | Done |
-| 3 and 11. Years, decades and episode counts | Merged (PR #20), not live yet |
-| 17. Seasons crowding "like X", same writer | Partly |
-| 4. Words mistaken for titles | Merged (PR #22), not live yet |
-| 18. BL and webtoon data | Partly: BL works, webtoon still open |
-| 5, 7, 8. "Without", "like X but Y", directors | Merged (PR #23), not live yet |
-| 6. Korean-script searches | Merged (PR #24), not live yet |
-| 9, 10, 12 to 16 | Merged (PR #25), not live yet |
+| 3 and 11. Years, decades and episode counts | Done and live (PR #20) |
+| 17. Seasons crowding "like X", same writer | Done (PR #27), not live yet. Other seasons still come first on purpose |
+| 4. Words mistaken for titles | Done and live (PR #22) |
+| 18. BL and webtoon data | Done (PR #27), not live yet |
+| 5, 7, 8. "Without", "like X but Y", directors | Done and live (PR #23) |
+| 6. Korean-script searches | Done and live (PR #24) |
+| 9, 10, 12 to 16 | Done and live (PR #25) |
 
-Small follow-ups found on the way:
-- `Park Seo Joon drama` and `IU drama` hide their dramas without the "Drama" genre (What's Wrong with Secretary
-  Kim, Hotel del Luna). Dropping that filter for all actors is one condition in `recommend()`, but lowers real-world
-  Hit@1 98.1% → 94.2%, because the expected answers for those cases don't list the dramas it adds.
-- Two genres match with "or" unless one is a setting genre, or a subject the catalog tags reliably
-  (`SUBJECT_GENRES`) next to romance or comedy. Requiring both everywhere lowered several scores.
-- `something really short` is not read as a length, and `female judge` has no matching tag.
-- The namesake list has only Kim Soo Hyun; other shared names (Kim Ji Hoon) are not split.
-- "completed" is not checked: `completed dramas from 2026` can show dramas still airing.
-- A topic plus a year gets the year right but not always the topic: `time travel romance 2022`
-  lists Business Proposal fourth.
-- The closest dramas for a missed genre are in the usual order, not by how near they are to it.
+Known limits of the PR #27 fixes:
+- 601 dramas have no writer in the dataset, so they never count as "same writer".
+- `actor_namesakes.json` is a snapshot: run `scripts/find_namesakes.py` after a catalog release (it needs the
+  scraper's saved pages and `lxml`).
+- When a year has too few dramas on a topic, the rest of the list is other dramas of that year.
+- "Reply 1988 but in a hospital" misses Hospital Playlist, which isn't tagged as set in a hospital.
 
 ### Other issues
 
@@ -64,7 +59,7 @@ Small follow-ups found on the way:
   change (PR #18). The hourly usage alert can't be built, because Hobby has no usage data.
 - #16 (hero poster WebP) is parked until the home page is reported or measured slow.
 
-## Scores now (`main`, with PRs #22 to #25)
+## Scores now (with PR #27)
 
 | Metric | Score |
 |---|---:|
@@ -72,14 +67,14 @@ Small follow-ups found on the way:
 | Search P@3 / R@10 / MRR / NDCG@10 | 66.67% / 96.28% / 0.992 / 0.964 |
 | Held-out topics P@5 / R@10 / Hit@1 | 72.4% / 34.5% / 76.2% |
 | Held-out actors P@5 | 92.0% |
-| Dev topics P@5 / R@10 / Hit@1 | 66.0% / 34.4% / 74.0% |
+| Dev topics P@5 / R@10 / Hit@1 | 69.6% / 37.6% / 78.0% |
 | Similar dramas P@5 / R@10 | 36.0% / 49.2% |
 | Tropes P@5 / R@10 | 64.4% / 76.0% |
 | Personalization (taste moved up) | 61.5% |
 | Real-world searches | 52/52, Hit@1 98.1% |
-| Regression suite | 143/143 |
-| Search audit (`search_audit.py`) | 175/175; 84% on wordings never tuned for (blind round of 43) |
-| pytest | 178 passed |
+| Regression suite | 165/165 |
+| Search audit (`search_audit.py`) | 208/208; 84% on wordings never tuned for (blind round of 43) |
+| pytest | 221 passed |
 
 Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 
@@ -159,8 +154,7 @@ The "SeoulMate" cloud environment can reach the live API over HTTPS, but not log
 
 ## Next steps (after "Start here")
 
-1. What is left of items 17 and 18 of issue #4 (writers and webtoon origins, which the
-   catalog has no data for).
+1. A search by writer ("dramas by Kim Eun Sook"), now that the writers are attached.
 2. Weakest scores: held-out R@10 (34.5%) and similar dramas (36% / 49%). Both likely need a
    better-trained search model, which is best done on a GPU.
 3. Reranker: only revisit with better training data. Version 2's combinations didn't help.
