@@ -58,6 +58,7 @@ Live since 2026-10-31 at **https://seoulmate-azure.vercel.app** (Hobby plan, con
   - `NEXT_PUBLIC_API_URL` = `https://seoulmate.indiasouthcentral.cloudapp.azure.com`
   - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (the **publishable** key only)
   - `NEXT_PUBLIC_SITE_URL` = `https://seoulmate-azure.vercel.app` (link previews and canonical URL; baked in at build time, so redeploy after changing it)
+- **Builds only when the website changes**: `frontend-web/vercel.json` has an `ignoreCommand` (`git diff HEAD^ HEAD --quiet -- .`, run inside `frontend-web/`). A push that changes nothing in `frontend-web/` shows "Canceled (ignored build step)" and the live site, with its page cache, stays as it is. A merged PR counts as one push, so it deploys if any of its commits touch the website. To deploy anyway, use Redeploy in the Vercel dashboard. This setting in `vercel.json` replaces the Ignored Build Step field in the dashboard.
 - Never put the secret key or the database URL here: every `NEXT_PUBLIC_` value is visible in the browser.
 - If the domain changes, update `NEXT_PUBLIC_SITE_URL`, the VM's `FRONTEND_URL`, and the Supabase Auth URL Configuration together.
 
