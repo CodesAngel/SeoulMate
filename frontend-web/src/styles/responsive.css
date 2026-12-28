@@ -4,7 +4,6 @@
   .hero-panel { grid-template-columns: 1fr .7fr; }
   .hero-copy { padding: 55px 44px; }
   .drama-grid { grid-template-columns: repeat(4, 1fr); }
-  .discover-results .drama-grid { grid-template-columns: repeat(3, 1fr); }
 }
 @media (max-width: 780px) {
   .shell { width: min(100% - 28px, 680px); }
@@ -15,7 +14,6 @@
   .mobile-menu { display: grid; gap: 4px; padding: 12px 20px 20px; border-top: 1px solid var(--line); }
   .mobile-menu > a { padding: 12px 3px; font-weight: 700; }
   .mobile-search { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 5px; }
-  .hero { padding-top: 18px; }
   .hero-panel { grid-template-columns: 1fr; min-height: auto; }
   .hero-copy { padding: 48px 26px 38px; }
   .hero-art { min-height: 420px; }
@@ -27,10 +25,9 @@
   .trust-strip { grid-template-columns: 1fr; }
   .trust-item { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; padding: 18px 20px; }
   .trust-item .trust-number { font-size: 1.6rem; }
-  .card-copy h3 { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.6em; }
   .section { padding: 62px 0; }
   .section-heading { align-items: start; flex-direction: column; }
-  .drama-grid, .discover-results .drama-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 23px 12px; }
+  .drama-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 23px 12px; }
   /* Home "Start with these": a sideways row instead of a 2-column grid (5 picks
      left one card alone). The row runs to the screen edges; the padding keeps
      the first card lined up with the heading. About 2.3 cards show at once. */
@@ -39,14 +36,6 @@
   .home-picks-row::-webkit-scrollbar-thumb { background: rgba(23, 28, 42, 0.18); border-radius: 999px; }
   .home-picks-row > * { flex: 0 0 min(calc((100% - 24px) / 2.3), 230px); scroll-snap-align: start; }
   .mood-grid { grid-template-columns: 1fr; }
-  .discover-layout { grid-template-columns: 1fr; padding-top: 28px; }
-  .filter-panel { position: static; }
-  .filter-title { display: none; }
-  .filter-toggle { display: flex; }
-  .filter-form { display: none; grid-template-columns: repeat(2, 1fr); gap: 0 16px; padding-top: 12px; }
-  .filter-form.open { display: grid; }
-  .filter-actions { grid-column: 1/-1; flex-direction: row; }
-  .filter-actions button { flex: 1; }
   .results-toolbar { align-items: start; }
   .detail-hero { grid-template-columns: 1fr; }
   .detail-poster { max-width: 330px; width: 76%; margin-inline: auto; }
@@ -71,13 +60,7 @@
   .hero-search input { height: 46px; }
   .hero-search button { grid-column: 1/-1; margin-left: -8px; padding-block: 13px; border-radius: 16px; }
   .hero-art { min-height: 360px; }
-  .filter-form { grid-template-columns: 1fr; }
-  .filter-actions { grid-column: auto; }
   .results-toolbar { flex-direction: column; }
   .page-hero h1 span { display: block; }
   .detail-row { grid-template-columns: 1fr; gap: 5px; }
-  /* Narrow cards: keep "Top pick" clear of the bookmark button. */
-  .card-ai-badge { top: 7px; left: 7px; padding: 3px 7px; font-size: .6rem; letter-spacing: .03em; }
-  .card-ai-badge svg { display: none; }
-  .save-button { top: 7px; right: 7px; width: 30px; height: 30px; }
 }

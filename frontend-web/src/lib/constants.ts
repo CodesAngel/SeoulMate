@@ -1,8 +1,8 @@
 export const QUICK_PROMPTS = [
-  "Healing romance",
-  "Smart crime thriller",
-  "Found family",
-  "Fantasy with heart",
+  "Dramas like My Mister",
+  "Thriller based on a webtoon",
+  "Dramas by Kim Eun Sook",
+  "Something really short",
 ];
 
 export const MOOD_LINKS = [

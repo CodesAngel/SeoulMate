@@ -4,6 +4,16 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### New search page, drama cards and home page
+- **Search page:** the search box is on the page itself, also on phones, and the posters start much higher. Plain headings ("Dramas like My Mister", "Written by Kim Eun Sook") replace "Understood as ..." and "Expanded with ...". The Vibe Tuner moved below the results. "Show a different mix" only appears where it does something.
+- **Filters:** network, length, "based on" (webtoon, novel, true story) and completed join genre, rating and year. They are pills that apply at once on a computer, and a full-screen sheet on phones. All of them are in the page address, so a filtered search can be shared.
+- **API:** `/recommend` takes `network`, `min_episodes`, `max_episodes`, `completed` and `origin`. They are strict. "Dramas like X" still works when X itself doesn't pass the filters; before, a genre or year filter could break it.
+- **Why it's there:** each drama in a "like X" list has a short reason (`reason`: "Same writer: Park Hae Young"), and `similar_drama` holds X. Other searches show two genres.
+- **Cards:** year, length and network on one line, and the save button next to the title. "Top Pick" is gone: it only meant a rating of 8.6 or more.
+- **Writers:** a search by writer links to their page.
+- **Home page:** 2,160 dramas and 81.6% accuracy (it said 2,130 and 89.10%). Both are set in `frontend-web/src/lib/site.ts`. The example searches show newer features.
+- Search scores unchanged. 6 new regression cases (180).
+
 ### Search by writer
 - "dramas by Kim Eun Sook", "written by ...", "writer of Goblin", "who wrote Signal", "same writer as My Mister", "Hong sisters" and "김은숙 작가" list that writer's dramas, most watched first. A genre, topic or year next to the name counts too ("Kim Eun Sook revenge": The Glory first; "Kim Eun Hee 2023": Revenant).
 - **Shared names:** "Kim Eun Hee" is two people. The one who wrote Signal and Kingdom is no longer mixed with the one who wrote Winter Sonata and Ghost Doctor, in this search and in "same writer" matching. `scripts/find_namesakes.py` now writes `writer_namesakes.json` as well (9 names).

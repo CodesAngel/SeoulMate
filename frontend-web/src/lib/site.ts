@@ -5,6 +5,11 @@ export const SITE_NAME = "SeoulMate";
 export const SITE_DESCRIPTION =
   "Thoughtful K-drama recommendations shaped by story, mood, and your taste.";
 
+// Shown on the home page. Update both after a catalog release or a new accuracy
+// run (README.md has the current score).
+export const CATALOG_SIZE = "2,160";
+export const SEARCH_ACCURACY = "81.6%";
+
 export const SITE_URL = new URL(
   process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
 );

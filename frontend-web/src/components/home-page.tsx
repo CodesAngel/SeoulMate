@@ -15,6 +15,7 @@ import { searchDramas } from "@/lib/api";
 import { MOOD_LINKS, QUICK_PROMPTS } from "@/lib/constants";
 import { dailySlice, libraryKeys, localDayNumber, personalShare } from "@/lib/daily-picks";
 import { dramaHref, dramaKey } from "@/lib/drama";
+import { CATALOG_SIZE, SEARCH_ACCURACY } from "@/lib/site";
 import type { CommunityPost, Drama, TrendingCommunityPost } from "@/lib/types";
 
 const moodIcons = [HeartHandshake, Sparkles, WandSparkles];
@@ -140,10 +141,9 @@ export function HomePage({
       <section className="hero">
         <div className="shell hero-panel">
           <div className="hero-copy">
-            <span className="eyebrow">Stories matched to your mood</span>
-            <h1 className="display">Your next <em>obsession</em> is one search away.</h1>
+            <h1 className="display">Your next obsession is one search away.</h1>
             <p>
-              Tell SeoulMate what you want to feel, who you want to watch, or the story you cannot stop thinking about.
+              Search the way you would tell a friend: a mood, an actor, a writer, or a drama you loved.
             </p>
             <form className="hero-search" onSubmit={submit}>
               <Search size={21} />
@@ -153,7 +153,7 @@ export function HomePage({
                 placeholder="Try “a funny fantasy with found family”"
                 aria-label="Describe your next drama"
               />
-              <button type="submit">Find my drama</button>
+              <button type="submit">Search</button>
             </form>
             <div className="prompt-row">
               {QUICK_PROMPTS.map((prompt) => (
@@ -204,10 +204,13 @@ export function HomePage({
             })()}
           </div>
         </div>
+      </section>
+
+      <section className="trust-band" aria-label="About SeoulMate">
         <div className="shell trust-strip">
-          <div className="trust-item"><span className="trust-number">2,130</span><div><strong>Stories to discover</strong><span>Across every mood and genre</span></div></div>
-          <div className="trust-item"><span className="trust-number">89.10%</span><div><strong>Search accuracy</strong><span>Tested against real requests</span></div></div>
-          <div className="trust-item"><span className="trust-number">You</span><div><strong>At the center</strong><span>Recommendations learn your taste</span></div></div>
+          <div className="trust-item"><span className="trust-number">{CATALOG_SIZE}</span><div><strong>Dramas to discover</strong><span>Every mood and genre</span></div></div>
+          <div className="trust-item"><span className="trust-number">{SEARCH_ACCURACY}</span><div><strong>Search accuracy</strong><span>Measured on our own test searches</span></div></div>
+          <div className="trust-item"><span className="trust-number">You</span><div><strong>Picks that learn</strong><span>Rate dramas to improve them</span></div></div>
         </div>
       </section>
 

@@ -18,6 +18,8 @@ export type Drama = {
   poster_original_url?: string;
   poster_thumbnail_url?: string;
   watchers?: number;
+  /** Why it is in a "like X" list: "Same writer: Park Hae Young". */
+  reason?: string | null;
   boost_multiplier?: number;
   boost_details?: Record<string, number>;
 };
@@ -125,8 +127,11 @@ export type RecommendationResponse = {
     /** Catalog people named in the query (newer API only). */
     actors?: string[];
     directors?: string[];
+    writers?: string[];
   };
   recommendations: Drama[];
+  /** The drama a "like X" search goes by (newer API only). */
+  similar_drama?: Drama;
   /** Set when the query named a drama: the list then holds dramas *like* it. */
   matched_drama?: Drama & { match_type?: "exact" | "alias" | "close" | "loose" };
   personalization?: {
@@ -145,6 +150,11 @@ export type SearchFilters = {
   sortBy?: string;
   sortOrder?: "asc" | "desc";
   similarTo?: string;
+  network?: string;
+  minEpisodes?: number;
+  maxEpisodes?: number;
+  completed?: boolean;
+  origin?: string;
   refresh?: number;
   userId?: string;
   sessionId?: string;

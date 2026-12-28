@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { CATALOG_SIZE } from "@/lib/site";
 
 // The default share image (1200×630) for pages without their own poster.
 // Built once at build time.
@@ -29,7 +30,7 @@ export function GET() {
           Find your next K-drama by mood, actor or story.
         </div>
         <div style={{ display: "flex", fontSize: 32, marginTop: 48, color: "#d9b8e8" }}>
-          2,130 Korean dramas · natural-language search
+          {`${CATALOG_SIZE} Korean dramas · natural-language search`}
         </div>
       </div>
     ),

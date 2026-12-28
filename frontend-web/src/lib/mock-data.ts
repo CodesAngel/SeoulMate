@@ -258,6 +258,9 @@ export async function mockSearch(filters: SearchFilters, signal?: AbortSignal): 
   if (filters.genre) results = results.filter((drama) => drama.Genre?.toLowerCase().includes(filters.genre!.toLowerCase()));
   if (filters.year) results = results.filter((drama) => drama["Release Years"]?.includes(filters.year!));
   if (filters.minRating) results = results.filter((drama) => Number(drama.rating_value) >= Number(filters.minRating));
+  if (filters.network) results = results.filter((drama) => drama.Network?.toLowerCase().includes(filters.network!.toLowerCase()));
+  if (filters.minEpisodes) results = results.filter((drama) => Number(drama.episodes) >= filters.minEpisodes!);
+  if (filters.maxEpisodes) results = results.filter((drama) => Number(drama.episodes) <= filters.maxEpisodes!);
   if (filters.sortBy === "rating_value") results.sort((a, b) => Number(b.rating_value) - Number(a.rating_value));
   if (filters.sortBy === "watchers") results.sort((a, b) => (b.watchers ?? 0) - (a.watchers ?? 0));
   if (filters.sortBy === "release_year") results.sort((a, b) => Number(b["Release Years"]) - Number(a["Release Years"]));

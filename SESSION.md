@@ -5,10 +5,11 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **Merge the pull request for search by writer, then update the Azure server** (steps below). PR #27 (items 17 and
-   18 of issue #4, and the search follow-ups) is merged but not live either. No new packages or migrations.
-2. Test live: `search_regression_suite.py` should pass 174/174 and `search_audit.py` 224/224.
+1. **Update the Azure server first, then let the website go live.** The new filters need the new API; the old one
+   ignores them without an error. PRs #27 and #28 are merged but not live either. No new packages or migrations.
+2. Test live: `search_regression_suite.py` should pass 180/180 and `search_audit.py` 224/224.
 3. Tick items 17 and 18 on issue #4. Items 1 to 16 are done, live and ticked.
+4. Open plans: #30 (security, package updates first) and #29 (fan recommendations for "like X").
 
 To update the Azure server after a merge, one at a time:
 - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
@@ -71,7 +72,7 @@ Known limits of the PR #27 fixes:
 | Tropes P@5 / R@10 | 64.4% / 76.0% |
 | Personalization (taste moved up) | 61.5% |
 | Real-world searches | 52/52, Hit@1 98.1% |
-| Regression suite | 174/174 |
+| Regression suite | 180/180 |
 | Search audit (`search_audit.py`) | 224/224; 84% on wordings never tuned for (blind round of 43) |
 | pytest | 234 passed |
 
@@ -153,7 +154,7 @@ The "SeoulMate" cloud environment can reach the live API over HTTPS, but not log
 
 ## Next steps (after "Start here")
 
-1. Link a writer's name on the site to a page of their dramas, as for actors and directors (`analysis.writers` has the name).
+1. "romance" alone is read as the 2002 drama Romance and shows "Dramas like Romance".
 2. Weakest scores: held-out R@10 (34.5%) and similar dramas (36% / 49%). Both likely need a
    better-trained search model, which is best done on a GPU.
 3. Reranker: only revisit with better training data. Version 2's combinations didn't help.

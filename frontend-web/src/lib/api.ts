@@ -45,6 +45,8 @@ const dramaSchema = z
     poster_original_url: z.string().url().optional(),
     poster_thumbnail_url: z.string().url().optional(),
     watchers: z.number().optional(),
+    // Why it is here, on "like X" searches: "Same writer: Park Hae Young"
+    reason: z.string().nullish(),
   })
   .passthrough();
 const recommendationSchema = z.object({
@@ -56,6 +58,7 @@ const recommendationSchema = z.object({
   matched_drama: dramaSchema
     .extend({ match_type: z.enum(["exact", "alias", "close", "loose"]).optional() })
     .optional(),
+  similar_drama: dramaSchema.optional(),
   // Parts of the search that matched nothing; the API returned the closest dramas without them.
   no_exact_match: z
     .object({
@@ -211,6 +214,11 @@ export async function searchDramas(
   if (filters.sortBy) params.set("sort_by", filters.sortBy);
   if (filters.sortOrder) params.set("sort_order", filters.sortOrder);
   if (filters.similarTo) params.set("similar_to", filters.similarTo);
+  if (filters.network) params.set("network", filters.network);
+  if (filters.minEpisodes) params.set("min_episodes", String(filters.minEpisodes));
+  if (filters.maxEpisodes) params.set("max_episodes", String(filters.maxEpisodes));
+  if (filters.completed) params.set("completed", "true");
+  if (filters.origin) params.set("origin", filters.origin);
   if (filters.refresh) params.set("refresh", String(filters.refresh));
   if (filters.userId) params.set("user_id", filters.userId);
   if (filters.sessionId) params.set("session_id", filters.sessionId);
