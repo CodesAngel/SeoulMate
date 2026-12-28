@@ -5,28 +5,25 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **Merge the four open pull requests, in this order:** #22 (item 4), #23 (items 5, 7, 8), #24
-   (item 6), #25 (items 9 to 16). Each is built on the one before. Before merging #23, #24 and #25,
-   check that the base branch says `main`; otherwise the merge goes into the previous branch.
-   Checked on 2026-12-28 at 12:10 UTC: none was merged yet. #22 conflicted with a new commit on
-   `main` (`44f5fad`, CHANGELOG only); that is resolved in all four branches.
-2. **Update the Azure server once, after the merges.** It still ran PR #19's code (`d142d0c`) when
-   last checked, so PR #20 is not live either. On the server, one at a time:
+1. **Update the Azure server.** PRs #20 and #22 to #25 are merged but not live. Checked on 2026-12-28 at
+   12:16 UTC: the live API still reads `dramas directed by Shin Won Ho` as an actor search and does not
+   translate `로맨스 드라마`. On the server, one at a time:
    - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
      look at them first, don't force)
    - `sudo systemctl restart seoulmate-api` (up after about a minute)
    - `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
    No new packages or migrations.
-3. **Then test live**, with `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com`:
+2. **Then test live**, with `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com`:
    `python tests/evaluation/search_regression_suite.py` should pass 143/143 and
    `python tests/evaluation/search_audit.py` 175/175. The suite takes about two minutes against the
    live server.
-4. Tick items 1 to 16 on issue #4.
-5. **Next work:** what is left of items 17 and 18, then the follow-ups below.
+3. Tick items 1 to 16 on issue #4.
+4. **Next work:** what is left of items 17 and 18, then the follow-ups below.
 
 ## State
 
-- `main` is at `44f5fad` (PRs #12 to #21 merged, plus two poster fixes). PRs #22 to #25 are open.
+- PRs #12 to #15 and #18 to #25 are merged, plus two poster fixes. `main` was at `05d02ea` after #25, and its
+  tests pass. No pull request was open then.
 - The live database is at migration `d9e1f4a7c3b6`.
 - Not confirmed yet: saving and rating a drama on the live site while signed in (that migration
   locks those tables to the API), and the "No exact matches" label and the new link to a
@@ -42,11 +39,11 @@ Last updated 2026-12-28.
 | 2. One actor under two spellings | Done |
 | 3 and 11. Years, decades and episode counts | Merged (PR #20), not live yet |
 | 17. Seasons crowding "like X", same writer | Partly |
-| 4. Words mistaken for titles | PR #22, not merged yet |
+| 4. Words mistaken for titles | Merged (PR #22), not live yet |
 | 18. BL and webtoon data | Partly: BL works, webtoon still open |
-| 5, 7, 8. "Without", "like X but Y", directors | PR #23, not merged yet |
-| 6. Korean-script searches | PR #24, not merged yet |
-| 9, 10, 12 to 16 | PR #25, not merged yet |
+| 5, 7, 8. "Without", "like X but Y", directors | Merged (PR #23), not live yet |
+| 6. Korean-script searches | Merged (PR #24), not live yet |
+| 9, 10, 12 to 16 | Merged (PR #25), not live yet |
 
 Small follow-ups found on the way:
 - `Park Seo Joon drama` and `IU drama` hide their dramas without the "Drama" genre (What's Wrong with Secretary
@@ -67,7 +64,7 @@ Small follow-ups found on the way:
   change (PR #18). The hourly usage alert can't be built, because Hobby has no usage data.
 - #16 (hero poster WebP) is parked until the home page is reported or measured slow.
 
-## Scores now (with PRs #22 to #25)
+## Scores now (`main`, with PRs #22 to #25)
 
 | Metric | Score |
 |---|---:|
