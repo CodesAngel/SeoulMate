@@ -1,4 +1,5 @@
-"""Write backend/ranking/config/actor_namesakes.json: actors who share a name.
+"""Write backend/ranking/config/actor_namesakes.json and writer_namesakes.json: actors, and
+writers, who share a name.
 
 The catalog has names only, so "Kim Ji Hoon" is three people. Their MyDramaList pages
 have different addresses (/people/1270-kim-ji-hoon, /people/10659-kim-ji-hoon), and the
@@ -18,10 +19,11 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "backend" / "ranking" / "config" / "actor_namesakes.json"
+CONFIG = ROOT / "backend" / "ranking" / "config"
+ROLES = {"actor": "actors", "writer": "screenwriters"}  # file -> dataset column
 FAR_LESS_KNOWN = 0.2
 COMMENT = (
-    "Actors who share a name, from the person links on the saved MyDramaList pages. Written by "
+    "People who share a name, from the person links on the saved MyDramaList pages. Written by "
     "scripts/find_namesakes.py. left_out: dramas of a much less known namesake. after: dramas of "
     "one about as well known, listed after the first person's."
 )
@@ -65,23 +67,27 @@ def main():
     parser.add_argument("--data", type=Path, default=ROOT / "data/final/kdrama_dataset.csv")
     args = parser.parse_args()
 
-    dramas, missing = [], 0
+    dramas, missing = {role: [] for role in ROLES}, 0
     with open(args.data, encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             page = args.html / f"{row['url'].rstrip('/').split('/')[-1]}.html"
             if not page.is_file():
                 missing += 1
                 continue
-            credited = {name.strip() for name in row["actors"].split(",")}
-            cast = {person: name for person, name in people_on_page(page) if name in credited}
-            dramas.append((row["title"].strip(), float(row["watchers"] or 0), cast))
-    if missing > len(dramas) * 0.05:
+            linked = list(people_on_page(page))
+            for role, column in ROLES.items():
+                credited = {name.strip() for name in row[column].split(",")}
+                people = {person: name for person, name in linked if name in credited}
+                dramas[role].append((row["title"].strip(), float(row["watchers"] or 0), people))
+    if missing > len(dramas["actor"]) * 0.05:
         raise SystemExit(f"{missing} drama pages are missing from {args.html}; nothing written.")
-    namesakes = find_namesakes(dramas)
-    OUT.write_text(
-        json.dumps({"_comment": COMMENT, **namesakes}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
-    )
-    print(f"{len(namesakes)} shared names from {len(dramas)} pages ({missing} missing) -> {OUT}")
+    for role, credited in dramas.items():
+        namesakes = find_namesakes(credited)
+        out = CONFIG / f"{role}_namesakes.json"
+        out.write_text(
+            json.dumps({"_comment": COMMENT, **namesakes}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+        )
+        print(f"{len(namesakes)} shared {role} names from {len(credited)} pages ({missing} missing) -> {out}")
 
 
 if __name__ == "__main__":

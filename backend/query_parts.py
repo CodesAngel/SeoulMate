@@ -161,6 +161,14 @@ DIRECTOR_OF = re.compile(
 )
 
 
+# "writer of Goblin", "who wrote Signal", "same writer as My Mister"
+WRITER_OF = re.compile(
+    r"\b(?:(?:screen|script)?writers?\s+(?:of|behind|who\s+wrote)|who\s+wrote|same\s+(?:screen|script)?writers?\s+as)\s+(?P<title>.+?)[\s?.!]*$",
+    re.I,
+)
+WRITER_CUE = r"\b(?:(?:screen|script)?writers?|written|penned|wrote)\b(?:\s+by\b)?(?:'s\b)?"
+# Writers known by a shared name
+WRITER_NICKNAMES = {r"\b(?:the\s+)?hong sisters?\b": ("Hong Jeong Eun", "Hong Mi Ran")}
 DIRECTOR_CUE = r"\b(?:director|directors|directed|filmmaker|pd|made(?=\s+by\b))\b(?:\s+by\b)?(?:'s\b)?"
 
 
@@ -170,25 +178,57 @@ def person_key(name: str) -> str:
 
 
 class DirectorFinder:
-    def __init__(self, directors, actors):
+    """Finds a director's name in a search, or a writer's with cue=WRITER_CUE.
+
+    `credits`: name -> number of dramas made (needed for "by <name>" and for names an
+    actor shares); `actors`: cast names, with their number of dramas when known.
+    """
+
+    def __init__(self, credits, actors, cue=DIRECTOR_CUE, names_stand_alone=False):
+        self.cue = cue
+        self.names_stand_alone = names_stand_alone
+        self.credits = credits if isinstance(credits, dict) else {}
         self.by_key = {}
-        for name in directors:
+        for name in sorted(credits, key=lambda n: (-self.credits.get(n, 0), n)):
             if len(name.split()) >= 2:
                 self.by_key.setdefault(person_key(name), name)
         self.actor_keys = {person_key(name) for name in actors}
+        self.actor_credits = {}
+        for name, count in (actors.items() if isinstance(actors, dict) else ()):
+            self.actor_credits[person_key(name)] = max(count, self.actor_credits.get(person_key(name), 0))
+
+    def _known_for_it(self, name, key):
+        """An actor's name too, but far better known for making dramas: Park Ji Eun wrote
+        Crash Landing on You, and an actor of that name has one credit."""
+        made = self.credits.get(name, 0)
+        return key not in self.actor_keys or (made >= 3 and made >= 3 * self.actor_credits.get(key, made))
 
     def find(self, query: str, filler):
         """(director, rest of the query). Without the word "director" the search must be
         nothing but the name, and not an actor's name too."""
         text = query.lower().replace("’", "'")
-        cued = bool(re.search(DIRECTOR_CUE, text))
-        rest = re.sub(DIRECTOR_CUE, " ", text) if cued else text
+        cued = bool(re.search(self.cue, text))
+        rest = re.sub(self.cue, " ", text) if cued else text
         words = re.findall(r"[^\s,.!?]+", rest)
         for size in (4, 3, 2):
             for start in range(len(words) - size + 1):
+                if any(re.search(r"\d", word) for word in words[start : start + size]):
+                    continue  # "Kim Eun Sook 2016": the year is not part of the name
                 key = person_key("".join(words[start : start + size]))
                 name = self.by_key.get(key)
                 left = [w for w in words[:start] + words[start + size :]]
-                if name and (cued or (key not in self.actor_keys and all(w in filler for w in left))):
-                    return name, " ".join(w for w in left if w not in {"by", "from", "of"})
+                if not name:
+                    continue
+                # "thrillers by Kim Eun Hee", unless the name is better known as an actor's
+                by = start > 0 and words[start - 1] == "by" and (
+                    self.credits.get(name, 0) > self.actor_credits.get(key, 0)
+                )
+                only_name = self._known_for_it(name, key) and all(w in filler or w == "by" for w in left)
+                # "Kim Eun Sook horror": a full name with several dramas needs no other hint
+                full_name = (
+                    self.names_stand_alone and size == len(name.split()) == 3
+                    and self.credits.get(name, 0) >= 3 and self._known_for_it(name, key)
+                )
+                if cued or by or only_name or full_name:
+                    return name, " ".join(w for w in left if w not in {"by", "from", "of", "who"})
         return None, query

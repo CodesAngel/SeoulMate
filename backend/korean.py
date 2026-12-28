@@ -53,7 +53,7 @@ WORDS = {
     "웃긴": "funny", "재밌는": "best", "재미있는": "best", "무서운": "scary", "달달한": "sweet romance", "짧은": "short",
     "최고의": "best", "인기": "popular", "최신": "recent", "명작": "best", "숨은": "underrated",
     "웹툰": "webtoon", "웹소설": "web novel", "소설": "novel", "원작": "based", "실화": "true story",
-    "완결": "completed", "완결된": "completed", "넷플릭스": "netflix", "티비엔": "tvn", "감독": "director", "배우": "actor",
+    "완결": "completed", "완결된": "completed", "넷플릭스": "netflix", "티비엔": "tvn", "감독": "director", "작가": "writer", "배우": "actor",
     "드라마": "drama", "한국": "", "한드": "drama", "추천": "", "추천해줘": "", "작품": "drama", "나오는": "",
     "출연": "", "출연한": "", "나온": "", "주연": "", "년": "", "년도": "", "보고": "", "싶어": "",
     "사랑": "love", "이야기": "story", "남자주인공이죽는": "male lead dies",
@@ -132,7 +132,7 @@ def _digits(text):
 
 
 class KoreanSearch:
-    def __init__(self, dramas, credits, directors, watchers):
+    def __init__(self, dramas, credits, directors, watchers, writers=()):
         """`credits`: cast name -> number of dramas; `watchers(drama)`: how popular it is."""
         known = {drama["Title"] for drama in dramas}
         self.by_script = {name: title for name, title in TITLES.items() if title in known}
@@ -151,6 +151,7 @@ class KoreanSearch:
                         self.by_sound[key].append(drama["Title"])
         self.actors = self._people(credits)
         self.directors = self._people(directors)
+        self.writers = self._people(writers)
 
     @staticmethod
     def _people(credits):
@@ -261,9 +262,15 @@ class KoreanSearch:
             director = self.person(chunk, self.directors)
             if director:
                 return director
-        return next(
+        if following.startswith("작가"):
+            writer = self.person(chunk, self.writers)
+            if writer:
+                return writer
+        found = next(
             (found for form in (chunk, bare) for found in (self._person_in_phrase(form), self._title_in_phrase(form)) if found), None
         )
+        # "김은숙 드라마": nobody in a cast has the name
+        return found or (self.person(chunk, self.writers) if len(chunk) == 3 and self.writers else None)
 
     def translate(self, query: str):
         """The search in English, or None when it isn't Korean or nothing in it is known."""
