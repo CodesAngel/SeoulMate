@@ -11,11 +11,13 @@ import { DramaGridSkeleton } from "@/components/drama-grid-skeleton";
 import { PosterImage } from "@/components/poster-image";
 import { CommunityTrendingSection } from "@/components/community-trending-section";
 import { CommunityFromSection } from "@/components/community-from-section";
+import { AiringNow, ContinueWatching, ListTiles, QuickPicks } from "@/components/home-extras";
 import { SearchBox } from "@/components/search-box";
 import { searchDramas } from "@/lib/api";
 import { MOOD_LINKS, QUICK_PROMPTS } from "@/lib/constants";
 import { dailySlice, libraryKeys, localDayNumber, personalShare } from "@/lib/daily-picks";
 import { dramaHref, dramaKey } from "@/lib/drama";
+import type { ListTile } from "@/lib/lists-server";
 import { CATALOG_SIZE, SEARCH_ACCURACY } from "@/lib/site";
 import type { CommunityPost, Drama, TrendingCommunityPost } from "@/lib/types";
 
@@ -50,8 +52,12 @@ export function HomePage({
   discoveryPool = [],
   initialTrending,
   initialRecent,
+  airing = [],
+  lists = [],
 }: {
   discoveryPool?: Drama[];
+  airing?: Drama[];
+  lists?: ListTile[];
   initialTrending?: TrendingCommunityPost[];
   initialRecent?: CommunityPost[];
 }) {
@@ -148,6 +154,11 @@ export function HomePage({
     ? []
     : dailySlice(heroPool, 2, `${userId}|hero`, localDay);
 
+  // "Drama of the day" is the same for everybody; "Can't decide?" opens with another one.
+  const [today] = dailySlice(discoveryPool.filter((drama) => !isAdultTitle(drama)), 1, "drama-of-the-day", localDay);
+  const surprisePool = freshDiscovery.filter((drama) => notShown(drama) && drama.Title !== today?.Title && drama.Title !== feature?.Title);
+  const [firstSurprise] = library ? dailySlice(surprisePool, 1, `${userId}|surprise`, localDay) : [];
+
   return (
     <>
       <section className="hero">
@@ -216,7 +227,9 @@ export function HomePage({
         </div>
       </section>
 
-      <section className="section">
+      <ContinueWatching />
+
+      <section className="section picks-section">
         <div className="shell">
           <div className="section-heading">
             <div><span className="eyebrow">Selected for you</span><h2 className="display">Start with these</h2></div>
@@ -244,6 +257,10 @@ export function HomePage({
         </div>
       </section>
 
+      {surprisePool.length > 1 && <QuickPicks pool={surprisePool} start={firstSurprise} today={library ? today : undefined} />}
+
+      <AiringNow dramas={airing} />
+
       {liked && likedPicks.length > 0 && (
         <section className="section liked-section">
           <div className="shell">
@@ -255,6 +272,16 @@ export function HomePage({
               {likedPicks.map((drama) => <DramaCard key={dramaKey(drama)} drama={drama} />)}
             </div>
           </div>
+        </section>
+      )}
+
+      {lists.length > 0 && (
+        <section className="shell home-block home-lists" aria-labelledby="home-lists">
+          <div className="screen-head">
+            <h2 id="home-lists">Ready-made lists</h2>
+            <Link className="text-link" href="/lists">See all <ArrowRight size={17} /></Link>
+          </div>
+          <ListTiles lists={lists.slice(0, 3)} />
         </section>
       )}
 

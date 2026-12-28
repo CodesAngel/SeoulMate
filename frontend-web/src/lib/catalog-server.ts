@@ -169,7 +169,11 @@ export type CardRow = {
   genres: { name: string }[];
 };
 
-type DiscoveryRow = CardRow & { keywords: { name: string }[] };
+export type DiscoveryRow = CardRow & { keywords: { name: string }[] };
+
+export function isAdultRow(row: DiscoveryRow) {
+  return row.genres.some((genre) => genre.name === "Mature") || row.keywords.some((keyword) => /nudity/i.test(keyword.name));
+}
 
 function supabaseBase() {
   return (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
@@ -240,11 +244,7 @@ export const getHomeDiscoveryServer = cache(async (): Promise<Drama[]> => {
     if (!response.ok) return [];
     const rows = (await response.json()) as DiscoveryRow[];
     return rows
-      .filter(
-        (row) =>
-          !row.genres.some((genre) => genre.name === "Mature") &&
-          !row.keywords.some((keyword) => /nudity/i.test(keyword.name)),
-      )
+      .filter((row) => !isAdultRow(row))
       .slice(0, DISCOVERY_SIZE)
       .map(catalogRowToDrama);
   } catch {

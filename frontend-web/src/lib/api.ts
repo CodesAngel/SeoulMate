@@ -18,6 +18,9 @@ import type {
   TrendingCommunityPost,
   UpdateCommentPayload,
   UpdatePostPayload,
+  ListShare,
+  SharedList,
+  WatchStats,
 } from "@/lib/types";
 import type {
   MyWrappedResponse,
@@ -668,3 +671,59 @@ export async function unlikeCommunityPost(
   );
 }
 
+
+// ==========================================
+// NOTES, SHARED LISTS AND WATCH STATS
+// ==========================================
+
+export async function getMyNote(accessToken: string, dramaId: number, signal?: AbortSignal) {
+  if (IS_MOCK_MODE) return mock.mockNote(dramaId);
+  return (await apiRequest<{ body: string }>(`/me/notes/${dramaId}`, { headers: bearerHeaders(accessToken), signal })).body;
+}
+
+/** Saves the note; an empty one is deleted. Answers with the text as saved. */
+export async function saveMyNote(accessToken: string, dramaId: number, body: string) {
+  if (IS_MOCK_MODE) return mock.mockNote(dramaId, body);
+  const saved = await apiRequest<{ body: string }>(`/me/notes/${dramaId}`, {
+    method: "PUT",
+    headers: bearerHeaders(accessToken),
+    body: JSON.stringify({ body }),
+  });
+  return saved.body;
+}
+
+export async function getMyWatchStats(accessToken: string, signal?: AbortSignal): Promise<WatchStats> {
+  if (IS_MOCK_MODE) return mock.MOCK_WATCH_STATS;
+  return apiRequest<WatchStats>("/me/watch-stats", { headers: bearerHeaders(accessToken), signal });
+}
+
+export async function getMyListShare(accessToken: string, signal?: AbortSignal): Promise<ListShare | null> {
+  if (IS_MOCK_MODE) return mock.mockListShare();
+  return (await apiRequest<{ share: ListShare | null }>("/me/list-share", { headers: bearerHeaders(accessToken), signal })).share;
+}
+
+export async function shareMyList(accessToken: string, showName: boolean): Promise<ListShare> {
+  if (IS_MOCK_MODE) return mock.mockListShare({ id: "sample", show_name: showName })!;
+  const saved = await apiRequest<{ share: ListShare }>("/me/list-share", {
+    method: "POST",
+    headers: bearerHeaders(accessToken),
+    body: JSON.stringify({ show_name: showName }),
+  });
+  return saved.share;
+}
+
+export async function stopSharingMyList(accessToken: string) {
+  if (IS_MOCK_MODE) return void mock.mockListShare(null);
+  return apiRequest<void>("/me/list-share", { method: "DELETE", headers: bearerHeaders(accessToken) });
+}
+
+/** Someone's shared list as it is now; null when they stopped sharing it. */
+export async function getSharedList(id: string): Promise<SharedList | null> {
+  if (IS_MOCK_MODE) return mock.mockSharedList();
+  try {
+    return await apiRequest<SharedList>(`/lists/shared/${encodeURIComponent(id)}`, { cache: "no-store" });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}

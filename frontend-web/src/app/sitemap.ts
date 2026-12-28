@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getCommunityPosts } from "@/lib/api";
 import { getCatalog } from "@/lib/catalog-server";
+import { getReadyLists } from "@/lib/lists-server";
 import { getListedPeople } from "@/lib/people-server";
 import { absoluteUrl } from "@/lib/site";
 
@@ -31,16 +32,24 @@ async function communityEntries(): Promise<MetadataRoute.Sitemap> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [catalog, community, people] = await Promise.all([
+  const [catalog, community, people, lists] = await Promise.all([
     getCatalog().catch(() => []),
     communityEntries(),
     getListedPeople().catch(() => []),
+    getReadyLists(),
   ]);
 
   return [
     { url: absoluteUrl("/"), changeFrequency: "daily", priority: 1 },
     { url: absoluteUrl("/discover"), changeFrequency: "weekly", priority: 0.8 },
     { url: absoluteUrl("/community"), changeFrequency: "daily", priority: 0.7 },
+    { url: absoluteUrl("/lists"), changeFrequency: "weekly", priority: 0.7 },
+    { url: absoluteUrl("/play"), changeFrequency: "monthly", priority: 0.4 },
+    ...lists.map((list) => ({
+      url: absoluteUrl(`/lists/${list.slug}`),
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
     ...catalog.map((entry) => ({
       url: absoluteUrl(`/drama/${entry.slug}`),
       ...(entry.updatedAt ? { lastModified: entry.updatedAt } : {}),

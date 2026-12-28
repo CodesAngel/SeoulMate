@@ -14,6 +14,8 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           // Search results: endless query URLs, each rendered per request.
           "/discover?",
+          "/compare",
+          "/list/",
           "/account",
           "/watchlist",
           "/profile",

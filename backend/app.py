@@ -69,6 +69,7 @@ import user_library
 from user_library import router as user_library_router
 from community import community_router
 from wrapped import router as wrapped_router
+from list_extras import router as list_extras_router
 
 # ======================================================
 # CONFIGURATION
@@ -128,6 +129,7 @@ def record_library_taste(user_id, catalog_index, interaction_type, rating=None):
 user_library.taste_listener = record_library_taste
 app.include_router(community_router)
 app.include_router(wrapped_router)
+app.include_router(list_extras_router)
 
 # ======================================================
 # STAGE 1 — LOAD MODELS & INDEXES

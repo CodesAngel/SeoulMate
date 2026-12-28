@@ -271,3 +271,16 @@ export type UpdateCommentPayload = {
   contains_spoilers?: boolean;
 };
 
+
+/** Counts behind "hours watched" and the badges. */
+export type WatchStats = {
+  hours: number;
+  finished: number;
+  ratings: number;
+  reviews: number;
+  longest_finished: number;
+  top_genre: { name: string; count: number } | null;
+};
+
+export type ListShare = { id: string; show_name: boolean };
+export type SharedList = { name: string | null; lists: Record<"watching" | "planned" | "completed", Drama[]> };
