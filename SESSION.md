@@ -5,28 +5,59 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **The Azure server still runs old code.** Checked on the live API on 2026-12-28 after a
-   reported update: PR #20's code is not running (the debug output has no `query_limits`), and
-   the live regression suite passes 66/76, failing only PR #20's year and episode cases. The
-   last version confirmed live is `d142d0c` (PR #19). On the server, one at a time:
-   - `cd ~/SeoulMate && git pull && git log --oneline -1` (must show `8ba1f15` or newer; if it
-     complains about local changes, look at them first, don't force)
+1. **Merge the three open pull requests, in this order:** #22 (item 4), #23 (items 5, 7, 8), #24
+   (item 6). Each is built on the one before. Before merging #23 and #24, check that the base
+   branch says `main`; otherwise the merge goes into the previous branch. All checks were green
+   and nothing conflicted on 2026-12-28.
+2. **Update the Azure server once, after the merges.** It still ran PR #19's code (`d142d0c`) when
+   last checked, so PR #20 is not live either. On the server, one at a time:
+   - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
+     look at them first, don't force)
    - `sudo systemctl restart seoulmate-api` (up after about a minute)
    - `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
-   No new packages or migrations for PR #20.
-2. **Then test live:** `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com
-   python tests/evaluation/search_regression_suite.py` should pass 76/76
-   (91/91 once item 4 is merged).
-3. Tick items 1, 2, 3 and 11 on issue #4.
-4. **Item 4 is done on branch `claude/sweet-feynman-c0eg94`, not merged yet.** After merging, update
-   the server as in step 1; the suite then has 91 cases (112 with items 5, 7 and 8). **Next work: item 9** (actor names that collide).
+   No new packages or migrations.
+3. **Then test live:** `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com
+   python tests/evaluation/search_regression_suite.py` should pass 123/123. One run takes about
+   two minutes against the live server; three parallel parts took 40 seconds.
+4. Tick items 1 to 8 and 11 on issue #4.
+5. **Next work: items 9 to 16 of issue #4** (asked for on 2026-12-28, not started: no code
+   written). See "Plan for items 9 to 16". Branch from `claude/korean-search`, or from `main` once
+   #24 is merged.
+
+### Plan for items 9 to 16
+
+Suggested order: 9, 16, 12, 15, 10, 13, 14 (11 is done). Ideas, none tried yet:
+
+- **9. Actors who collide.** `plays_in()` in `backend/app.py` still counts part of a longer name, so
+  `Song Kang` also matches Song Kang Ho. Only do that when nobody has exactly that name.
+  `Kim Soo Hyun` lists A-Teen, which has another Kim Soo Hyun; the catalog has names only, so
+  that needs a hand-made exception.
+- **16. Junk entries.** 12 dramas have no air date (Solo Leveling, second seasons not made yet); others
+  have no genre or are specials (Cheese in the Trap SP, The Heirs Christmas Edition, tvN O'PENing).
+  Rank them lower unless the search names them; keep them for "upcoming" (`is_upcoming`).
+- **12. The same popular dramas everywhere.** `sageuk romance` shows Business Proposal: genres in a
+  search match with "or", and the curated Romance list is added on top. Dramas with all the genres
+  should come first.
+- **15. A named drama is ignored.** "I just finished Goblin and I'm sad", "I loved Vincenzo", "what to
+  watch after Signal" should work like "like Goblin" (`extract_similar_to_title`).
+- **10. What is left:** `Reply series` should list the Reply dramas (`franchise_siblings`), and
+  `hotel de luna` should be checked again.
+- **13. Who has which job.** `female lead is a lawyer` puts Queen of Tears first. The catalog has role
+  tags such as "Gay Male Lead" and "Blind Female Lead"; check whether it has them for jobs
+  before relying on that.
+- **14. Wrong ending labels.** `dramas with a sad ending` shows Queen of Tears. The lists in
+  `backend/ranking/config/ending_priors.json` are written by hand.
 
 ## State
 
-- `main` is at `8ba1f15` (PRs #12 to #20 merged). Vercel has deployed the website from it.
+- `main` is at `efdeb6f` (PRs #12 to #21 merged, plus a home page poster fix). PRs #22, #23 and #24
+  are open.
 - The live database is at migration `d9e1f4a7c3b6`.
 - Not confirmed yet: saving and rating a drama on the live site while signed in (that migration
-  locks those tables to the API), and the "No exact matches" label on the live website.
+  locks those tables to the API), and the "No exact matches" label and the new link to a
+  director's page in a browser.
+- Please check: the "male lead dies" list in `backend/ranking/config/ending_priors.json` was written
+  by hand.
 
 ### Issue #4 (18 search faults)
 
@@ -37,11 +68,11 @@ Last updated 2026-12-28.
 | 3 and 11. Years, decades and episode counts | Merged (PR #20), not live yet |
 | 10. Typos and franchise names | Partly: `Reply series` still open |
 | 17. Seasons crowding "like X", same writer | Partly |
-| 4. Words mistaken for titles | Done on `claude/sweet-feynman-c0eg94`, not merged yet |
+| 4. Words mistaken for titles | PR #22, not merged yet |
 | 18. BL and webtoon data | Partly: BL works, webtoon still open |
-| 5, 7, 8. "Without", "like X but Y", directors | Done on a branch after PR #22, not merged yet |
-| 6. Korean-script searches | Done on `claude/korean-search`, not merged yet |
-| 9, 12 to 16 | Open |
+| 5, 7, 8. "Without", "like X but Y", directors | PR #23, not merged yet |
+| 6. Korean-script searches | PR #24, not merged yet |
+| 9, 12 to 16 | Open, next |
 
 Small follow-ups found on the way:
 - `Park Seo Joon drama` and `IU drama` hide their dramas without the "Drama" genre (What's Wrong with Secretary
@@ -59,7 +90,7 @@ Small follow-ups found on the way:
   change (PR #18). The hourly usage alert can't be built, because Hobby has no usage data.
 - #16 (hero poster WebP) is parked until the home page is reported or measured slow.
 
-## Scores now (main)
+## Scores now (with PRs #22 to #24)
 
 | Metric | Score |
 |---|---:|
@@ -79,6 +110,11 @@ Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 
 ## What changed (on by default)
 
+- `recommend()` first works out what a search means: Korean is rewritten in English
+  (`backend/korean.py`), then directors, things to leave out and the "but ..." of "like X but ..." are
+  split off (`backend/query_parts.py`), then limits (`backend/query_limits.py`: years, episodes,
+  rating, network, "underrated", "upcoming"). `debug=true` shows `translated`, `director`, `twist` and
+  `query_limits`.
 - Years, decades and episode counts in a search are limits (`backend/query_limits.py`). When
   nothing fits, `recommend()` leaves out part of the query and returns the closest dramas with
   `no_exact_match` (`fallback_plan` in `backend/app.py`); Discover labels them.
@@ -125,7 +161,8 @@ The local setup was in a temporary folder and is gone. To rebuild it:
    (leave out `cross-enc-topics/*`), and the index from the HF dataset
    `mehmoodulhaq570/seoulmate-catalog-state` into `training/faiss_index/`.
    An HF token is saved on the "SeoulMate" cloud environment.
-2. Make a Python venv with torch 2.13 (CPU), `backend/requirements-server.txt`, pytest and
+2. Make a Python 3.12 venv with torch 2.13 (`download.pytorch.org` is blocked here; plain `torch==2.13.0`
+   from PyPI works), `backend/requirements-server.txt`, pytest and
    httpx.
 3. Create a SQLite catalog database for `DATABASE_URL`, with the `dramas` table matching
    `meta.pkl` order (`catalog_index`), and set placeholder `SUPABASE_*` values. The columns
@@ -137,7 +174,8 @@ The local setup was in a temporary folder and is gone. To rebuild it:
    `evaluate_heldout.py` with `SEOULMATE_EVAL_CASES=tests/evaluation/dev_queries.json`,
    `evaluate_real_world_search.py`, and `evaluate_personalization.py` (needs `DATABASE_URL`).
 
-   The API takes about a minute to load; an evaluator started earlier measures nothing. To compare
+   The evaluators can all run at the same time against one API: everything takes about a minute.
+   The API needs a moment to load; an evaluator started earlier measures nothing. To compare
    with `main`, run a second API from a `git worktree` on another port. Without
    `evaluate_personalization.py`, `evaluate_accuracy.py` reports a higher overall score (86.59%).
    Python 3.13 has no torch 2.13 CPU build here; 2.16 gave the same scores.
@@ -146,7 +184,8 @@ The "SeoulMate" cloud environment can reach the live API over HTTPS, but not log
 
 ## Next steps (after "Start here")
 
-1. Continue issue #4 in its order: item 9 (actor names that collide), then the rest.
+1. Items 9 to 16 of issue #4, then what is left of 17 and 18 (writers and webtoon origins, which the
+   catalog has no data for).
 2. Weakest scores: held-out R@10 (32%) and similar dramas (36% / 49%). Both likely need a
    better-trained search model, which is best done on a GPU.
 3. Reranker: only revisit with better training data. Version 2's combinations didn't help.
