@@ -39,7 +39,7 @@ jobs:
       - name: Install the packages the tests import
         run: |
           # Same versions as the server; the search model packages are not needed here.
-          pins=$(grep -iE '^(fastapi|starlette|pydantic|pydantic-settings|sqlalchemy|alembic|psycopg\[binary\]|pyjwt\[crypto\]|cryptography|requests|numpy)==' backend/requirements-server.txt)
+          pins=$(grep -iE '^(fastapi|starlette|pydantic|pydantic-settings|sqlalchemy|alembic|psycopg\[binary\]|pyjwt\[crypto\]|cryptography|requests|numpy|rapidfuzz)==' backend/requirements-server.txt)
           python -m pip install $pins "pandas==${{ matrix.pandas }}" httpx==0.29.0 pytest==9.2.0
       - name: Tests
         run: python -m pytest -rs

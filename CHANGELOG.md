@@ -4,6 +4,12 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Korean-script searches work (issue #4, item 6)
+- "사랑의 불시착" finds Crash Landing on You, "도깨비" finds Goblin and "박보영" shows Park Bo Young's dramas. Before, they returned unrelated dramas.
+- A Korean search is rewritten as the same search in English (`backend/korean.py`), so everything else works too: "도깨비 같은 드라마" (dramas like Goblin), "신원호 감독" (a director), "로맨스 없는 스릴러" (thriller without romance).
+- Only 533 of the 2,160 dramas have their Korean name in Hangul, so names are also compared by sound with the Latin-letter names in "Also Known As" ("Sarangui Bulsichak") and in the cast. With the Hangul names hidden, sound alone found 512 of 674 (76%) and got 16 wrong (2%), mostly another season of the same drama. Eight popular dramas with no match are listed by hand.
+- Names in other scripts already in the catalog now match whatever the spacing. All scores unchanged; 11 new regression cases (123) and 30 unit tests.
+
 ### "Without", "like X but Y" and directors are understood (issue #4, items 5, 7 and 8)
 - **Leaving things out:** "romance without love triangle" keeps romances and drops dramas tagged Love Triangle. Before, "love" made it leave out the whole Romance genre while "love triangle" was still searched for. Tropes, tags, genres, moods and networks ("not on netflix") can be left out; "not sad romance" only leaves out "sad". Titles such as "No Gain, No Love" are still titles.
 - **"Like X but Y":** the second half was ignored. Now "like Crash Landing on You but historical" only shows historical dramas, ordered by likeness. "but not sad", "but without north korea", "but shorter" and "but happier" work too. If nothing fits, the closest are shown under "No exact matches".

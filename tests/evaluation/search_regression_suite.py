@@ -612,6 +612,36 @@ CASES = [
         params={"title": "dramas rated above 9.5", "top_n": 8, "debug": True},
         checks=[closest_for(other=["rated above 9.5"]), title_in_top("When Life Gives You Tangerines", 1)],
     ),
+    # Korean-script searches (issue #4, item 6)
+    *[
+        SearchCase(
+            name=f"Korean title {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("resolved_title", expected), title_absent(expected)],
+        )
+        for query, expected in [
+            ("사랑의 불시착", "Crash Landing on You"),
+            ("도깨비", "Guardian: The Lonely and Great God"),
+            ("오징어 게임", "Squid Game"),
+            ("응답하라 1988", "Reply 1988"),
+            ("더 글로리", "The Glory"),
+        ]
+    ],
+    *[
+        SearchCase(
+            name=f"Korean search {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=checks,
+        )
+        for query, checks in [
+            ("박보영", [has_debug_value("search_mode", "actor_based"), title_in_top("Strong Girl Bong Soon", 3)]),
+            ("김수현", [has_debug_value("search_mode", "actor_based"), title_in_top("My Love from the Star", 3)]),
+            ("신원호 감독", [has_debug_value("director", "Shin Won Ho"), title_in_top("Reply 1988", 3)]),
+            ("사랑의 불시착 같은 드라마", [has_debug_value("similar_to", "Crash Landing on You"), title_in_top("Descendants of the Sun", 3)]),
+            ("좀비 드라마", [title_in_top("All of Us Are Dead", 3)]),
+            ("tvN 로맨스", [all_on_network("tvN"), all_in_genre("Romance")]),
+        ]
+    ],
     # "not", "without" and "no" leave things out (issue #4, item 5)
     *[
         SearchCase(
