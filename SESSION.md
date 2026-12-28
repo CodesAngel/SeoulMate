@@ -5,20 +5,20 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **Update the Azure server.** PRs #20 and #22 to #25 are merged but not live. Checked on 2026-12-28 at
-   12:16 UTC: the live API still reads `dramas directed by Shin Won Ho` as an actor search and does not
-   translate `로맨스 드라마`. On the server, one at a time:
-   - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
-     look at them first, don't force)
-   - `sudo systemctl restart seoulmate-api` (up after about a minute)
-   - `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
-   No new packages or migrations.
-2. **Then test live**, with `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com`:
-   `python tests/evaluation/search_regression_suite.py` should pass 143/143 and
-   `python tests/evaluation/search_audit.py` 175/175. The suite takes about two minutes against the
-   live server.
-3. Tick items 1 to 16 on issue #4.
-4. **Next work:** what is left of items 17 and 18, then the follow-ups below.
+Items 1 to 16 of issue #4 are done, live and ticked. Checked against the live server on 2026-12-28:
+`search_regression_suite.py` passed 143/143 and `search_audit.py` 175/175.
+
+**Next work:** what is left of items 17 and 18, then the follow-ups below.
+
+To update the Azure server after a merge, one at a time:
+- `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
+  look at them first, don't force)
+- `sudo systemctl restart seoulmate-api` (up after about a minute)
+- `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
+
+Then run both suites above with
+`SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com`. They only read, and can
+run at the same time.
 
 ## State
 
@@ -37,13 +37,13 @@ Last updated 2026-12-28.
 |---|---|
 | 1. Genre words that match nothing gave an empty page | Done and live (PR #19) |
 | 2. One actor under two spellings | Done |
-| 3 and 11. Years, decades and episode counts | Merged (PR #20), not live yet |
+| 3 and 11. Years, decades and episode counts | Done and live (PR #20) |
 | 17. Seasons crowding "like X", same writer | Partly |
-| 4. Words mistaken for titles | Merged (PR #22), not live yet |
+| 4. Words mistaken for titles | Done and live (PR #22) |
 | 18. BL and webtoon data | Partly: BL works, webtoon still open |
-| 5, 7, 8. "Without", "like X but Y", directors | Merged (PR #23), not live yet |
-| 6. Korean-script searches | Merged (PR #24), not live yet |
-| 9, 10, 12 to 16 | Merged (PR #25), not live yet |
+| 5, 7, 8. "Without", "like X but Y", directors | Done and live (PR #23) |
+| 6. Korean-script searches | Done and live (PR #24) |
+| 9, 10, 12 to 16 | Done and live (PR #25) |
 
 Small follow-ups found on the way:
 - `Park Seo Joon drama` and `IU drama` hide their dramas without the "Drama" genre (What's Wrong with Secretary
