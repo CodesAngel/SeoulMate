@@ -258,10 +258,40 @@ textarea.text-input { padding: 12px 16px; resize: vertical; }
 .guess-choices button:hover:not([aria-disabled="true"]) { border-color: var(--c-berry); }
 .guess-choices button.right { border-color: #1F6B4A; background: #1F6B4A; color: #FFFFFF; }
 .guess-choices button.wrong { border-color: #8E2850; background: #8E2850; color: #FFFFFF; }
-.guess-side p { margin: 12px 0; min-height: 1.5em; line-height: 1.5; }
-.guess-side p a { color: var(--c-berry); font-weight: 600; text-decoration: underline; }
-.guess-side .primary-button { width: 100%; min-height: 48px; font-weight: 600; }
-.guess-score { color: var(--ink-soft); }
+.guess-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 50px; margin-top: 14px; }
+.guess-foot p { flex: 1; margin: 0; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.guess-foot button { flex: none; transition: none; min-height: 50px; padding: 0 26px; font-weight: 600; }
+.game-head { align-items: baseline; }
+.game-head strong { flex: none; font-weight: 600; }
+.game-progress { height: 8px; margin-top: 14px; overflow: hidden; border-radius: 4px; background: var(--c-lavender); }
+.game-progress span { display: block; height: 100%; border-radius: inherit; background: #C63C6D; transition: width 300ms ease; }
+.game-result { position: relative; display: grid; place-items: center; min-height: calc(100dvh - 130px); overflow: hidden; background: #2D1738; color: #FFFFFF; }
+.game-result-body { position: relative; display: grid; gap: 28px; width: min(100% - 36px, 460px); padding: 44px 0; }
+.game-result-body > * { min-width: 0; }
+.game-score { text-align: center; text-shadow: 0 2px 12px #2D1738; }
+.game-score h1 { margin: 0; outline: 0; font: var(--heading-weight) 2.1rem/1.14 var(--font-serif); text-wrap: balance; }
+.game-score p { margin: 12px 0 4px; font: var(--heading-weight) 2.1rem/1 var(--font-serif); }
+.game-score p strong { font-size: 5.7rem; font-weight: 600; }
+.game-score small { font-size: 1rem; color: #E4D8EE; }
+.game-result h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 600; }
+.game-result ul { display: flex; gap: 12px; margin: 0; padding: 0 0 6px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #8D74A0 transparent; list-style: none; }
+.game-result li { flex: 0 0 104px; }
+.game-result li a { display: block; font-size: .9rem; font-weight: 600; line-height: 1.28; overflow-wrap: anywhere; }
+.game-result li a:hover { text-decoration: underline; }
+.game-result li span { position: relative; display: block; aspect-ratio: 2 / 3; margin-bottom: 7px; overflow: hidden; border-radius: 12px; background: #3E2550; }
+.game-result .poster-placeholder { min-height: 0; font-size: 0; }
+.game-guide { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 0 18px; border-radius: 16px; background: #6B4A12; font-weight: 600; }
+.game-buttons { display: grid; gap: 10px; }
+.game-buttons > * { display: grid; place-items: center; min-height: 50px; border-radius: 999px; font-weight: 600; }
+.game-buttons .primary-button { background: #C63C6D; }
+.game-buttons a { border: 1px solid #8D74A0; background: #3E2550; }
+.game-buttons a:hover { background: #4C2E61; }
+.party { position: absolute; inset: 0; pointer-events: none; }
+.party .balloon { position: absolute; top: 100%; animation: balloon-rise linear both; }
+.party i { position: absolute; top: -24px; width: 9px; height: 13px; border-radius: 2px; animation: confetti-fall linear both; }
+@keyframes balloon-rise { 50% { transform: translate(14px, calc(-50vh - 70px)) rotate(4deg); } to { transform: translate(-8px, calc(-100vh - 260px)) rotate(-3deg); } }
+@keyframes confetti-fall { to { transform: translateY(calc(100vh + 60px)) rotate(560deg); } }
+@media (prefers-reduced-motion: reduce) { .party { display: none; } }
 
 /* Account: hours, badges, sharing, install */
 .watch-hours { margin: 6px 0 28px; padding: 20px; border-radius: 20px; background: #2D1738; color: #FFFFFF; }

@@ -8,7 +8,7 @@ export const revalidate = 604800; // a week, same as the catalog fetch cache
 
 export const metadata: Metadata = pageMetadata({
   title: "Guess the K-drama from its poster",
-  description: "A quick game for K-drama fans: guess the drama from its blurred poster and see how many you get in a row.",
+  description: "A quick game for K-drama fans: guess ten dramas from their blurred posters and see your score.",
   path: "/play",
 });
 
