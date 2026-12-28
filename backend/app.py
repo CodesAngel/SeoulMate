@@ -32,7 +32,7 @@ if sys.platform == "win32":
 
 # Import Phase 1 enhancements
 from query_analyzer import ACTOR_ALIASES, STAGE_NAME_FILLER, QueryAnalyzer, QueryIntent, get_search_strategy
-from korean import KoreanSearch
+from korean import TITLES as KOREAN_TITLES, KoreanSearch
 from query_limits import FILLER, MAX_EPISODES, QueryLimits, parse_query_limits
 from query_parts import (
     ALL_OF,
@@ -60,6 +60,7 @@ from personalization import get_personalization_engine
 from database.models import Drama
 from model_paths import folder_name, index_model_name, select_bi_encoder, select_cross_encoder
 from rerank_text import reranker_document
+from suggest import Suggester
 from database.session import SessionLocal
 from database.settings import get_database_settings, storage_url
 from auth import AuthenticatedUser, optional_user, require_user
@@ -2106,6 +2107,15 @@ def franchise_siblings(seed_drama, candidates):
 
 
 FRANCHISES = build_franchises(metadata)
+SUGGESTER = Suggester(
+    metadata,
+    _watchers,
+    SIDE_ENTRY_TITLES,
+    {
+        **{alias: canonical_title(title) for alias, title in QUERY_INTENT_PRIORS.get("manual_title_aliases", {}).items()},
+        **KOREAN_TITLES,
+    },
+)
 
 
 def collapse_franchises(ranked_results, window):
@@ -4341,6 +4351,24 @@ def get_recommendations(
         session_id=session_id,
         personalize=personalize,
     )
+
+
+SUGGESTION_FIELDS = ("Title", "Release Years", "episodes", "drama_id", "image_id", "poster_thumbnail_url")
+
+
+@app.get("/suggest", tags=["Dramas"])
+def suggest_while_typing(q: str = Query(..., min_length=1, max_length=100, description="What is typed so far")):
+    """Dramas and people whose name starts with (or has a word starting with) the typed text."""
+    found = SUGGESTER.suggest(q)
+    if re.search(r"[가-힣]", q) and not found["dramas"]:
+        # Korean names the catalog has only in Latin letters: "도깨비", "박보영"
+        title, person = KOREAN.title(q, typos=False), KOREAN.person(q)
+        found["dramas"] = [m for m in metadata if m["Title"] == title][:1]
+        found["people"] = found["people"] or ([{"name": person, "role": "Actor"}] if person else [])
+    return {
+        "dramas": [{field: drama.get(field) for field in SUGGESTION_FIELDS} for drama in found["dramas"]],
+        "people": found["people"],
+    }
 
 
 @app.get("/dramas/{drama_title:path}", tags=["Dramas"])

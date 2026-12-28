@@ -1,14 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, RefreshCw, Search, SearchX } from "lucide-react";
+import { ArrowRight, RefreshCw, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { DiscoverFilters, FILTER_KEYS, lengthRange, type FilterValues } from "@/components/discover-filters";
 import { DramaCard } from "@/components/drama-card";
 import { DramaGridSkeleton } from "@/components/drama-grid-skeleton";
+import { SearchBox } from "@/components/search-box";
 import { TopMatchCard } from "@/components/top-match-card";
 import { VibeMatrix } from "@/components/vibe-matrix";
 import { searchDramas } from "@/lib/api";
@@ -18,27 +19,26 @@ import type { Drama } from "@/lib/types";
 
 export const DEFAULT_DISCOVER_QUERY = "recommend me something great";
 
+const PAGE = 20;
+const MAX_RESULTS = 100; // the most the API returns
+
 export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama[] }) {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { ready, userId, sessionId } = useApp();
+  const { ready, userId, sessionId, isHidden, hiddenCount, showHidden } = useApp();
   const query = searchParams.get("q") || DEFAULT_DISCOVER_QUERY;
   const sortBy = searchParams.get("sort") || "";
   const refresh = Number(searchParams.get("refresh") || 0);
   const filters: FilterValues = Object.fromEntries(
     FILTER_KEYS.map((key) => [key, searchParams.get(key) || ""]),
   );
-  const [text, setText] = useState(searchParams.get("q") || "");
-  const [textSource, setTextSource] = useState(query);
-  if (textSource !== query) {
-    // A new search from elsewhere (a link, the back button) replaces the typed text.
-    setTextSource(query);
-    setText(searchParams.get("q") || "");
-  }
+  const queryKey = ["discover", query, filters, sortBy, refresh, userId];
+  // How many dramas "Show more" added to this search; a new search starts over.
+  const searchKey = JSON.stringify(queryKey);
+  const [more, setMore] = useState({ searchKey, count: 0 });
+  const extra = more.searchKey === searchKey ? more.count : 0;
 
-  const result = useQuery({
-    queryKey: ["discover", query, filters, sortBy, refresh, userId],
-    queryFn: ({ signal }) =>
+  const load = (topN: number) => ({ signal }: { signal: AbortSignal }) =>
       searchDramas(
         {
           query,
@@ -51,14 +51,14 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
           origin: filters.from,
           sortBy,
           refresh,
-          topN: 20,
+          topN,
           userId,
           sessionId,
         },
         signal,
-      ),
-    enabled: ready,
-  });
+      );
+  const result = useQuery({ queryKey, queryFn: load(PAGE), enabled: ready });
+  const longer = useQuery({ queryKey: [...queryKey, "more"], queryFn: load(MAX_RESULTS), enabled: ready && extra > 0 });
 
   function open(changes: Record<string, string | undefined>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -69,15 +69,16 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
     router.push(`/discover?${params}`, { scroll: false });
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (text.trim()) open({ q: text.trim() });
-  }
-
   const applyFilters = (values: FilterValues) =>
     open(Object.fromEntries(FILTER_KEYS.map((key) => [key, values[key]])));
 
-  const dramas = result.data?.recommendations ?? [];
+  const first = result.data?.recommendations ?? [];
+  const shown = new Set(first.map(dramaKey));
+  // The longer list can order the first dramas differently: keep those as they are.
+  const rest = (longer.data?.recommendations ?? []).filter((drama) => !shown.has(dramaKey(drama)));
+  const dramas = [...first, ...rest.slice(0, extra)].filter((drama) => !isHidden(drama));
+  const canShowMore =
+    first.length === PAGE && PAGE + extra < MAX_RESULTS && !(longer.data && rest.length <= extra);
   const matched = result.data?.matched_drama;
   const analysis = result.data?.analysis;
   const liked = matched ?? result.data?.similar_drama;
@@ -115,20 +116,7 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
 
   return (
     <div className="shell discover">
-      <form className="discover-search" onSubmit={submit} role="search">
-        <Search size={20} aria-hidden="true" />
-        <input
-          type="search"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="Try “a funny fantasy with found family”"
-          aria-label="Search dramas"
-          maxLength={200}
-        />
-        <button type="submit" aria-label="Search">
-          <span>Search</span> <ArrowRight size={20} aria-hidden="true" />
-        </button>
-      </form>
+      <SearchBox value={searchParams.get("q") || ""} onSearch={(q) => open({ q })} />
 
       <div className="discover-controls">
         <DiscoverFilters values={filters} onChange={applyFilters} />
@@ -203,6 +191,7 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
           {result.isPending ? (
             <DramaGridSkeleton count={10} />
           ) : dramas.length ? (
+            <>
             <div className="drama-grid">
               {dramas.map((drama, index) => (
                 <DramaCard
@@ -214,12 +203,30 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
                 />
               ))}
             </div>
+            {canShowMore && (
+              <button
+                type="button"
+                className="show-more"
+                disabled={extra > 0 && longer.isFetching}
+                onClick={() => setMore({ searchKey, count: extra + PAGE })}
+              >
+                {extra > 0 && longer.isFetching ? "Loading…" : "Show more dramas"}
+              </button>
+            )}
+            {longer.isError && <p role="alert">More dramas could not be loaded. Please try again.</p>}
+            </>
           ) : (
             <div className="empty-state">
               <SearchX size={36} />
               <h2>No close matches yet</h2>
               <p>Try removing a filter, or tune the mood below.</p>
             </div>
+          )}
+          {hiddenCount > 0 && (
+            <p className="hidden-note">
+              {hiddenCount} {hiddenCount === 1 ? "drama is" : "dramas are"} hidden as “Not for me”.{" "}
+              <button type="button" onClick={showHidden}>Show {hiddenCount === 1 ? "it" : "them"} again</button>
+            </p>
           )}
         </section>
 

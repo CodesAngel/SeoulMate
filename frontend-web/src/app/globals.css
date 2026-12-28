@@ -36,4 +36,6 @@
 @import "../styles/community/dark.css";
 @import "../styles/community/responsive.css";
 @import "../styles/responsive-features.css";
+@import "../styles/search-box.css";
+@import "../styles/phone.css";
 @import "../styles/reduced-motion.css";

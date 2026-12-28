@@ -18,10 +18,6 @@
   .hero-copy { padding: 48px 26px 38px; }
   .hero-art { min-height: 420px; }
   .hero-art::after { background: linear-gradient(0deg, rgba(23,28,42,.82), transparent 60%); }
-  .hero-search { align-items: stretch; padding-left: 14px; }
-  .hero-search svg { align-self: center; }
-  .hero-search input { font-size: .83rem; }
-  .hero-search button { padding-inline: 15px; }
   .trust-strip { grid-template-columns: 1fr; }
   .trust-item { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; padding: 18px 20px; }
   .trust-item .trust-number { font-size: 1.6rem; }
@@ -53,12 +49,6 @@
 @media (max-width: 460px) {
   .brand-name { font-size: 1.18rem; }
   .hero-copy { padding-inline: 20px; }
-  /* Two rows on phones: a pill radius would turn the box into a blob and the
-     button would poke out of its rounded corners. */
-  .hero-search { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; border-radius: 22px; padding: 6px 8px 8px 16px; }
-  .hero-search svg { align-self: center; }
-  .hero-search input { height: 46px; }
-  .hero-search button { grid-column: 1/-1; margin-left: -8px; padding-block: 13px; border-radius: 16px; }
   .hero-art { min-height: 360px; }
   .results-toolbar { flex-direction: column; }
   .page-hero h1 span { display: block; }

@@ -128,6 +128,23 @@ export function DiscoverFilters({
         <SlidersHorizontal size={17} aria-hidden="true" /> Filters{active > 0 && ` (${active})`}
       </button>
 
+      {FILTERS.concat({ key: "completed", label: "", any: "", options: [{ value: "1", label: "Completed" }] })
+        .filter((filter) => values[filter.key])
+        .map((filter) => {
+          const label = filter.options.find((option) => option.value === values[filter.key])?.label ?? values[filter.key];
+          return (
+            <button
+              key={filter.key}
+              type="button"
+              className="filter-tag choice-pill on"
+              aria-label={`Remove filter: ${label}`}
+              onClick={() => onChange({ ...values, [filter.key]: "" })}
+            >
+              {label} <X size={16} aria-hidden="true" />
+            </button>
+          );
+        })}
+
       <dialog ref={sheet} className="filter-sheet" aria-labelledby="filter-sheet-title">
         <div className="filter-sheet-head">
           <h2 id="filter-sheet-title">Filters</h2>

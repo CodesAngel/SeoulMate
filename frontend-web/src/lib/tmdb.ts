@@ -25,7 +25,11 @@ export type TmdbCast = {
   more: TmdbCastMember[];
   moreTotal: number;
 };
+type WatchKind = "stream" | "free" | "ads" | "rent" | "buy";
+/** Country code ("PK") -> the services that have the drama there. */
+export type TmdbWatch = Record<string, { link: string | null; services: { name: string; kinds: WatchKind[] }[] }>;
 export type TmdbMedia = {
+  watch: TmdbWatch | null;
   gallery: TmdbGallery | null;
   trailer: TmdbTrailer | null;
   cast: TmdbCast | null;
@@ -57,12 +61,42 @@ type TmdbCredit = {
   roles?: { character: string; episode_count: number }[];
 };
 
-const NONE: TmdbMedia = { gallery: null, trailer: null, cast: null };
+const NONE: TmdbMedia = { watch: null, gallery: null, trailer: null, cast: null };
 const MAX_MORE_CAST = 30;
 
 export function tmdbIdFor(title: string, aired?: string | null): number | undefined {
   return (tmdbIds as Record<string, number>)[`${title}|${firstYear(aired) ?? ""}`];
 }
+
+type TmdbProvider = { provider_name: string; display_priority: number };
+type TmdbProviders = { link?: string } & Partial<Record<"flatrate" | "free" | "ads" | "rent" | "buy", TmdbProvider[]>>;
+const WATCH_KINDS = [["flatrate", "stream"], ["free", "free"], ["ads", "ads"], ["rent", "rent"], ["buy", "buy"]] as const;
+const MAX_SERVICES = 6;
+
+function pickWatch(countries: Record<string, TmdbProviders>): TmdbWatch | null {
+  const watch: TmdbWatch = {};
+  for (const [country, offers] of Object.entries(countries)) {
+    const services = new Map<string, WatchKind[]>();
+    for (const [field, kind] of WATCH_KINDS) {
+      for (const provider of [...(offers[field] ?? [])].sort((a, b) => a.display_priority - b.display_priority)) {
+        services.set(provider.provider_name, [...(services.get(provider.provider_name) ?? []), kind]);
+      }
+    }
+    if (services.size) {
+      watch[country] = {
+        link: offers.link?.startsWith("https://www.themoviedb.org/") ? offers.link : null,
+        services: [...services].slice(0, MAX_SERVICES).map(([name, kinds]) => ({ name, kinds })),
+      };
+    }
+  }
+  return Object.keys(watch).length ? watch : null;
+}
+
+// Mock mode shows the section with made-up services.
+const MOCK_WATCH: TmdbWatch = pickWatch({
+  US: { flatrate: [{ provider_name: "Netflix", display_priority: 1 }], ads: [{ provider_name: "Rakuten Viki", display_priority: 2 }] },
+  PK: { flatrate: [{ provider_name: "Netflix", display_priority: 1 }] },
+})!;
 
 function pickPosters(images: TmdbImage[]): TmdbPoster[] {
   return images
@@ -178,11 +212,12 @@ export async function getTmdbMedia(
 ): Promise<TmdbMedia> {
   const key = process.env.TMDB_API_KEY;
   const tmdbId = tmdbIdFor(title, aired);
-  if (IS_MOCK_MODE || !key || !tmdbId) return NONE;
+  if (IS_MOCK_MODE) return { ...NONE, watch: MOCK_WATCH };
+  if (!key || !tmdbId) return NONE;
 
   try {
     const url =
-      `https://api.themoviedb.org/3/tv/${tmdbId}?append_to_response=images,videos,aggregate_credits` +
+      `https://api.themoviedb.org/3/tv/${tmdbId}?append_to_response=images,videos,aggregate_credits,watch/providers` +
       `&include_image_language=ko,en,null&include_video_language=ko,en,null` +
       `&api_key=${encodeURIComponent(key)}`;
     const response = await fetch(url, { next: { revalidate: WEEK } });
@@ -191,10 +226,12 @@ export async function getTmdbMedia(
       images?: { posters?: TmdbImage[] };
       videos?: { results?: TmdbVideo[] };
       aggregate_credits?: { cast?: TmdbCredit[] };
+      "watch/providers"?: { results?: Record<string, TmdbProviders> };
     };
 
     const posters = pickPosters(data.images?.posters ?? []);
     return {
+      watch: pickWatch(data["watch/providers"]?.results ?? {}),
       // One poster is usually the same one we already show; a gallery needs two.
       gallery: posters.length >= 2 ? { tmdbId, posters } : null,
       trailer: pickTrailer(data.videos?.results ?? []),

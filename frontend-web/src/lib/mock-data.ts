@@ -11,6 +11,7 @@ import type {
   RatingEntry,
   RecommendationResponse,
   SearchFilters,
+  Suggestions,
   TrendingCommunityPost,
   UpdateCommentPayload,
   UpdatePostPayload,
@@ -270,6 +271,16 @@ export async function mockSearch(filters: SearchFilters, signal?: AbortSignal): 
     recommendations: results.slice(0, filters.topN ?? 12),
     personalization: { applied: true, summary: "Preview recommendations shaped by your mock taste profile." },
     search_id: `mock-search-${Date.now()}`,
+  };
+}
+
+export async function mockSuggest(text: string, signal?: AbortSignal): Promise<Suggestions> {
+  await delay(signal);
+  const starts = (name: string) => ` ${name.toLowerCase()}`.includes(` ${text.toLowerCase()}`);
+  const cast = [...new Set(MOCK_DRAMAS.flatMap((drama) => (drama.Cast ?? "").split(",").map((name) => name.trim())))];
+  return {
+    dramas: MOCK_DRAMAS.filter((drama) => starts(drama.Title)).slice(0, 5),
+    people: cast.filter((name) => name && starts(name)).slice(0, 4).map((name) => ({ name, role: "Actor" })),
   };
 }
 
