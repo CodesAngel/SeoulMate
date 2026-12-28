@@ -5,10 +5,11 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **Merge the three open pull requests, in this order:** #22 (item 4), #23 (items 5, 7, 8), #24
-   (item 6). Each is built on the one before. Before merging #23 and #24, check that the base
-   branch says `main`; otherwise the merge goes into the previous branch. All checks were green
-   and nothing conflicted on 2026-12-28.
+1. **Merge the four open pull requests, in this order:** #22 (item 4), #23 (items 5, 7, 8), #24
+   (item 6), #25 (items 9 to 16). Each is built on the one before. Before merging #23, #24 and #25,
+   check that the base branch says `main`; otherwise the merge goes into the previous branch.
+   Checked on 2026-12-28 at 12:10 UTC: none was merged yet. #22 conflicted with a new commit on
+   `main` (`44f5fad`, CHANGELOG only); that is resolved in all four branches.
 2. **Update the Azure server once, after the merges.** It still ran PR #19's code (`d142d0c`) when
    last checked, so PR #20 is not live either. On the server, one at a time:
    - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
@@ -16,23 +17,22 @@ Last updated 2026-12-28.
    - `sudo systemctl restart seoulmate-api` (up after about a minute)
    - `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
    No new packages or migrations.
-3. **Then test live:** `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com
-   python tests/evaluation/search_regression_suite.py` should pass 123/123 (143/143 with items 9 to 16). One run takes about
-   two minutes against the live server; three parallel parts took 40 seconds.
-4. Tick items 1 to 8 and 11 on issue #4.
-5. **Items 9 to 16 are done** on `claude/search-items-9-16`, built on #24. PR #25. Merge it last; the live
-   suite then has 143 cases. **Next work:** what is left of items 17 and 18, then the follow-ups below.
+3. **Then test live**, with `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com`:
+   `python tests/evaluation/search_regression_suite.py` should pass 143/143 and
+   `python tests/evaluation/search_audit.py` 175/175. The suite takes about two minutes against the
+   live server.
+4. Tick items 1 to 16 on issue #4.
+5. **Next work:** what is left of items 17 and 18, then the follow-ups below.
 
 ## State
 
-- `main` is at `efdeb6f` (PRs #12 to #21 merged, plus a home page poster fix). PRs #22, #23 and #24
-  are open.
+- `main` is at `44f5fad` (PRs #12 to #21 merged, plus two poster fixes). PRs #22 to #25 are open.
 - The live database is at migration `d9e1f4a7c3b6`.
 - Not confirmed yet: saving and rating a drama on the live site while signed in (that migration
   locks those tables to the API), and the "No exact matches" label and the new link to a
   director's page in a browser.
-- Please check: the "male lead dies" list in `backend/ranking/config/ending_priors.json` was written
-  by hand.
+- Please check: the "male lead dies" and sad-ending lists in `backend/ranking/config/ending_priors.json`
+  were written by hand.
 
 ### Issue #4 (18 search faults)
 
@@ -46,7 +46,7 @@ Last updated 2026-12-28.
 | 18. BL and webtoon data | Partly: BL works, webtoon still open |
 | 5, 7, 8. "Without", "like X but Y", directors | PR #23, not merged yet |
 | 6. Korean-script searches | PR #24, not merged yet |
-| 9, 10, 12 to 16 | Done on `claude/search-items-9-16`, not merged yet |
+| 9, 10, 12 to 16 | PR #25, not merged yet |
 
 Small follow-ups found on the way:
 - `Park Seo Joon drama` and `IU drama` hide their dramas without the "Drama" genre (What's Wrong with Secretary
@@ -67,7 +67,7 @@ Small follow-ups found on the way:
   change (PR #18). The hourly usage alert can't be built, because Hobby has no usage data.
 - #16 (hero poster WebP) is parked until the home page is reported or measured slow.
 
-## Scores now (with PRs #22 to #24 and items 9 to 16)
+## Scores now (with PRs #22 to #25)
 
 | Metric | Score |
 |---|---:|
