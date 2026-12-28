@@ -34,6 +34,9 @@ Important project history reconstructed from Git commits and project documentati
 - "tvN dramas" and "2024 dramas" no longer leave out dramas without the "Drama" genre, such as What's Wrong with Secretary Kim.
 - Real-world Recall@10 0.902 → 0.921, held-out topic P@5 70.0% → 72.4% and R@10 32.4% → 33.6% (all from its one LGBTQ+ search, which "BL" now covers). No score dropped. 15 new regression cases (91) and 27 parser tests.
 
+### Posters no longer load from top to bottom
+- On a slow connection a poster was drawn line by line. Every poster on the site now shows a moving shimmer until the whole image has arrived, then fades in.
+
 ### No "Poster unavailable" flash on the home page
 - The two large posters at the top of the home page showed "Poster unavailable" for a moment while the day's picks were loading. They now show a plain shimmer. The message only appears when a poster is really missing or fails to load.
 
