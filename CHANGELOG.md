@@ -4,6 +4,10 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Guess the drama has an end
+- A game is 10 posters, with "3 of 10" and a progress bar. Then the score, with balloons from 7 of 10 and confetti for a perfect 10; they fly by once and are left out when someone turned animations off.
+- The dramas they missed, "Play again" and sharing the score on WhatsApp are on the same screen. A low score links to the list for new viewers. The best score stays in the browser. A skipped poster counts as missed.
+
 ### New for visitors: quick picks, lists, comparing, a game, notes and badges
 - **Home:** "Continue watching" for signed-in visitors, "Surprise me", "Drama of the day" (the same for everybody), "Airing now" (from the catalog's dates; the row disappears when nothing is on air) and ready-made lists.
 - **Ready-made lists** (`/lists`): a weekend, revenge, new to K-dramas (with a short guide), a good cry, warm and funny. Rules over the catalog in `frontend-web/src/lib/lists-server.ts`; in the sitemap.

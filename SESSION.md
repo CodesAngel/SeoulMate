@@ -5,7 +5,7 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **Update the Azure server.** PRs #27, #28 and #31 to #34 are merged. The website is live, but its new filters do
+1. **Update the Azure server.** PRs #27, #28 and #31 to #35 are merged. The website is live, but its new filters do
    nothing until the server has the new API. Suggestions while typing need it too (`/suggest`); without it the
    search box just shows none. No new packages or migrations.
 2. Test live: `search_regression_suite.py` should pass 180/180 and `search_audit.py` 224/224.
@@ -15,9 +15,9 @@ Last updated 2026-12-28.
 6. The new look of My list, Taste, Community, Watch Together, Wrapped, Account and sign-in is merged. Tested with sample
    data only: please check it signed in on the live site.
    Finding posts by drama name needs the server update.
-7. The new visitor features (CHANGELOG, "New for visitors") are on the branch `claude/admiring-fermat-yl0mrp`, not merged.
-   After merging, the server needs the migration `c3f7b1d8e256` (`python -m alembic upgrade head`) between `git pull` and the restart.
-8. Open plans: #30 (security, package updates first) and #29 (fan recommendations for "like X").
+7. The new visitor features (CHANGELOG, "New for visitors") are merged. The server needs the migration `c3f7b1d8e256` (`python -m alembic upgrade head`) between `git pull` and the restart.
+8. The 10-poster game with a score is on the branch `claude/admiring-fermat-yl0mrp`, not merged. No server update needed.
+9. Open plans: #30 (security, package updates first) and #29 (fan recommendations for "like X").
 
 To update the Azure server after a merge, one at a time:
 - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
