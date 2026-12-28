@@ -4,6 +4,9 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Posters no longer load from top to bottom
+- On a slow connection a poster was drawn line by line. Every poster on the site now shows a moving shimmer until the whole image has arrived, then fades in.
+
 ### No "Poster unavailable" flash on the home page
 - The two large posters at the top of the home page showed "Poster unavailable" for a moment while the day's picks were loading. They now show a plain shimmer. The message only appears when a poster is really missing or fails to load.
 
