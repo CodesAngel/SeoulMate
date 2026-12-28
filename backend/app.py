@@ -33,7 +33,7 @@ if sys.platform == "win32":
 # Import Phase 1 enhancements
 from query_analyzer import ACTOR_ALIASES, STAGE_NAME_FILLER, QueryAnalyzer, QueryIntent, get_search_strategy
 from korean import KoreanSearch
-from query_limits import FILLER, QueryLimits, parse_query_limits
+from query_limits import FILLER, MAX_EPISODES, QueryLimits, parse_query_limits
 from query_parts import (
     ALL_OF,
     DIRECTOR_OF,
@@ -1234,6 +1234,10 @@ def is_upcoming(drama):
     return not drama_aired_years(drama) or drama_start_date(drama) > datetime.now().toordinal()
 
 
+# The page's "From" filter -> origins (see drama_origins)
+ORIGIN_FILTERS = {"webtoon": ("webtoon", "manhwa"), "novel": ("novel", "web novel"), "true story": ("true story",)}
+
+
 def limit_checks(limits, network_titles=frozenset()):
     """Limit name -> whether a drama meets it, for the limits a search names."""
     checks = {
@@ -1854,6 +1858,27 @@ def seed_similarity_scorer(seed_drama):
     return score
 
 
+def why_similar(seed_drama, candidate) -> str:
+    """A few words on what a drama shares with the one the visitor liked, or ""."""
+    if any(d["Title"] == candidate["Title"] for d in franchise_siblings(seed_drama, [candidate])):
+        return "Same series"
+    writers = writer_ids(seed_drama) & writer_ids(candidate)
+    if writers:
+        return f"Same writer: {min(writers).split('#')[0]}"
+    seed_tags = SIM_TAG_WEIGHTS.get(seed_drama["Title"], {})
+    shared = [
+        tag for tag in (t.strip() for t in str(candidate.get("keywords", "")).split(","))
+        if tag.lower() in seed_tags and tag.lower() not in FORMAT_KEYWORDS
+        # "Nice Male Lead" says little about the story
+        and not re.search(r"\blead\b|\bcharacters?\b|\bmains\b|\[|\bnudity\b|\bsexual\b", tag, re.I)
+    ]
+    shared.sort(key=lambda tag: -(seed_tags[tag.lower()] * KEYWORD_IDF.get(tag.lower(), 0.0)))
+    if not shared:
+        genres = split_names(seed_drama.get("Genre"))
+        shared = [g for g in split_names(candidate.get("Genre")) if g in genres and g != "Drama"]
+    return ", ".join(shared[:2]).capitalize()
+
+
 SAME_WRITER_PLACES = 2
 SAME_WRITER_WITHIN = 8
 
@@ -2367,6 +2392,11 @@ def recommend(
     user_id=None,  # NEW: For analytics tracking
     session_id=None,  # NEW: For session tracking
     personalize=False,  # Only for a signed-in user's own account (set by the endpoint)
+    network=None,  # Page filters, always strict (see page_limits)
+    min_episodes=None,
+    max_episodes=None,
+    completed=False,
+    origin=None,
     leave_out=frozenset(),  # Second try: "genres" or limits the query named but nothing matched
 ):
     """
@@ -2390,6 +2420,21 @@ def recommend(
         if debug and "debug" in found:
             found["debug"] = {**found["debug"], "translated": translated}
         return found
+
+    page_limits = QueryLimits(
+        networks=(network,) if network else (),
+        episodes=(min_episodes or 1, max_episodes or MAX_EPISODES) if min_episodes or max_episodes else None,
+        episodes_label="filter",
+        origins=ORIGIN_FILTERS.get(origin, ()),
+        completed=completed,
+    )
+    page_filters = {
+        "network": network,
+        "min_episodes": min_episodes,
+        "max_episodes": max_episodes,
+        "completed": completed,
+        "origin": origin,
+    }
 
     seen_title_set = {
         title.strip().lower()
@@ -2469,6 +2514,7 @@ def recommend(
             "genre": genre,
             "director": director,
             "publisher": publisher,
+            **page_filters,
             "rating_value": rating_value,
             "rating_count": rating_count,
             "year": year,
@@ -2673,6 +2719,15 @@ def recommend(
     for name, fits in limit_checks(limits, network_titles).items():
         if name not in leave_out:
             filtered_metadata = [r for r in filtered_metadata if fits(r)]
+    if page_limits:
+        on_netflix = {canonical_title(t) for t in QUERY_COMBO_PRIORS.get("netflix drama", []) if network == "Netflix"}
+        for fits in limit_checks(page_limits, on_netflix).values():
+            filtered_metadata = [r for r in filtered_metadata if fits(r)]
+        # "My Mister" (16 episodes) with "up to 12 episodes": still dramas like My Mister.
+        # Not "romance", which is also the title of a drama.
+        named = title_resolution_match and title.strip().lower() not in TAG_PHRASE_STOPWORDS
+        if named and not similar_to and title_resolution_match not in filtered_metadata:
+            return recommend(**{**call_args, "similar_to": title_resolution_match["Title"]})
     if limits:
         debug_info["query_limits"] = list(limits.labels.values())
 
@@ -2999,7 +3054,7 @@ def recommend(
         len(filtered_metadata) + 20,
         max(top_n * 20, 200) if title_similarity_mode else max(top_n * 5, 50),
     )
-    if limits:
+    if limits or page_limits:
         # The few dramas of one year may all sit far down the full catalog's ranking.
         search_k = len(metadata)
     D_all, I_all = index.search(query_emb, search_k)
@@ -3445,7 +3500,7 @@ def recommend(
     # The same goes for what is left after leaving things out ("romance without amnesia").
     only_exclusions = bool(exclusions) and set(re.findall(r"[a-z]+", topic)) <= FILLER
     if limits.only_limits or named_maker or only_exclusions or (
-        limits
+        (limits or page_limits)
         and genre_filter_active
         and not (matched_tags or matched_tropes or detected_actors)
     ):
@@ -3737,8 +3792,8 @@ def recommend(
         sim_drama = next(
             (
                 m
-                # The drama itself may have what the search leaves out.
-                for m in (metadata if topic != title else filtered_metadata)
+                # The drama itself may not pass the filters or have what the search leaves out.
+                for m in metadata
                 if m["Title"].lower() == similar_to.lower()
             ),
             None,
@@ -3852,6 +3907,14 @@ def recommend(
         # The reranker may also lift a good match from just below the cut.
         pool_size = max(pool_size, RERANK_DEPTH)
     top_results = [dict(result) for result in filtered[:pool_size]]
+    liked = (
+        next((m for m in metadata if m["Title"].lower() == similar_to.lower()), None)
+        if similar_to
+        else drama if title_similarity_mode else None
+    )
+    if liked and not franchise:
+        for result in top_results:
+            result["reason"] = why_similar(liked, result)
 
     query_alias = title.lower().strip()
     canonical_alias_title = None if trope_overrides_title else TITLE_ALIASES.get(query_alias)
@@ -4067,6 +4130,8 @@ def recommend(
             # Loose fuzzy match (WRatio >= 60): shown as "Closest title" on the site
             matched["match_type"] = "loose"
         response["matched_drama"] = matched
+    elif similar_to and liked and not franchise:
+        response["similar_drama"] = dict(liked)
     if debug:
         response["debug"] = debug_info
 
@@ -4083,6 +4148,7 @@ def recommend(
             "genre": genre,
             "director": director,
             "publisher": publisher,
+            **page_filters,
             "rating_value": rating_value,
             "rating_count": rating_count,
             "year": year,
@@ -4220,6 +4286,11 @@ def get_recommendations(
     similar_to: str = Query(None, max_length=200, description="Find dramas similar to this title"),
     refresh: int = Query(0, description="Refresh token for varied browse results"),
     seen_titles: str = Query(None, description="Pipe-separated titles already shown to the user"),
+    network: str = Query(None, max_length=40, description="Only this network, e.g. tvN or Netflix"),
+    min_episodes: int = Query(None, ge=1, le=5000, description="At least this many episodes"),
+    max_episodes: int = Query(None, ge=1, le=5000, description="At most this many episodes"),
+    completed: bool = Query(False, description="Only dramas that have finished airing"),
+    origin: Literal["webtoon", "novel", "true story"] = Query(None, description="Only dramas adapted from this"),
     debug: bool = Query(False, description="Include search routing/debug details"),
     user_id: str = Query(None, description="User ID for analytics (optional)"),
     session_id: str = Query(None, description="Session ID for analytics (optional)"),
@@ -4260,6 +4331,11 @@ def get_recommendations(
         similar_to=similar_to,
         refresh=refresh,
         seen_titles=seen_titles,
+        network=network,
+        min_episodes=min_episodes,
+        max_episodes=max_episodes,
+        completed=completed,
+        origin=origin,
         debug=debug,
         user_id=user_id,
         session_id=session_id,

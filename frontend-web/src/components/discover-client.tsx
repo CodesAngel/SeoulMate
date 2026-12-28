@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronDown, RefreshCw, SearchX, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, RefreshCw, Search, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { useApp } from "@/components/app-provider";
+import { DiscoverFilters, FILTER_KEYS, lengthRange, type FilterValues } from "@/components/discover-filters";
 import { DramaCard } from "@/components/drama-card";
 import { DramaGridSkeleton } from "@/components/drama-grid-skeleton";
 import { TopMatchCard } from "@/components/top-match-card";
@@ -15,20 +16,6 @@ import { dramaHref, dramaKey } from "@/lib/drama";
 import { personPath } from "@/lib/people";
 import type { Drama } from "@/lib/types";
 
-const genres = [
-  "",
-  "Romance",
-  "Comedy",
-  "Thriller",
-  "Mystery",
-  "Fantasy",
-  "Historical",
-  "Action",
-  "Family",
-  "Medical",
-  "Law",
-];
-
 export const DEFAULT_DISCOVER_QUERY = "recommend me something great";
 
 export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama[] }) {
@@ -36,33 +23,35 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
   const router = useRouter();
   const { ready, userId, sessionId } = useApp();
   const query = searchParams.get("q") || DEFAULT_DISCOVER_QUERY;
-  const genre = searchParams.get("genre") || "";
-  const year = searchParams.get("year") || "";
-  const minRating = searchParams.get("rating") || "";
   const sortBy = searchParams.get("sort") || "";
   const refresh = Number(searchParams.get("refresh") || 0);
-  const urlFilterState = `${genre}\u0000${year}\u0000${minRating}\u0000${sortBy}`;
-  const [form, setForm] = useState({ genre, year, minRating, sortBy });
-  const [formSource, setFormSource] = useState(urlFilterState);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-
-  if (formSource !== urlFilterState) {
-    setFormSource(urlFilterState);
-    setForm({ genre, year, minRating, sortBy });
+  const filters: FilterValues = Object.fromEntries(
+    FILTER_KEYS.map((key) => [key, searchParams.get(key) || ""]),
+  );
+  const [text, setText] = useState(searchParams.get("q") || "");
+  const [textSource, setTextSource] = useState(query);
+  if (textSource !== query) {
+    // A new search from elsewhere (a link, the back button) replaces the typed text.
+    setTextSource(query);
+    setText(searchParams.get("q") || "");
   }
 
   const result = useQuery({
-    queryKey: ["discover", query, genre, year, minRating, sortBy, refresh, userId],
+    queryKey: ["discover", query, filters, sortBy, refresh, userId],
     queryFn: ({ signal }) =>
       searchDramas(
         {
           query,
-          genre,
-          year,
-          minRating,
+          genre: filters.genre,
+          year: filters.year,
+          minRating: filters.rating,
+          network: filters.network,
+          ...lengthRange(filters.length),
+          completed: Boolean(filters.completed),
+          origin: filters.from,
           sortBy,
           refresh,
-          topN: 16,
+          topN: 20,
           userId,
           sessionId,
         },
@@ -71,30 +60,27 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
     enabled: ready,
   });
 
-  function applyFilters(event: FormEvent) {
-    event.preventDefault();
-    const params = new URLSearchParams({ q: query });
-    if (form.genre) params.set("genre", form.genre);
-    if (form.year) params.set("year", form.year);
-    if (form.minRating) params.set("rating", form.minRating);
-    if (form.sortBy) params.set("sort", form.sortBy);
-    router.push(`/discover?${params}`);
-  }
-
-  function clearFilters() {
-    setForm({ genre: "", year: "", minRating: "", sortBy: "" });
-    router.push(`/discover?q=${encodeURIComponent(query)}`);
-  }
-
-  function refreshResults() {
+  function open(changes: Record<string, string | undefined>) {
     const params = new URLSearchParams(searchParams.toString());
-    params.set("refresh", String(refresh + 1));
-    router.push(`/discover?${params}`);
+    for (const [key, value] of Object.entries({ refresh: "", ...changes })) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
+    router.push(`/discover?${params}`, { scroll: false });
   }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (text.trim()) open({ q: text.trim() });
+  }
+
+  const applyFilters = (values: FilterValues) =>
+    open(Object.fromEntries(FILTER_KEYS.map((key) => [key, values[key]])));
 
   const dramas = result.data?.recommendations ?? [];
   const matched = result.data?.matched_drama;
-  const intent = result.data?.analysis?.intent?.replaceAll("_", " ");
+  const analysis = result.data?.analysis;
+  const liked = matched ?? result.data?.similar_drama;
   const missed = matched ? undefined : result.data?.no_exact_match;
   const missedParts = missed
     ? [
@@ -104,137 +90,75 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
         ...(missed.other ?? []),
       ].filter(Boolean)
     : [];
-  const people = matched ? [] : [
-    ...new Set([...(result.data?.analysis?.directors ?? []), ...(result.data?.analysis?.actors ?? [])]),
-  ].slice(0, 2);
+  const writers = liked ? [] : analysis?.writers ?? [];
+  const directors = liked ? [] : analysis?.directors ?? [];
+  const people = liked
+    ? []
+    : [...new Set([...writers, ...directors, ...(analysis?.actors ?? [])])].slice(0, 2);
+  // Only broad searches have other dramas to mix in; for the rest the button did nothing.
+  const canMix =
+    !liked && !people.length && !sortBy &&
+    ["genre_browse", "vague", "emotion_based"].includes(analysis?.intent ?? "");
+  const heading = result.isPending
+    ? "Finding your dramas…"
+    : liked
+      ? `Dramas like ${liked.Title}`
+      : missedParts.length
+        ? "The closest dramas"
+        : writers.length
+          ? `Written by ${writers.join(" and ")}`
+          : directors.length
+            ? `Directed by ${directors.join(" and ")}`
+            : searchParams.get("q") && query !== DEFAULT_DISCOVER_QUERY
+              ? `Results for “${query}”`
+              : "Dramas to start with";
 
   return (
-    <>
-      <section className="page-hero">
-        <div className="shell">
-          <span className="eyebrow">Smart discovery</span>
-          <h1 className="display">Find your next favorite.</h1>
-          <p>
-            Showing thoughtful matches for <strong>&ldquo;{query}&rdquo;</strong>. Refine them
-            below or use the AI Vibe Tuner to calibrate the atmosphere.
-          </p>
+    <div className="shell discover">
+      <form className="discover-search" onSubmit={submit} role="search">
+        <Search size={20} aria-hidden="true" />
+        <input
+          type="search"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Try “a funny fantasy with found family”"
+          aria-label="Search dramas"
+          maxLength={200}
+        />
+        <button type="submit" aria-label="Search">
+          <span>Search</span> <ArrowRight size={20} aria-hidden="true" />
+        </button>
+      </form>
 
-          <div style={{ marginTop: 24 }}>
-            <VibeMatrix
-              onApplyVibe={(vibeQuery) => {
-                router.push(`/discover?q=${encodeURIComponent(vibeQuery)}`);
-              }}
-            />
-          </div>
-        </div>
-      </section>
+      <div className="discover-controls">
+        <DiscoverFilters values={filters} onChange={applyFilters} />
+        <select
+          className="choice-pill sort-pill"
+          aria-label="Sort by"
+          value={sortBy}
+          onChange={(event) => open({ sort: event.target.value })}
+        >
+          <option value="">Best match</option>
+          <option value="rating_value">Highest rated</option>
+          <option value="watchers">Most watched</option>
+          <option value="release_year">Newest</option>
+        </select>
+      </div>
 
-      <div className="shell discover-layout">
-        <aside className="filter-panel">
-          <button
-            className="filter-toggle"
-            type="button"
-            onClick={() => setFiltersOpen((open) => !open)}
-            aria-expanded={filtersOpen}
-          >
-            <SlidersHorizontal size={17} /> Refine your match{" "}
-            <ChevronDown size={17} />
-          </button>
-          <h2 className="filter-title">Refine your match</h2>
-          <form className={`filter-form ${filtersOpen ? "open" : ""}`} onSubmit={applyFilters}>
-            <div className="filter-group">
-              <label htmlFor="genre">Genre</label>
-              <select
-                id="genre"
-                value={form.genre}
-                onChange={(event) => setForm({ ...form, genre: event.target.value })}
-              >
-                {genres.map((item) => (
-                  <option key={item} value={item}>
-                    {item || "Any genre"}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="filter-group">
-              <label htmlFor="rating">Minimum rating</label>
-              <select
-                id="rating"
-                value={form.minRating}
-                onChange={(event) => setForm({ ...form, minRating: event.target.value })}
-              >
-                <option value="">Any rating</option>
-                <option value="7">7.0+</option>
-                <option value="8">8.0+</option>
-                <option value="8.5">8.5+</option>
-                <option value="9">9.0+</option>
-              </select>
-            </div>
-            <div className="filter-group">
-              <label htmlFor="year">Release year</label>
-              <input
-                id="year"
-                type="number"
-                min="1990"
-                max="2030"
-                placeholder="e.g. 2024"
-                value={form.year}
-                onChange={(event) => setForm({ ...form, year: event.target.value })}
-              />
-            </div>
-            <div className="filter-group">
-              <label htmlFor="sort">Sort by</label>
-              <select
-                id="sort"
-                value={form.sortBy}
-                onChange={(event) => setForm({ ...form, sortBy: event.target.value })}
-              >
-                <option value="">Best match</option>
-                <option value="rating_value">Highest rated</option>
-                <option value="watchers">Most watched</option>
-                <option value="release_year">Newest</option>
-              </select>
-            </div>
-            <div className="filter-actions">
-              <button className="primary-button" type="submit">
-                Apply filters
-              </button>
-              <button className="secondary-button" type="button" onClick={clearFilters}>
-                Clear
-              </button>
-            </div>
-          </form>
-        </aside>
-
-        <section className="discover-results">
+        <section className="discover-results" aria-busy={result.isFetching}>
           {!result.isPending && matched && <TopMatchCard drama={matched} />}
           <div className="results-toolbar">
-            <div>
-              <span className="eyebrow">
-                {matched
-                  ? `${dramas.length} similar dramas`
-                  : missedParts.length
-                    ? "No exact matches"
-                    : intent
-                      ? `Understood as ${intent}`
-                      : "Your matches"}
-              </span>
-              <h2>
-                {result.isPending
-                  ? "Finding the right stories…"
-                  : matched
-                    ? `Dramas like ${matched.Title}`
-                    : missedParts.length
-                      ? "Closest dramas"
-                      : `${dramas.length} dramas to explore`}
-              </h2>
+            <div aria-live="polite">
+              <h1>{heading}</h1>
               {missedParts.length > 0 && (
                 <p>
-                  No dramas {missedParts.join(" and ")} match, so these are the closest we have.
+                  No exact matches. No dramas {missedParts.join(" and ")} match, so these are the closest we have.
                 </p>
               )}
-              {!matched && missedParts.length === 0 && result.data?.query.expanded && (
-                <p>Expanded with: {result.data.query.expanded}</p>
+              {!result.isPending && liked && !matched && (
+                <Link href={dramaHref(liked)} className="person-search-link">
+                  See {liked.Title} <ArrowRight size={15} />
+                </Link>
               )}
               {!result.isPending &&
                 people.map((name) => (
@@ -243,14 +167,16 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
                   </Link>
                 ))}
             </div>
-            <button
-              className="refresh-button"
-              onClick={refreshResults}
-              disabled={result.isFetching}
-            >
-              <RefreshCw className={result.isFetching ? "spinning" : ""} size={15} />{" "}
-              {result.isFetching ? "Mixing…" : "Fresh mix"}
-            </button>
+            {canMix && (
+              <button
+                type="button"
+                className="choice-pill"
+                onClick={() => open({ refresh: String(refresh + 1) })}
+                disabled={result.isFetching}
+              >
+                <RefreshCw className={result.isFetching ? "spinning" : ""} size={15} /> Show a different mix
+              </button>
+            )}
           </div>
 
           {result.isError && (
@@ -275,7 +201,7 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
             </noscript>
           )}
           {result.isPending ? (
-            <DramaGridSkeleton count={8} />
+            <DramaGridSkeleton count={10} />
           ) : dramas.length ? (
             <div className="drama-grid">
               {dramas.map((drama, index) => (
@@ -292,11 +218,12 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
             <div className="empty-state">
               <SearchX size={36} />
               <h2>No close matches yet</h2>
-              <p>Try removing a filter or using the Vibe Tuner above.</p>
+              <p>Try removing a filter, or tune the mood below.</p>
             </div>
           )}
         </section>
-      </div>
-    </>
+
+      <VibeMatrix onApplyVibe={(vibe) => router.push(`/discover?q=${encodeURIComponent(vibe)}`)} />
+    </div>
   );
 }

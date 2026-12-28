@@ -145,6 +145,14 @@ def writers_are(*names):
     return check
 
 
+def reason_is(title: str, reason: str):
+    def check(data: dict):
+        found = {item.get("Title"): item.get("reason") for item in data.get("recommendations", [])}
+        return found.get(title) == reason, f"reason for {title} is {reason!r}, got {found.get(title)!r}"
+
+    return check
+
+
 def none_aired(data: dict):
     today = date.today()
     off = []
@@ -863,6 +871,22 @@ CASES = [
             ("revenge thriller 2023", [all_aired_in(2023, 2023), all_in_genre("Thriller")]),
         ]
     ],
+    # The page's filters are strict, also for "like X"
+    *[
+        SearchCase(name=f"filters {params}", params={"top_n": 8, "debug": True, **params}, checks=checks)
+        for params, checks in [
+            ({"title": "dramas like My Mister", "max_episodes": 12}, [all_episodes_between(1, 12), title_in_top("Hospital Playlist", 4)]),
+            ({"title": "My Mister", "max_episodes": 12}, [all_episodes_between(1, 12), title_in_top("Hospital Playlist", 4)]),
+            ({"title": "romance", "network": "tvN", "min_episodes": 13, "max_episodes": 16}, [all_on_network("tvN"), all_episodes_between(13, 16), all_in_genre("Romance")]),
+            ({"title": "thriller", "origin": "webtoon", "completed": True}, [all_in_genre("Thriller"), none_still_airing, title_in_top("All of Us Are Dead", 8)]),
+            ({"title": "romance", "network": "no such network"}, [no_results]),
+        ]
+    ],
+    SearchCase(
+        name="like X says why a drama is there",
+        params={"title": "dramas like My Mister", "top_n": 8, "debug": True},
+        checks=[reason_is("My Liberation Notes", "Same writer: Park Hae Young")],
+    ),
     # Searches by writer
     *[
         SearchCase(name=f"writer {query!r}", params={"title": query, "top_n": 4, "debug": True}, checks=checks)

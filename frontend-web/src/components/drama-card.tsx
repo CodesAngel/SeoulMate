@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Eye,
   Play,
-  Sparkles,
   Star,
 } from "lucide-react";
 import { MouseEvent, useState } from "react";
@@ -15,11 +14,12 @@ import { useApp } from "@/components/app-provider";
 import { useAuth } from "@/components/auth-provider";
 import { PosterImage } from "@/components/poster-image";
 import { logInteraction } from "@/lib/api";
-import { dramaHref } from "@/lib/drama";
+import { dramaHref, firstYear } from "@/lib/drama";
 import type { Drama, WatchStatus } from "@/lib/types";
 
-function firstGenre(value?: string) {
-  return value?.split(",")[0]?.trim() || "K-drama";
+function shortGenres(value?: string) {
+  const genres = (value ?? "").split(",").map((genre) => genre.trim()).filter(Boolean);
+  return genres.filter((genre) => genre !== "Drama").slice(0, 2).join(", ") || genres[0] || "K-drama";
 }
 
 export function DramaCard({
@@ -74,8 +74,11 @@ export function DramaCard({
     }
   }
 
-  const isHighlyRated =
-    drama.rating_value && Number(drama.rating_value) >= 8.6;
+  const facts = [
+    firstYear(drama["Release Years"]),
+    drama.episodes ? `${drama.episodes} eps` : "",
+    drama.Network?.split(",")[0],
+  ].filter(Boolean);
 
   return (
     <article
@@ -90,34 +93,7 @@ export function DramaCard({
             alt={`${drama.Title} poster`}
             priority={priority}
           />
-          <span className="genre-pill">{firstGenre(drama.Genre)}</span>
-          <span className="card-gradient" />
         </Link>
-
-        {/* High Rating / AI Match Badge */}
-        {isHighlyRated && (
-          <span className="card-ai-badge" title="High Community & AI Match Score">
-            <Sparkles size={11} /> Top Pick
-          </span>
-        )}
-
-        {/* Floating Save Button */}
-        <button
-          type="button"
-          className={`save-button ${saved ? "saved" : ""}`}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            toggleSaved(drama);
-          }}
-          aria-label={
-            saved
-              ? `Remove ${drama.Title} from my list`
-              : `Add ${drama.Title} to my list`
-          }
-        >
-          {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
-        </button>
 
         {/* Quick-action status bar: shown on hover, and on keyboard focus
             inside the card (CSS :focus-within), so it is never hidden from
@@ -154,17 +130,26 @@ export function DramaCard({
       </div>
 
       <div className="card-copy">
-        <Link href={href} onClick={logClick} className="card-title-link">
-          <h3 title={drama.Title}>{drama.Title}</h3>
-        </Link>
+        <div className="card-head">
+          <Link href={href} onClick={logClick} className="card-title-link">
+            <h3 title={drama.Title}>{drama.Title}</h3>
+          </Link>
+          <button
+            type="button"
+            className={`save-button ${saved ? "saved" : ""}`}
+            onClick={() => toggleSaved(drama)}
+            aria-label={saved ? `Remove ${drama.Title} from my list` : `Add ${drama.Title} to my list`}
+          >
+            {saved ? <BookmarkCheck size={19} /> : <Bookmark size={19} />}
+          </button>
+        </div>
         <div className="card-meta">
           <span className="rating">
             <Star size={13} fill="currentColor" /> {drama.rating_value || "New"}
           </span>
-          <span className="card-sub-info">
-            {drama.episodes ? `${drama.episodes} eps` : drama.Network || "Series"}
-          </span>
+          <span className="card-sub-info">{facts.join(" · ") || "Series"}</span>
         </div>
+        <p className="card-reason">{drama.reason || shortGenres(drama.Genre)}</p>
       </div>
     </article>
   );

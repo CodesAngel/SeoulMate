@@ -128,21 +128,6 @@
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
 }
 
-[data-theme="dark"] .genre-pill {
-  background: rgba(23, 29, 44, 0.92);
-  color: var(--ink);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-[data-theme="dark"] .save-button {
-  background: rgba(23, 29, 44, 0.88);
-  color: var(--ink);
-}
-[data-theme="dark"] .save-button.saved {
-  background: var(--coral);
-  color: white;
-}
-
 [data-theme="dark"] .hero-search {
   background: #181e2e;
   border: 1px solid var(--line);
@@ -214,18 +199,6 @@
 [data-theme="dark"] .trailer-trigger-btn {
   background: var(--cream);
   color: var(--ink);
-}
-[data-theme="dark"] .drama-card {
-  background: #121726;
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
-}
-[data-theme="dark"] .drama-card:hover {
-  border-color: rgba(255, 94, 87, 0.5);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.7),
-              0 0 20px rgba(255, 94, 87, 0.22),
-              0 0 35px rgba(186, 85, 211, 0.18),
-              0 0 50px rgba(255, 211, 42, 0.1);
 }
 [data-theme="dark"] .empty-state {
   background: rgba(24, 30, 46, 0.4);

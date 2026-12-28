@@ -67,7 +67,8 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <form className="header-search" onSubmit={submit} role="search">
+        {/* The Discover page has its own, larger search box. */}
+        {pathname !== "/discover" && <form className="header-search" onSubmit={submit} role="search">
           <Search size={17} aria-hidden="true" />
           <input
             value={query}
@@ -76,7 +77,7 @@ export function SiteHeader() {
             aria-label="Search dramas"
           />
           <kbd aria-hidden="true">↵</kbd>
-        </form>
+        </form>}
 
         <div className="header-actions">
           <ThemeToggle />
