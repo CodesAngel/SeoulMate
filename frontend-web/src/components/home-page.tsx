@@ -1,16 +1,17 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, HeartHandshake, Search, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowRight, HeartHandshake, Sparkles, WandSparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { DramaCard } from "@/components/drama-card";
 import { DramaGridSkeleton } from "@/components/drama-grid-skeleton";
 import { PosterImage } from "@/components/poster-image";
 import { CommunityTrendingSection } from "@/components/community-trending-section";
 import { CommunityFromSection } from "@/components/community-from-section";
+import { SearchBox } from "@/components/search-box";
 import { searchDramas } from "@/lib/api";
 import { MOOD_LINKS, QUICK_PROMPTS } from "@/lib/constants";
 import { dailySlice, libraryKeys, localDayNumber, personalShare } from "@/lib/daily-picks";
@@ -55,8 +56,7 @@ export function HomePage({
   initialRecent?: CommunityPost[];
 }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const { ready, userId, sessionId, watchlist, ratingEntries } = useApp();
+  const { ready, userId, sessionId, watchlist, ratingEntries, isHidden } = useApp();
 
   // What the visitor has saved or rated, captured once when their library has
   // loaded. A snapshot (not live state) so saving a drama from these cards
@@ -96,7 +96,7 @@ export function HomePage({
   // hero and the picks (they remain reachable through search). Dramas the
   // visitor already saved or rated are skipped too.
   const isFresh = (drama: Drama) =>
-    !isAdultTitle(drama) && !libraryKeys(drama).some((key) => library?.keys.has(key));
+    !isAdultTitle(drama) && !isHidden(drama) && !libraryKeys(drama).some((key) => library?.keys.has(key));
   const personalPool = (personalQuery.data?.recommendations ?? [])
     .filter(isFresh)
     .slice(0, PERSONAL_POOL_SIZE);
@@ -117,6 +117,24 @@ export function HomePage({
   const picks = [...personalPicks, ...discoveryPicks];
   const picksLoading = !library || (personalCount > 0 && personalQuery.isPending);
 
+  // A row for the drama they rated highest (7 or more), else the last one they saved.
+  const favourite = ratingEntries.reduce<(typeof ratingEntries)[number] | undefined>(
+    (best, entry) => (entry.rating >= 7 && entry.rating > (best?.rating ?? 0) ? entry : best),
+    undefined,
+  );
+  const [liked, setLiked] = useState<Drama>();
+  if (library && !liked && (favourite || watchlist[0])) setLiked(favourite?.drama ?? watchlist[0]);
+  const likedQuery = useQuery({
+    queryKey: ["home-liked", liked?.Title, userId],
+    queryFn: ({ signal }) =>
+      searchDramas({ query: `dramas like ${liked!.Title}`, similarTo: liked!.Title, topN: 15, userId, sessionId }, signal),
+    enabled: ready && Boolean(liked),
+  });
+  const pickKeys = new Set(picks.flatMap(libraryKeys));
+  const likedPicks = (likedQuery.data?.recommendations ?? [])
+    .filter((drama) => isFresh(drama) && !libraryKeys(drama).some((key) => pickKeys.has(key)))
+    .slice(0, HOME_PICK_COUNT);
+
   // "Tonight's match" also rotates daily: from the visitor's own well-known,
   // well-rated matches once they have a taste, otherwise from the discovery
   // pool. It never repeats one of the cards below.
@@ -130,12 +148,6 @@ export function HomePage({
     ? []
     : dailySlice(heroPool, 2, `${userId}|hero`, localDay);
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const value = query.trim();
-    if (value) router.push(`/discover?q=${encodeURIComponent(value)}`);
-  }
-
   return (
     <>
       <section className="hero">
@@ -145,16 +157,7 @@ export function HomePage({
             <p>
               Search the way you would tell a friend: a mood, an actor, a writer, or a drama you loved.
             </p>
-            <form className="hero-search" onSubmit={submit}>
-              <Search size={21} />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Try “a funny fantasy with found family”"
-                aria-label="Describe your next drama"
-              />
-              <button type="submit">Search</button>
-            </form>
+            <SearchBox value="" onSearch={(q) => router.push(`/discover?q=${encodeURIComponent(q)}`)} />
             <div className="prompt-row">
               {QUICK_PROMPTS.map((prompt) => (
                 <Link key={prompt} rel="nofollow" href={`/discover?q=${encodeURIComponent(prompt)}`}>{prompt}</Link>
@@ -174,7 +177,6 @@ export function HomePage({
                     src={feature?.poster_original_url ?? feature?.poster_thumbnail_url ?? feature?.Image}
                     alt={feature?.Title || "Featured drama"}
                     loading={picksLoading}
-                    priority
                     sizes="(max-width: 950px) 60vw, 420px"
                     quality={90}
                   />
@@ -214,8 +216,6 @@ export function HomePage({
         </div>
       </section>
 
-      <CommunityTrendingSection initialData={initialTrending} />
-
       <section className="section">
         <div className="shell">
           <div className="section-heading">
@@ -243,6 +243,22 @@ export function HomePage({
           )}
         </div>
       </section>
+
+      {liked && likedPicks.length > 0 && (
+        <section className="section liked-section">
+          <div className="shell">
+            <div className="section-heading">
+              <h2 className="display">If you loved {liked.Title}</h2>
+              <Link className="text-link" href={`/discover?q=${encodeURIComponent(`dramas like ${liked.Title}`)}`}>See all <ArrowRight size={17} /></Link>
+            </div>
+            <div className="drama-grid home-picks-row">
+              {likedPicks.map((drama) => <DramaCard key={dramaKey(drama)} drama={drama} />)}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <CommunityTrendingSection initialData={initialTrending} />
 
       <section className="section alt">
         <div className="shell">

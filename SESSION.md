@@ -5,11 +5,13 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **Update the Azure server first, then let the website go live.** The new filters need the new API; the old one
-   ignores them without an error. PRs #27 and #28 are merged but not live either. No new packages or migrations.
+1. **Update the Azure server.** PRs #27, #28 and #31 are merged. The website of #31 is live, but its new filters do
+   nothing until the server has the new API. Suggestions while typing need it too (`/suggest`); without it the
+   search box just shows none. No new packages or migrations.
 2. Test live: `search_regression_suite.py` should pass 180/180 and `search_audit.py` 224/224.
 3. Tick items 17 and 18 on issue #4. Items 1 to 16 are done, live and ticked.
-4. Open plans: #30 (security, package updates first) and #29 (fan recommendations for "like X").
+4. Check "Where to watch" on a live drama page: it was only tested with sample data, because the TMDB key is on Vercel.
+5. Open plans: #30 (security, package updates first) and #29 (fan recommendations for "like X").
 
 To update the Azure server after a merge, one at a time:
 - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
@@ -74,7 +76,7 @@ Known limits of the PR #27 fixes:
 | Real-world searches | 52/52, Hit@1 98.1% |
 | Regression suite | 180/180 |
 | Search audit (`search_audit.py`) | 224/224; 84% on wordings never tuned for (blind round of 43) |
-| pytest | 234 passed |
+| pytest | 238 passed |
 
 Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 

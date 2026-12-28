@@ -1,0 +1,50 @@
+/* Phone menu bar, save choices and "Where to watch". */
+.mobile-nav { display: none; }
+.save-sheet { width: min(440px, calc(100% - 32px)); max-width: none; margin: auto; padding: 0; border: 0; border-radius: 24px; background: var(--cream); color: var(--ink); }
+.save-sheet::backdrop { background: rgba(21, 24, 39, .55); }
+.save-sheet-body { padding: 16px 12px; }
+.save-sheet-head { display: flex; align-items: center; gap: 14px; padding: 0 0 10px 12px; }
+.save-sheet-head .poster-frame { flex: none; width: 46px; border-radius: 8px; }
+.save-sheet-head .poster-placeholder { min-height: 0; font-size: 0; }
+.save-sheet-head h2 { flex: 1; min-width: 0; margin: 0; font: var(--heading-weight) 1.3rem/1.2 var(--font-serif); overflow-wrap: anywhere; }
+.save-sheet-close { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; background: transparent; color: inherit; }
+.save-sheet hr { height: 1px; margin: 6px 12px; border: 0; background: var(--line); }
+.save-choice { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 6px 12px; border: 0; border-radius: 14px; background: transparent; color: inherit; text-align: left; }
+.save-choice:hover:enabled { background: var(--c-lavender); }
+.save-choice > span:first-child { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: var(--c-orchid-light); color: var(--c-orchid); }
+.save-choice.on > span:first-child { background: #C63C6D; color: #FFFFFF; }
+.save-choice strong { display: block; font-weight: 600; }
+.save-choice small { display: block; font-size: .86rem; color: var(--ink-soft); }
+.where-to-watch { margin-top: 38px; min-height: 150px; }
+.where-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.where-head h2 { margin: 0; font: var(--heading-weight) var(--fs-group)/var(--lh-group) var(--font-serif); }
+.where-to-watch ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 46%), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.where-to-watch li { padding: 13px 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--cream); }
+.where-to-watch li strong { display: block; font-weight: 600; }
+.where-to-watch li span { font-size: .86rem; color: var(--ink-soft); }
+.where-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin: 10px 0 0; font-size: .82rem; color: var(--ink-soft); }
+.where-credit a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--c-berry); }
+.where-credit img { display: inline; }
+@media (hover: none) { .card-quick-actions { display: none; } }
+@media (max-width: 780px) {
+  body { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .mobile-nav { position: fixed; inset: auto 0 0; z-index: 90; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px 4px env(safe-area-inset-bottom); border-top: 1px solid var(--c-lavender-border); background: var(--cream); }
+  .mobile-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 56px; font-size: .75rem; font-weight: 600; color: var(--ink-soft); }
+  .mobile-nav a.active { color: var(--c-berry); }
+  .header-actions .icon-button[href="/watchlist"] { display: none; }
+  .app-toast { bottom: calc(78px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 28px); }
+  .save-sheet { width: 100%; margin: auto 0 0; border-radius: 24px 24px 0 0; }
+  .save-sheet-body { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .card-copy h3 { display: -webkit-box; min-height: 2.7em; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  /* Home: a short top, so the first posters are on the first screen. */
+  .hero-panel { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .hero-copy { padding: 22px 0 18px; }
+  .hero-copy > p, .hero-art, .trust-band { display: none; }
+  .hero h1 { margin-bottom: 16px; font-size: 1.8rem; line-height: 1.1; }
+  .hero .search-box { margin-top: 0; }
+  .prompt-row { flex-wrap: nowrap; margin: 12px -14px 0; padding-inline: 14px; overflow-x: auto; scrollbar-width: none; }
+  .prompt-row a { flex: none; }
+  .hero + .trust-band + .section { padding-top: 28px; }
+  .liked-section { padding-top: 0; }
+  .section-heading:has(.text-link) { flex-direction: row; align-items: flex-end; margin-bottom: 14px; }
+}

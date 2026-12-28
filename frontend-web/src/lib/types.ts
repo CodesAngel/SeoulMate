@@ -141,6 +141,9 @@ export type RecommendationResponse = {
   search_id?: string;
 };
 
+/** What to offer while a visitor types. */
+export type Suggestions = { dramas: Drama[]; people: { name: string; role: string }[] };
+
 export type SearchFilters = {
   query: string;
   topN?: number;

@@ -135,6 +135,7 @@ export default async function DramaPage({ params }: Props) {
         posterGallery={media?.gallery ?? undefined}
         trailer={media?.trailer ?? undefined}
         cast={media?.cast ?? undefined}
+        watch={media?.watch ?? undefined}
       />
     </>
   );

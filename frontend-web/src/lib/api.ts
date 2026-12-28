@@ -4,6 +4,7 @@ import type {
   ProfileResponse,
   RecommendationResponse,
   SearchFilters,
+  Suggestions,
   RatingEntry,
   WatchlistEntry,
   WatchStatus,
@@ -70,6 +71,15 @@ const recommendationSchema = z.object({
     .optional(),
   search_id: z.string().optional(),
 }).passthrough();
+// Fields the catalog has no value for arrive as null.
+const suggestionsSchema = z.object({
+  dramas: z.array(
+    z.object({ Title: z.string().min(1) }).passthrough().transform((drama) =>
+      Object.fromEntries(Object.entries(drama).filter(([, value]) => value !== null)),
+    ),
+  ),
+  people: z.array(z.object({ name: z.string(), role: z.string() })),
+});
 const watchStatusSchema = z.enum(["planned", "watching", "completed", "paused", "dropped"]);
 const watchlistEntrySchema = z.object({
   drama: dramaSchema,
@@ -231,6 +241,13 @@ export async function searchDramas(
   });
   recommendationSchema.parse(response);
   return response;
+}
+
+export async function getSuggestions(text: string, signal?: AbortSignal): Promise<Suggestions> {
+  const q = text.trim().slice(0, 100);
+  if (!q) return { dramas: [], people: [] };
+  if (IS_MOCK_MODE) return mock.mockSuggest(q, signal);
+  return suggestionsSchema.parse(await apiRequest(`/suggest?${new URLSearchParams({ q })}`, { signal }, 4_000)) as Suggestions;
 }
 
 export async function getDrama(

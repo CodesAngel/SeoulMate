@@ -23,11 +23,12 @@ import { PosterGallery } from "@/components/poster-gallery";
 import { PosterImage } from "@/components/poster-image";
 import { StarRating } from "@/components/star-rating";
 import { TrailerModal } from "@/components/trailer-modal";
+import { WhereToWatch } from "@/components/where-to-watch";
 import { getDrama, searchDramas } from "@/lib/api";
 import { dramaHref, dramaKey } from "@/lib/drama";
 import { dramaSummarySentences } from "@/lib/drama-summary";
 import { personPath } from "@/lib/people";
-import type { TmdbCast, TmdbGallery, TmdbTrailer } from "@/lib/tmdb";
+import type { TmdbCast, TmdbGallery, TmdbTrailer, TmdbWatch } from "@/lib/tmdb";
 import type { Drama, WatchStatus } from "@/lib/types";
 
 const WATCH_STATUS_OPTIONS: Array<{ value: WatchStatus; label: string }> = [
@@ -54,6 +55,7 @@ export function DramaDetail({
   posterGallery,
   trailer,
   cast,
+  watch,
 }: {
   title: string;
   aired?: string;
@@ -66,6 +68,8 @@ export function DramaDetail({
   trailer?: TmdbTrailer;
   // Cast photos and characters from TMDB; without it the cast stays as name tags.
   cast?: TmdbCast;
+  // Streaming services by country from TMDB.
+  watch?: TmdbWatch;
 }) {
   const { user } = useAuth();
   const {
@@ -78,6 +82,7 @@ export function DramaDetail({
     setWatchStatus,
     getRating,
     saveRating,
+    isHidden,
   } = useApp();
 
   const [ratingScore, setRatingScore] = useState<number | null>(null);
@@ -335,6 +340,8 @@ export function DramaDetail({
             </div>
           </section>
 
+          {watch && <WhereToWatch watch={watch} title={drama.Title} />}
+
           {/* SeoulMate's own summary, built from the drama's data */}
           <section className="detail-glance">
             <h2>At a glance</h2>
@@ -471,7 +478,7 @@ export function DramaDetail({
             <DramaGridSkeleton count={5} />
           ) : (
             <div className="drama-grid">
-              {(similarQuery.data?.recommendations || []).map((item, index) => (
+              {(similarQuery.data?.recommendations || []).filter((item) => !isHidden(item)).map((item, index) => (
                 <DramaCard
                   key={dramaKey(item)}
                   drama={item}

@@ -4,6 +4,16 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Phone layout, suggestions while typing and where to watch
+- **Menu bar on phones:** Home, Discover, My list, Community and Account (or Sign in) stay at the bottom of the screen. Taste profile, Watch Together and Wrapped stay in the menu at the top.
+- **Home on phones:** a short top with the example searches in one row, so the first posters are on the first screen. A new row, "If you loved X", goes by the visitor's highest rating (7 or more), else their last save; it shows on every screen size.
+- **Suggestions while typing** on Home and Discover: actors, directors, writers and dramas, plus the visitor's recent searches, which stay in their browser. On phones the search fills the screen. New API route `/suggest` (`backend/suggest.py`), about 10 ms.
+- **Save choices on touch screens:** the save button opens Plan to watch, Watching, Watched and "Not for me". The buttons on the poster needed a mouse. "Not for me" hides a drama from the results on that device, with Undo; it doesn't change the taste profile yet.
+- **Filters on phones** show as tags that are removed with one tap. Titles take two lines at most.
+- **"Show more dramas"** adds 20 at a time, up to 100.
+- **Where to watch** on drama pages: services by country, from TMDB, whose data comes from JustWatch (credited on the page). The country comes from the browser and can be changed.
+- 4 new unit tests. Search scores unchanged.
+
 ### New search page, drama cards and home page
 - **Search page:** the search box is on the page itself, also on phones, and the posters start much higher. Plain headings ("Dramas like My Mister", "Written by Kim Eun Sook") replace "Understood as ..." and "Expanded with ...". The Vibe Tuner moved below the results. "Show a different mix" only appears where it does something.
 - **Filters:** network, length, "based on" (webtoon, novel, true story) and completed join genre, rating and year. They are pills that apply at once on a computer, and a full-screen sheet on phones. All of them are in the page address, so a filtered search can be shared.

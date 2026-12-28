@@ -3,12 +3,9 @@
 .hero-copy { padding: clamp(42px, 5vw, 64px) clamp(0px, 3vw, 40px) clamp(42px, 5vw, 64px) 0; align-self: center; }
 .hero h1 { font-size: var(--fs-hero); line-height: 1.05; margin: 0 0 20px; max-width: 690px; color: #FFFFFF; }
 .hero-copy > p { max-width: 570px; line-height: 1.7; color: rgba(245, 238, 252, 0.85); font-size: 1.03rem; }
-.hero-search { margin-top: 32px; background: #FFFFFF; border-radius: 999px; padding: 7px 7px 7px 22px; display: flex; align-items: center; gap: 12px; max-width: 600px; box-shadow: 0 16px 36px rgba(10, 6, 20, 0.35); }
-.hero-search svg { color: var(--coral); flex: 0 0 auto; }
-.hero-search input { min-width: 0; flex: 1; height: 48px; border: 0; outline: 0; color: #151827; background: transparent; font-size: .92rem; }
-.hero-search input::placeholder { color: #8e8b99; }
-.hero-search button, .primary-button { border: 0; border-radius: 999px; background: var(--coral); color: white; padding: 14px 26px; font-weight: 700; transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease; }
-.hero-search button:hover, .primary-button:hover { background: var(--coral-dark); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(198, 60, 109, 0.35); }
+.primary-button { border: 0; border-radius: 999px; background: var(--coral); color: white; padding: 14px 26px; font-weight: 700; transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease; }
+.primary-button:hover { background: var(--coral-dark); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(198, 60, 109, 0.35); }
+.hero .search-box { max-width: 600px; margin-top: 30px; }
 .prompt-row { margin-top: 18px; display: flex; gap: 8px; flex-wrap: wrap; }
 .prompt-row a { display: inline-flex; align-items: center; min-height: 44px; font-size: .9rem; color: white; border: 1px solid rgba(255,255,255,.34); border-radius: 999px; padding: 0 16px; transition: background 180ms ease; }
 .prompt-row a:hover { background: rgba(255,255,255,.14); }

@@ -4,13 +4,6 @@
 .page-hero p { max-width: 620px; font-size: 1rem; line-height: 1.65; color: #646661; }
 /* Search page: search box, filters, then the posters as early as possible. */
 .discover { padding-block: 26px 72px; }
-.discover-search { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 20px; border: 1px solid var(--c-lavender-border); border-radius: 999px; background: var(--cream); color: var(--coral); }
-.discover-search:focus-within { border-color: var(--coral); }
-.discover-search svg { flex: none; }
-.discover-search input { flex: 1; min-width: 0; height: 46px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 1.05rem; }
-.discover-search button { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 46px; border: 0; border-radius: 999px; background: #C63C6D; color: #FFFFFF; padding: 0 26px; font-weight: 700; }
-.discover-search button:hover { background: #b0325f; }
-.discover-search button svg { display: none; }
 .discover-controls { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 16px 0 26px; }
 .choice-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .choice-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border: 1px solid var(--c-lavender-border); border-radius: 999px; background-color: var(--cream); color: var(--ink); padding: 0 17px; font-size: .92rem; font-weight: 500; }
@@ -20,7 +13,8 @@ select.choice-pill { appearance: none; field-sizing: content; max-width: 210px; 
 select.choice-pill.on { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 select.choice-pill option { background: var(--cream); color: var(--ink); }
 .filter-clear { min-height: 44px; border: 0; background: transparent; color: var(--coral-dark); padding: 0 8px; font-size: .92rem; font-weight: 700; }
-.filter-open { display: none; font-weight: 600; }
+.filter-open { font-weight: 600; }
+.filter-open, .filter-tag { display: none; }
 .filter-sheet { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--paper); color: var(--ink); }
 .filter-sheet[open] { display: flex; flex-direction: column; }
 .filter-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 6px 16px; }
@@ -79,13 +73,14 @@ select.choice-pill option { background: var(--cream); color: var(--ink); }
 }
 @media (max-width: 780px) {
   .discover { padding-block: 14px 48px; }
-  .discover-search { gap: 8px; padding-left: 14px; }
-  .discover-search input { font-size: 1rem; }
-  .discover-search button { width: 46px; padding: 0; }
-  .discover-search button span { display: none; }
-  .discover-search button svg { display: block; }
   .discover-controls { justify-content: flex-start; flex-wrap: nowrap; margin: 12px 0 18px; }
   .choice-row { display: none; }
-  .filter-open { display: inline-flex; }
+  .filter-open, .filter-tag { display: inline-flex; flex: none; }
+  .discover-controls { margin-inline: -14px; padding-inline: 14px; overflow-x: auto; scrollbar-width: none; }
+  .sort-pill { flex: none; }
   .results-toolbar { margin-bottom: 16px; }
 }
+.show-more { display: block; min-width: min(100%, 280px); min-height: 50px; margin: 34px auto 0; border: 1px solid var(--c-berry); border-radius: 999px; background: transparent; color: var(--c-berry); padding: 0 28px; font-weight: 700; }
+.show-more:hover { background: var(--c-berry-light); }
+.hidden-note { margin: 24px 0 0; text-align: center; font-size: .88rem; color: var(--ink-soft); }
+.hidden-note button { min-height: 44px; border: 0; background: transparent; color: var(--c-berry); padding: 0; font-weight: 700; text-decoration: underline; }

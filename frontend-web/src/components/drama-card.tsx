@@ -34,7 +34,7 @@ export function DramaCard({
   priority?: boolean;
 }) {
   const { user } = useAuth();
-  const { userId, sessionId, isSaved, toggleSaved, getWatchStatus, setWatchStatus } =
+  const { userId, sessionId, isSaved, toggleSaved, getWatchStatus, setWatchStatus, openSaveSheet } =
     useApp();
   const [hovered, setHovered] = useState(false);
 
@@ -137,8 +137,13 @@ export function DramaCard({
           <button
             type="button"
             className={`save-button ${saved ? "saved" : ""}`}
-            onClick={() => toggleSaved(drama)}
-            aria-label={saved ? `Remove ${drama.Title} from my list` : `Add ${drama.Title} to my list`}
+            onClick={() => {
+              // Touch screens have no hover, so the status buttons on the poster
+              // can't be reached there: the save button opens all the choices.
+              if (window.matchMedia("(hover: none), (max-width: 780px)").matches) openSaveSheet(drama);
+              else toggleSaved(drama);
+            }}
+            aria-label={saved ? `${drama.Title}: change or remove from my list` : `Save ${drama.Title}`}
           >
             {saved ? <BookmarkCheck size={19} /> : <Bookmark size={19} />}
           </button>

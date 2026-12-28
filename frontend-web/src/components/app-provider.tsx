@@ -10,6 +10,8 @@ import {
   useState,
 } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { SaveSheet } from "@/components/save-sheet";
+import { dramaHref } from "@/lib/drama";
 import {
   getMyRatings,
   getMyWatchlist,
@@ -39,12 +41,19 @@ type AppContextValue = {
   getWatchStatus: (drama: Drama) => WatchStatus | undefined;
   getRating: (drama: Drama) => number | undefined;
   toggleSaved: (drama: Drama) => void;
+  /** Opens the save choices (plan, watching, watched, not for me). */
+  openSaveSheet: (drama: Drama) => void;
+  /** Dramas marked "Not for me" in this browser. */
+  isHidden: (drama: Drama) => boolean;
+  hiddenCount: number;
+  showHidden: () => void;
   setWatchStatus: (drama: Drama, status: WatchStatus) => void;
   saveRating: (drama: Drama, rating: number) => Promise<void>;
   /** Saves episode progress to the account; returns false when it isn't saved there. */
   saveEpisodeProgress: (drama: Drama, episodes: number) => Promise<boolean>;
 };
 
+const HIDDEN_KEY = "seoulmate:hidden";
 const AppContext = createContext<AppContextValue | null>(null);
 
 function createId(prefix: string) {
@@ -83,6 +92,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ratingEntries, setRatingEntries] = useState<RatingEntry[]>([]);
   const [libraryError, setLibraryError] = useState("");
   const [notice, setNotice] = useState("");
+  const [sheetDrama, setSheetDrama] = useState<Drama | null>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
+  // The drama just hidden, so the message can offer to bring it back.
+  const [justHidden, setJustHidden] = useState("");
 
   useEffect(() => {
     const storedUser = localStorage.getItem("seoulmate:user") || createId("viewer");
@@ -100,6 +113,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       setGuestWatchlist([]);
     }
+    try {
+      const storedHidden: unknown = JSON.parse(localStorage.getItem(HIDDEN_KEY) || "[]");
+      if (Array.isArray(storedHidden)) setHidden(storedHidden.filter((item) => typeof item === "string"));
+    } catch {
+      // Unreadable: nothing is hidden.
+    }
     setStorageReady(true);
   }, []);
 
@@ -108,6 +127,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem("seoulmate:watchlist", JSON.stringify(guestWatchlist));
     }
   }, [guestWatchlist, storageReady]);
+
+  useEffect(() => {
+    if (storageReady) localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
+  }, [hidden, storageReady]);
 
   useEffect(() => {
     if (!storageReady || authLoading) return;
@@ -172,9 +195,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!notice) return;
-    const timeout = setTimeout(() => setNotice(""), 3200);
+    const timeout = setTimeout(() => {
+      setNotice("");
+      setJustHidden("");
+    }, justHidden ? 6000 : 3200);
     return () => clearTimeout(timeout);
-  }, [notice]);
+  }, [justHidden, notice]);
 
   const userId = user?.id ?? anonymousUserId;
   const watchlistEntries = useMemo<WatchlistEntry[]>(
@@ -254,6 +280,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [accountWatchlist, getAccessToken, isSaved, sessionId, user, userId],
   );
+
+  const isHidden = useCallback((drama: Drama) => hidden.includes(dramaHref(drama)), [hidden]);
+  const showHidden = useCallback(() => setHidden([]), []);
+  const openSaveSheet = useCallback((drama: Drama) => setSheetDrama(drama), []);
 
   const setWatchStatus = useCallback(
     (drama: Drama, status: WatchStatus) => {
@@ -346,6 +376,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       getWatchStatus,
       getRating,
       toggleSaved,
+      openSaveSheet,
+      isHidden,
+      hiddenCount: hidden.length,
+      showHidden,
       setWatchStatus,
       saveRating,
       saveEpisodeProgress,
@@ -353,14 +387,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [
       getRating,
       getWatchStatus,
+      hidden.length,
+      isHidden,
       isSaved,
       libraryError,
+      openSaveSheet,
       ratingEntries,
       ready,
       saveEpisodeProgress,
       saveRating,
       sessionId,
       setWatchStatus,
+      showHidden,
       toggleSaved,
       userId,
       watchlist,
@@ -372,7 +410,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <AppContext.Provider value={value}>
         {children}
-        {notice && <div className="app-toast" role="status" aria-live="polite">{notice}</div>}
+        {sheetDrama && (
+          <SaveSheet
+            drama={sheetDrama}
+            status={getWatchStatus(sheetDrama)}
+            signedIn={Boolean(user)}
+            onStatus={(status) => {
+              if (user) setWatchStatus(sheetDrama, status);
+              else if (!isSaved(sheetDrama)) toggleSaved(sheetDrama);
+            }}
+            onRemove={() => toggleSaved(sheetDrama)}
+            onHide={() => {
+              const key = dramaHref(sheetDrama);
+              setHidden((current) => [...current.filter((item) => item !== key), key]);
+              setJustHidden(key);
+              setNotice(`${sheetDrama.Title} is hidden`);
+            }}
+            onClose={() => setSheetDrama(null)}
+          />
+        )}
+        {notice && (
+          <div key={notice} className={`app-toast ${justHidden ? "long" : ""}`} role="status" aria-live="polite">
+            {notice}
+            {justHidden && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHidden((current) => current.filter((item) => item !== justHidden));
+                  setJustHidden("");
+                  setNotice("");
+                }}
+              >
+                Undo
+              </button>
+            )}
+          </div>
+        )}
       </AppContext.Provider>
     </QueryClientProvider>
   );
