@@ -20,6 +20,7 @@ export function PosterImage({
   priority = false,
   sizes = "(max-width: 640px) 44vw, (max-width: 1100px) 28vw, 220px",
   quality,
+  loading = false,
 }: {
   src?: string | null;
   alt: string;
@@ -27,6 +28,8 @@ export function PosterImage({
   sizes?: string;
   /** Must be listed in `images.qualities` in next.config.ts. */
   quality?: number;
+  /** The drama itself is still loading: shimmer instead of "Poster unavailable". */
+  loading?: boolean;
 }) {
   const resolved = resolvePosterUrl(src);
   const [attempt, setAttempt] = useState<Attempt>("optimized");
@@ -37,6 +40,8 @@ export function PosterImage({
     setAttemptFor(resolved);
     setAttempt("optimized");
   }
+
+  if (loading) return <div className="poster-loading" aria-hidden="true" />;
 
   if (!resolved || attempt === "failed") {
     return (

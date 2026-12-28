@@ -4,6 +4,9 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### No "Poster unavailable" flash on the home page
+- The two large posters at the top of the home page showed "Poster unavailable" for a moment while the day's picks were loading. They now show a plain shimmer. The message only appears when a poster is really missing or fails to load.
+
 ### Years, decades and episode counts in a search are followed (issue #4, items 3 and 11)
 - "best thriller of 2023", "romcom from the 2000s", "short drama under 10 episodes" and "dramas I can binge in a weekend" (up to 10 episodes) only return dramas that fit. Before, the year or number barely mattered: 2 of the first 8 results for "best thriller of 2023" were from 2023. Ranges, "before/after/since 2020", "50+ episodes" and "16-episode romance" work too (`backend/query_limits.py`).
 - A drama counts for a year when it aired in any part of it, like the year filter. Dramas with an unknown episode count never count as a match. The year filter on the page wins over a year in the search.

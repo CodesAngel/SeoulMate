@@ -163,7 +163,7 @@ export function HomePage({
           </div>
           <div className="hero-art" aria-hidden={!feature}>
             <div className="hero-poster-back">
-              <PosterImage src={backdrop?.poster_thumbnail_url ?? backdrop?.Image} alt={backdrop?.Title || "Featured drama"} sizes="(max-width: 950px) 50vw, 360px" />
+              <PosterImage src={backdrop?.poster_thumbnail_url ?? backdrop?.Image} alt={backdrop?.Title || "Featured drama"} loading={picksLoading} sizes="(max-width: 950px) 50vw, 360px" />
             </div>
             {(() => {
               const poster = (
@@ -173,6 +173,7 @@ export function HomePage({
                   <PosterImage
                     src={feature?.poster_original_url ?? feature?.poster_thumbnail_url ?? feature?.Image}
                     alt={feature?.Title || "Featured drama"}
+                    loading={picksLoading}
                     priority
                     sizes="(max-width: 950px) 60vw, 420px"
                     quality={90}
