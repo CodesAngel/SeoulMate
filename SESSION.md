@@ -17,36 +17,11 @@ Last updated 2026-12-28.
    - `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
    No new packages or migrations.
 3. **Then test live:** `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com
-   python tests/evaluation/search_regression_suite.py` should pass 123/123. One run takes about
+   python tests/evaluation/search_regression_suite.py` should pass 123/123 (143/143 with items 9 to 16). One run takes about
    two minutes against the live server; three parallel parts took 40 seconds.
 4. Tick items 1 to 8 and 11 on issue #4.
-5. **Next work: items 9 to 16 of issue #4** (asked for on 2026-12-28, not started: no code
-   written). See "Plan for items 9 to 16". Branch from `claude/korean-search`, or from `main` once
-   #24 is merged.
-
-### Plan for items 9 to 16
-
-Suggested order: 9, 16, 12, 15, 10, 13, 14 (11 is done). Ideas, none tried yet:
-
-- **9. Actors who collide.** `plays_in()` in `backend/app.py` still counts part of a longer name, so
-  `Song Kang` also matches Song Kang Ho. Only do that when nobody has exactly that name.
-  `Kim Soo Hyun` lists A-Teen, which has another Kim Soo Hyun; the catalog has names only, so
-  that needs a hand-made exception.
-- **16. Junk entries.** 12 dramas have no air date (Solo Leveling, second seasons not made yet); others
-  have no genre or are specials (Cheese in the Trap SP, The Heirs Christmas Edition, tvN O'PENing).
-  Rank them lower unless the search names them; keep them for "upcoming" (`is_upcoming`).
-- **12. The same popular dramas everywhere.** `sageuk romance` shows Business Proposal: genres in a
-  search match with "or", and the curated Romance list is added on top. Dramas with all the genres
-  should come first.
-- **15. A named drama is ignored.** "I just finished Goblin and I'm sad", "I loved Vincenzo", "what to
-  watch after Signal" should work like "like Goblin" (`extract_similar_to_title`).
-- **10. What is left:** `Reply series` should list the Reply dramas (`franchise_siblings`), and
-  `hotel de luna` should be checked again.
-- **13. Who has which job.** `female lead is a lawyer` puts Queen of Tears first. The catalog has role
-  tags such as "Gay Male Lead" and "Blind Female Lead"; check whether it has them for jobs
-  before relying on that.
-- **14. Wrong ending labels.** `dramas with a sad ending` shows Queen of Tears. The lists in
-  `backend/ranking/config/ending_priors.json` are written by hand.
+5. **Items 9 to 16 are done** on `claude/search-items-9-16`, built on #24. Merge it last; the live
+   suite then has 143 cases. **Next work:** what is left of items 17 and 18, then the follow-ups below.
 
 ## State
 
@@ -66,19 +41,21 @@ Suggested order: 9, 16, 12, 15, 10, 13, 14 (11 is done). Ideas, none tried yet:
 | 1. Genre words that match nothing gave an empty page | Done and live (PR #19) |
 | 2. One actor under two spellings | Done |
 | 3 and 11. Years, decades and episode counts | Merged (PR #20), not live yet |
-| 10. Typos and franchise names | Partly: `Reply series` still open |
 | 17. Seasons crowding "like X", same writer | Partly |
 | 4. Words mistaken for titles | PR #22, not merged yet |
 | 18. BL and webtoon data | Partly: BL works, webtoon still open |
 | 5, 7, 8. "Without", "like X but Y", directors | PR #23, not merged yet |
 | 6. Korean-script searches | PR #24, not merged yet |
-| 9, 12 to 16 | Open, next |
+| 9, 10, 12 to 16 | Done on `claude/search-items-9-16`, not merged yet |
 
 Small follow-ups found on the way:
 - `Park Seo Joon drama` and `IU drama` hide their dramas without the "Drama" genre (What's Wrong with Secretary
   Kim, Hotel del Luna). Dropping that filter for all actors is one condition in `recommend()`, but lowers real-world
   Hit@1 98.1% → 94.2%, because the expected answers for those cases don't list the dramas it adds.
 - `top dramas` still finds The King of Dramas.
+- Two genres outside the setting genres still match with "or": `medical romance` lists Business Proposal
+  fifth, `action comedy` second. Requiring both everywhere lowered several scores.
+- The namesake list has only Kim Soo Hyun; other shared names (Kim Ji Hoon) are not split.
 - "completed" is not checked: `completed dramas from 2026` can show dramas still airing.
 - A topic plus a year gets the year right but not always the topic: `time travel romance 2022`
   lists Business Proposal fourth.
@@ -90,21 +67,21 @@ Small follow-ups found on the way:
   change (PR #18). The hourly usage alert can't be built, because Hobby has no usage data.
 - #16 (hero poster WebP) is parked until the home page is reported or measured slow.
 
-## Scores now (with PRs #22 to #24)
+## Scores now (with PRs #22 to #24 and items 9 to 16)
 
 | Metric | Score |
 |---|---:|
-| Overall accuracy | 81.13% (measured before PR #19; every part below is unchanged since) |
+| Overall accuracy | 81.58% |
 | Search P@3 / R@10 / MRR / NDCG@10 | 66.67% / 96.28% / 0.992 / 0.964 |
-| Held-out topics P@5 / R@10 / Hit@1 | 72.4% / 33.6% / 76.2% |
+| Held-out topics P@5 / R@10 / Hit@1 | 72.4% / 34.5% / 76.2% |
 | Held-out actors P@5 | 92.0% |
-| Dev topics P@5 / R@10 / Hit@1 | 65.6% / 34.2% / 74.0% |
+| Dev topics P@5 / R@10 / Hit@1 | 66.0% / 34.4% / 74.0% |
 | Similar dramas P@5 / R@10 | 36.0% / 49.2% |
-| Tropes P@5 / R@10 | 64.4% / 75.0% |
-| Personalization (taste moved up) | 59.3% |
+| Tropes P@5 / R@10 | 64.4% / 76.0% |
+| Personalization (taste moved up) | 61.5% |
 | Real-world searches | 52/52, Hit@1 98.1% |
-| Regression suite | 123/123 |
-| pytest | 158 passed |
+| Regression suite | 143/143 |
+| pytest | 171 passed |
 
 Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 
@@ -184,9 +161,9 @@ The "SeoulMate" cloud environment can reach the live API over HTTPS, but not log
 
 ## Next steps (after "Start here")
 
-1. Items 9 to 16 of issue #4, then what is left of 17 and 18 (writers and webtoon origins, which the
+1. What is left of items 17 and 18 of issue #4 (writers and webtoon origins, which the
    catalog has no data for).
-2. Weakest scores: held-out R@10 (32%) and similar dramas (36% / 49%). Both likely need a
+2. Weakest scores: held-out R@10 (34.5%) and similar dramas (36% / 49%). Both likely need a
    better-trained search model, which is best done on a GPU.
 3. Reranker: only revisit with better training data. Version 2's combinations didn't help.
 4. Similar dramas has only 15 test seeds; adding more would make its tuning more reliable.

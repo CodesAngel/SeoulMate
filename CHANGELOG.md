@@ -4,6 +4,16 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Name mix-ups, series, jobs, endings and junk entries (issue #4, items 9, 10 and 12 to 16)
+- **Actors (9):** "Song Kang" no longer shows Song Kang Ho's dramas. Part of a longer name only counts when nobody has exactly that name. Dramas of a namesake (A-Teen has another Kim Soo Hyun) are listed by hand in `actor_namesakes.json`.
+- **Series (10):** "Reply series", "reply" and "School series" list the dramas of that series, oldest first, then similar ones.
+- **Both halves count (12):** "sageuk romance" shows historical dramas only, "time travel romance" romances only, and "zombie" no longer ends with Squid Game and Signal. It applies to setting genres (historical, fantasy, horror, sports), a trope with "romance", and zombies. Asking every drama to match every part was tried first and lowered real-world Hit@1 from 98.1% to 94.2%.
+- **Jobs (13):** "female lead is a lawyer" uses the catalog's tags for each lead ("Lawyer Female Lead"), so Queen of Tears, where the husband is the lawyer, is gone.
+- **Endings (14):** sad-ending searches no longer show Queen of Tears or Business Proposal, and "happy ending" is a wish, not the drama Happy Ending.
+- **The drama just seen (15):** "I just finished Goblin and I'm sad", "if I liked X" and "what to watch after X" work like "like X". "... and want something funny" is followed too.
+- **Junk entries (16):** dramas not aired yet, without a genre, or extras of another drama (epilogues, special editions, one-off shorts) come last. They are still found by name, and by "upcoming".
+- Overall accuracy 81.13% → 81.58%, personalization 59.3% → 61.5%, held-out topic R@10 33.6% → 34.5%, dev topic P@5 65.6% → 66.0%. No score dropped. 20 new regression cases (143) and 13 unit tests.
+
 ### Korean-script searches work (issue #4, item 6)
 - "사랑의 불시착" finds Crash Landing on You, "도깨비" finds Goblin and "박보영" shows Park Bo Young's dramas. Before, they returned unrelated dramas.
 - A Korean search is rewritten as the same search in English (`backend/korean.py`), so everything else works too: "도깨비 같은 드라마" (dramas like Goblin), "신원호 감독" (a director), "로맨스 없는 스릴러" (thriller without romance).

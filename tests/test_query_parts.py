@@ -1,4 +1,4 @@
-"""What a search wants, leaves out, and who directs it (issue #4, items 5, 7 and 8). No models or database."""
+"""What a search wants, leaves out, and who directs it (issue #4, items 5, 7, 8, 13 and 15). No models or database."""
 
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
-from query_parts import DirectorFinder, plain_twist, split_exclusions, twist_splits
+from query_parts import DirectorFinder, lead_job, plain_twist, seen_title, split_exclusions, twist_splits
 
 
 @pytest.mark.parametrize(
@@ -67,3 +67,37 @@ def test_plain_twist(twist, words):
 def test_directors(query, found):
     finder = DirectorFinder({"Shin Won Ho", "Kim Won Suk"}, ["Shin Won Ho", "Lee Min Ho"])
     assert finder.find(query, {"dramas"}) == found
+
+
+TITLES = {"goblin": "Goblin", "signal": "Signal", "crash landing on you": "Crash Landing on You"}
+
+
+@pytest.mark.parametrize(
+    "query, seen",
+    [
+        ("I just finished Goblin and I'm sad", ("Goblin", "")),
+        ("just finished watching Crash Landing on You, what next", ("Crash Landing on You", "")),
+        ("I loved Goblin and want something funny", ("Goblin", "funny")),
+        ("what to watch after Signal", ("Signal", "")),
+        ("I loved romance", (None, "")),
+        ("life after signal", (None, "")),  # nobody asks what to watch
+        ("time travel", (None, "")),
+    ],
+)
+def test_seen_title(query, seen):
+    assert seen_title(query, lambda words: TITLES.get(words.lower())) == seen
+
+
+@pytest.mark.parametrize(
+    "query, tags",
+    [
+        ("female lead is a lawyer", [{"lawyer female lead", "attorney female lead"}]),
+        ("male lead who is a chef", [{"chef male lead"}]),
+        ("detective female lead", [{"detective female lead"}]),
+        ("dramas about a female detective", [{"detective female lead"}]),
+        ("strong female lead", []),
+        ("lawyer drama", []),
+    ],
+)
+def test_lead_job(query, tags):
+    assert lead_job(query) == tags

@@ -130,6 +130,18 @@ def none_aired(data: dict):
     return bool(titles(data)) and not off, f"nothing already aired, off={off}"
 
 
+def all_tagged(tags: set[str]):
+    def check(data: dict):
+        off = [
+            item.get("Title")
+            for item in data.get("recommendations", [])
+            if not tags & {tag.strip() for tag in str(item.get("keywords", "")).split(",")}
+        ]
+        return bool(titles(data)) and not off, f"all tagged {sorted(tags)}, off={off}"
+
+    return check
+
+
 def no_tag(tag: str):
     def check(data: dict):
         off = [item.get("Title") for item in data.get("recommendations", []) if tag in str(item.get("keywords", "")).split(",")]
@@ -611,6 +623,94 @@ CASES = [
         name="a rating nothing reaches shows the best rated, labelled",
         params={"title": "dramas rated above 9.5", "top_n": 8, "debug": True},
         checks=[closest_for(other=["rated above 9.5"]), title_in_top("When Life Gives You Tangerines", 1)],
+    ),
+    # Actors with colliding names (issue #4, item 9)
+    SearchCase(
+        name="'Song Kang' is not Song Kang Ho",
+        params={"title": "Song Kang", "top_n": 10, "debug": True},
+        checks=[title_in_top("Sweet Home", 3), title_absent("Uncle Samsik")],
+    ),
+    SearchCase(
+        name="'Kim Soo Hyun' leaves out his namesake's dramas",
+        params={"title": "Kim Soo Hyun", "top_n": 10, "debug": True},
+        checks=[title_in_top("My Love from the Star", 3), title_absent("A-Teen")],
+    ),
+    # A series named as one (item 10)
+    *[
+        SearchCase(
+            name=f"series {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[title_in_top(title, len(expected)) for title in expected],
+        )
+        for query, expected in [
+            ("Reply series", ["Reply 1997", "Reply 1994", "Reply 1988"]),
+            ("reply", ["Reply 1997", "Reply 1994", "Reply 1988"]),
+            ("Hospital Playlist series", ["Hospital Playlist", "Hospital Playlist Season 2"]),
+        ]
+    ],
+    # Both halves of the search count (item 12)
+    *[
+        SearchCase(
+            name=f"both halves of {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=checks,
+        )
+        for query, checks in [
+            ("sageuk romance", [all_in_genre("Historical"), title_in_top("The Red Sleeve", 3)]),
+            ("time travel romance", [all_in_genre("Romance"), title_absent("Signal")]),
+            ("fantasy romance", [title_absent("Business Proposal"), title_in_top("Hotel del Luna", 3)]),
+            ("zombie", [title_absent("Squid Game"), title_absent("Signal"), title_in_top("All of Us Are Dead", 3)]),
+        ]
+    ],
+    # Which lead has the job (item 13)
+    *[
+        SearchCase(
+            name=f"job of the lead {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[all_tagged(tags), title_absent("Queen of Tears")],
+        )
+        for query, tags in [
+            ("female lead is a lawyer", {"Lawyer Female Lead", "Attorney Female Lead"}),
+            ("male lead is a chef", {"Chef Male Lead"}),
+            ("dramas with a female detective", {"Detective Female Lead"}),
+        ]
+    ],
+    # Endings (item 14)
+    *[
+        SearchCase(
+            name=f"ending {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("resolved_title", None), *checks],
+        )
+        for query, checks in [
+            ("dramas with a sad ending", [title_absent("Queen of Tears"), title_absent("Happy Ending Romance"), title_in_top("Youth of May", 3)]),
+            ("romance with sad ending", [title_absent("Queen of Tears"), title_absent("Business Proposal")]),
+            ("happy ending", [title_in_top("Business Proposal", 3)]),
+        ]
+    ],
+    # The drama just seen is the one to go by (item 15)
+    *[
+        SearchCase(
+            name=f"just seen {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("similar_to", seed), title_absent(seed)],
+        )
+        for query, seed in [
+            ("I just finished Goblin and I'm sad", "Guardian: The Lonely and Great God"),
+            ("if I liked Business Proposal", "Business Proposal"),
+            ("I loved Vincenzo", "Vincenzo"),
+        ]
+    ],
+    # Entries not aired, without a genre or not a drama of their own come last (item 16)
+    SearchCase(
+        name="a season that hasn't aired is not what to watch next",
+        params={"title": "Extraordinary Attorney Woo", "top_n": 8, "debug": True},
+        checks=[title_absent("Extraordinary Attorney Woo Season 2")],
+    ),
+    SearchCase(
+        name="an unaired drama is still found by name",
+        params={"title": "Solo Leveling", "top_n": 8, "debug": True},
+        checks=[has_debug_value("resolved_title", "Solo Leveling")],
     ),
     # Korean-script searches (issue #4, item 6)
     *[
