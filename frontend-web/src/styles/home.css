@@ -23,8 +23,11 @@
 .hero-feature-label { position: absolute; z-index: 4; left: 10%; bottom: 8%; max-width: 250px; }
 .hero-feature-label span { color: var(--lemon); font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .14em; }
 .hero-feature-label h2 { font: var(--heading-weight) var(--fs-section)/var(--lh-section) var(--font-serif); margin: 9px 0; color: white; }
-.poster-img { object-fit: cover; transition: transform 350ms ease; }
-.poster-loading { width: 100%; height: 100%; background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.14), rgba(255,255,255,.04)); background-size: 220% 100%; animation: shimmer 1.4s infinite; }
+.poster-img { object-fit: cover; transition: transform 350ms ease, opacity 350ms ease; }
+.poster-img.is-loading { opacity: 0; }
+@media (scripting: none) { .poster-img.is-loading { opacity: 1; } }
+/* Mid-tone, so the sweep shows on both the light and the dark poster frames. */
+.poster-loading { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(150,140,175,.1), rgba(150,140,175,.34), rgba(150,140,175,.1)); background-size: 220% 100%; animation: shimmer 1.4s infinite; }
 .poster-placeholder { width: 100%; height: 100%; min-height: 200px; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; color: rgba(255,255,255,.65); background: linear-gradient(145deg, #2a2236, #1c1825); font-size: .76rem; text-align: center; }
 .trust-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; margin-top: 22px; box-shadow: 0 10px 32px rgba(45, 23, 56, 0.05); }
 .trust-item { padding: 22px 28px; background: #FFFFFF; display: flex; align-items: center; gap: 16px; }
