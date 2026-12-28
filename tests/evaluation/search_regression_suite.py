@@ -130,6 +130,14 @@ def none_aired(data: dict):
     return bool(titles(data)) and not off, f"nothing already aired, off={off}"
 
 
+def no_tag(tag: str):
+    def check(data: dict):
+        off = [item.get("Title") for item in data.get("recommendations", []) if tag in str(item.get("keywords", "")).split(",")]
+        return bool(titles(data)) and not off, f"nothing tagged {tag}, off={off}"
+
+    return check
+
+
 def no_results(data: dict):
     return not titles(data), f"no results expected, got {titles(data)}"
 
@@ -603,6 +611,71 @@ CASES = [
         name="a rating nothing reaches shows the best rated, labelled",
         params={"title": "dramas rated above 9.5", "top_n": 8, "debug": True},
         checks=[closest_for(other=["rated above 9.5"]), title_in_top("When Life Gives You Tangerines", 1)],
+    ),
+    # "not", "without" and "no" leave things out (issue #4, item 5)
+    *[
+        SearchCase(
+            name=f"leaves out {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("resolved_title", None), *checks],
+        )
+        for query, checks in [
+            ("romance without love triangle", [all_in_genre("Romance"), no_tag("Love Triangle")]),
+            ("not sad romance", [all_in_genre("Romance"), no_genre("Melodrama")]),
+            ("romance without amnesia", [all_in_genre("Romance"), no_tag("Amnesia")]),
+            ("romance without time travel", [all_in_genre("Romance"), no_tag("Time Travel")]),
+            ("romcom without chaebol", [no_tag("Conglomerate"), no_tag("Rich Family")]),
+            ("thriller without romance", [all_in_genre("Thriller"), no_genre("Romance")]),
+            ("drama without a love triangle or amnesia", [no_tag("Love Triangle"), no_tag("Amnesia"), title_absent("The King of Dramas")]),
+            ("thriller not on netflix", [all_in_genre("Thriller"), title_absent("Squid Game")]),
+            ("romance no more than 16 episodes", [all_in_genre("Romance"), all_episodes_between(1, 16)]),
+        ]
+    ],
+    *[
+        SearchCase(
+            name=f"title with a negation {query!r} stays a title",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("resolved_title", expected)],
+        )
+        for query, expected in [("no gain no love", "No Gain, No Love"), ("marriage not dating", "Marriage, Not Dating")]
+    ],
+    # "like X but Y" follows both halves (issue #4, item 7)
+    *[
+        SearchCase(
+            name=f"like X but Y: {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("similar_to", seed), title_absent(seed), no_exact_match(None), *checks],
+        )
+        for query, seed, checks in [
+            ("something like Crash Landing on You but historical", "Crash Landing on You", [all_in_genre("Historical")]),
+            ("like Goblin but funny", "Guardian: The Lonely and Great God", [all_in_genre("Comedy")]),
+            ("like Signal but not sad", "Signal", [no_genre("Melodrama"), title_in_top("Stranger", 3)]),
+            ("like Crash Landing on You but without north korea", "Crash Landing on You", [title_absent("King2Hearts"), title_in_top("Descendants of the Sun", 3)]),
+            ("like Squid Game but shorter", "Squid Game", [all_episodes_between(1, 8)]),
+        ]
+    ],
+    SearchCase(
+        name="a title containing 'but' is not cut",
+        params={"title": "like Thirty but Seventeen", "top_n": 8, "debug": True},
+        checks=[has_debug_value("similar_to", "Thirty but Seventeen"), has_debug_value("twist", "")],
+    ),
+    # Directors (issue #4, item 8)
+    *[
+        SearchCase(
+            name=f"director search {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("director", name), *[title_in_top(title, 4) for title in expected]],
+        )
+        for query, name, expected in [
+            ("director Shin Won Ho", "Shin Won Ho", ["Reply 1988", "Hospital Playlist", "Prison Playbook"]),
+            ("directed by Kim Won Seok", "Kim Won Suk", ["Signal", "My Mister"]),
+            ("Lee Eung Bok", "Lee Eung Bok", ["Mr. Sunshine", "Descendants of the Sun"]),
+        ]
+    ],
+    SearchCase(
+        name="an actor who shares a director's name stays an actor without the cue",
+        params={"title": "Shin Won Ho", "top_n": 8, "debug": True},
+        checks=[has_debug_value("search_mode", "actor_based"), title_in_top("Big", 3)],
     ),
     # Years, decades and episode counts in the search are limits (issue #4, items 3 and 11)
     *[

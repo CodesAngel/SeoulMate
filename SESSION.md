@@ -19,7 +19,7 @@ Last updated 2026-12-28.
    (91/91 once item 4 is merged).
 3. Tick items 1, 2, 3 and 11 on issue #4.
 4. **Item 4 is done on branch `claude/sweet-feynman-c0eg94`, not merged yet.** After merging, update
-   the server as in step 1; the suite then has 91 cases. **Next work: item 6** (Korean names).
+   the server as in step 1; the suite then has 91 cases (112 with items 5, 7 and 8). **Next work: item 6** (Korean names).
 
 ## State
 
@@ -39,7 +39,8 @@ Last updated 2026-12-28.
 | 17. Seasons crowding "like X", same writer | Partly |
 | 4. Words mistaken for titles | Done on `claude/sweet-feynman-c0eg94`, not merged yet |
 | 18. BL and webtoon data | Partly: BL works, webtoon still open |
-| 5 to 9, 12 to 16 | Open |
+| 5, 7, 8. "Without", "like X but Y", directors | Done on a branch after PR #22, not merged yet |
+| 6, 9, 12 to 16 | Open |
 
 Small follow-ups found on the way:
 - `Park Seo Joon drama` and `IU drama` hide their dramas without the "Drama" genre (What's Wrong with Secretary
@@ -70,8 +71,8 @@ Small follow-ups found on the way:
 | Tropes P@5 / R@10 | 64.4% / 75.0% |
 | Personalization (taste moved up) | 59.3% |
 | Real-world searches | 52/52, Hit@1 98.1% |
-| Regression suite | 91/91 |
-| pytest | 103 passed |
+| Regression suite | 112/112 |
+| pytest | 128 passed |
 
 Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 
@@ -144,7 +145,7 @@ The "SeoulMate" cloud environment can reach the live API over HTTPS, but not log
 
 ## Next steps (after "Start here")
 
-1. Continue issue #4 in its order: item 6 (Korean names), then 5, 7 and 8.
+1. Continue issue #4 in its order: item 6 (Korean names), then 9 and the rest.
 2. Weakest scores: held-out R@10 (32%) and similar dramas (36% / 49%). Both likely need a
    better-trained search model, which is best done on a GPU.
 3. Reranker: only revisit with better training data. Version 2's combinations didn't help.

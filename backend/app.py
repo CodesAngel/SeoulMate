@@ -32,7 +32,8 @@ if sys.platform == "win32":
 
 # Import Phase 1 enhancements
 from query_analyzer import ACTOR_ALIASES, QueryAnalyzer, QueryIntent, get_search_strategy
-from query_limits import QueryLimits, parse_query_limits
+from query_limits import FILLER, QueryLimits, parse_query_limits
+from query_parts import MOOD_GROUPS, MOODS, DirectorFinder, plain_twist, split_exclusions, twist_splits
 from analytics import get_tracker
 
 # Import Phase 2 enhancements
@@ -1083,7 +1084,7 @@ def resolve_title(user_input: str, candidates, fuzzy_threshold=90):
 
 
 def extract_similar_to_title(query: str, candidates):
-    """Extract and resolve titles from user phrases such as 'like Goblin'."""
+    """(title, how it was found, twist) for phrases such as 'like Goblin but funny'."""
     patterns = [
         r"(?:something\s+)?(?:like|similar to|same as|shows like|dramas like|more like)\s+(.+)",
         r"(.+)\s+(?:similar|vibes|vibe)$",
@@ -1096,10 +1097,20 @@ def extract_similar_to_title(query: str, candidates):
         raw_title = raw_title.strip(" .!?")
         if not raw_title:
             continue
+        # The whole text may be the title ("Thirty but Seventeen"); else cut at "but".
+        splits = twist_splits(raw_title)
+        if splits and not (
+            resolve_title(raw_title, candidates, fuzzy_threshold=101)[0]
+            or resolve_spelling_typo(raw_title)[0]
+        ):
+            for name, twist in splits:
+                resolved, source = resolve_title(name, candidates, fuzzy_threshold=82)
+                if resolved:
+                    return resolved.get("Title"), source, plain_twist(twist)
         resolved, source = resolve_title(raw_title, candidates, fuzzy_threshold=82)
         if resolved:
-            return resolved.get("Title"), source
-    return None, None
+            return resolved.get("Title"), source, ""
+    return None, None, ""
 
 
 def drama_aired_years(drama):
@@ -1480,6 +1491,90 @@ def match_tropes(query: str):
                 matches.append((name, alias_norm, titles))
                 break
     return matches
+
+
+def find_exclusions(phrases):
+    """What the things a search leaves out mean in the catalog, or None when a "not ..."
+    names nothing known (then it is part of the story: "a man who can not die")."""
+    found = {"genres": set(), "moods": set(), "titles": set(), "phrases": [], "networks": []}
+    for phrase, sure in phrases:
+        words = phrase.split()
+        moods = {MOOD_GROUPS.get(w, w) for w in words if w in MOODS}
+        tropes = match_tropes(phrase)
+        tags = match_tag_priors(phrase)
+        if not tropes and not tags and not moods:
+            tags = semantic_tag_matches(phrase)
+        # "love" in "love triangle" is not the Romance genre.
+        covered = {
+            w for name in [a for _, a, _ in tropes] + [p for p, _, _ in tags]
+            if len(name.split()) > 1 for w in name.split()
+        }
+        entities = query_analyzer.analyze(" ".join(w for w in words if tag_word_stem(w) not in {tag_word_stem(c) for c in covered}))["entities"]
+        genres = {g for g in entities["genres"] if g != "Drama"}
+        if re.search(r"\b(?:zombies?|apocalypse)\b", phrase):
+            genres.discard("Thriller")
+        networks = parse_query_limits(phrase).networks
+        if not (moods or tropes or tags or genres or networks or sure):
+            return None
+        found["genres"] |= genres
+        found["moods"] |= moods | set(entities["emotions"])
+        for _, _, titles in tropes + tags:
+            found["titles"].update(titles)
+        found["networks"] += networks
+        if not (genres or moods or networks):
+            found["phrases"].append(phrase)
+    return found
+
+
+def has_excluded(drama, found):
+    if drama["Title"] in found["titles"]:
+        return True
+    if found["networks"] and QueryLimits(networks=tuple(found["networks"])).network_fits(drama.get("Network")):
+        return True
+    text = " ".join(str(drama.get(field, "")) for field in ["Title", "Description", "keywords"]).lower()
+    return any(re.search(rf"\b{re.escape(phrase)}", text) for phrase in found["phrases"])
+
+
+def twist_candidates(wanted, dramas):
+    """Dramas with what the "but ..." of "like X but historical" asks for."""
+    tropes = match_tropes(wanted)
+    tags = match_tag_priors(wanted)
+    covered = {w for _, alias, _ in tropes for w in alias.split()}
+    genres = [
+        g for g in query_analyzer.analyze(wanted)["entities"]["genres"]
+        if g != "Drama" and g.lower() not in covered
+    ]
+    if not (tropes or tags or genres):
+        tags = semantic_tag_matches(wanted)
+    checks = [lambda d, g=g: drama_matches_detected_genre(d, g) for g in genres]
+    checks += [lambda d, titles=set(titles): d["Title"] in titles for _, _, titles in tropes + tags]
+    if checks:
+        every = [d for d in dramas if all(check(d) for check in checks)]
+        return every if len(every) >= 5 else [d for d in dramas if any(check(d) for check in checks)]
+    # Nothing the catalog has a name for: the dramas closest in meaning to the words.
+    _, ids = index.search(cached_encode(wanted, mode="query"), 200)
+    near = {metadata[i]["Title"] for i in ids[0] if 0 <= i < len(metadata)}
+    return [d for d in dramas if d["Title"] in near]
+
+
+def compare_length(twist, seed):
+    """"shorter"/"longer" than the named drama, as a check on another drama."""
+    length = drama_episodes(seed)
+    if length and re.search(r"\bshorter\b", twist):
+        return lambda d: 0 < drama_episodes(d) < length
+    if length and re.search(r"\blonger\b", twist):
+        return lambda d: drama_episodes(d) > length
+    return None
+
+
+DIRECTORS = DirectorFinder(
+    {name.strip() for m in metadata for name in str(m.get("Director", "") or "").split(",") if name.strip()},
+    [*CAST_CREDITS, *ACTOR_ALIASES],
+)
+
+
+def directed_by(drama, name):
+    return name in [person.strip() for person in str(drama.get("Director", "") or "").split(",")]
 
 
 PERSONALIZATION_POOL_FACTOR = 2
@@ -2012,7 +2107,26 @@ def recommend(
         "seen_titles_penalized": len(seen_title_set),
         "extra_prior_terms": [],
     }
-    matched_extra_priors = extra_prior_matches(f"{title} {keywords or ''}")
+    extracted_similar_to, extracted_source, twist = extract_similar_to_title(title, metadata)
+    if similar_to:
+        twist = ""  # the visitor picked the drama; the text is only its label
+    # `topic` is what the search wants: without a director's name or the things it leaves
+    # out, and only the "but ..." of "like X but ...".
+    named_director, topic = (
+        DIRECTORS.find(title, FILLER) if not extracted_similar_to else (None, title)
+    )
+    topic = twist or topic
+    exclusions = None
+    wanted, excluded_phrases = split_exclusions(topic)
+    if excluded_phrases and (
+        twist
+        # "Not Others", "No Gain No Love" are titles
+        or not (resolve_title(topic, metadata, fuzzy_threshold=95)[0] or resolve_spelling_typo(topic)[0])
+    ):
+        exclusions = find_exclusions(excluded_phrases)
+        if exclusions:
+            topic = wanted
+    matched_extra_priors = extra_prior_matches(f"{topic} {keywords or ''}")
     has_specific_extra_prior = any(
         category in SPECIFIC_EXTRA_PRIOR_CATEGORIES
         for category, _, _ in matched_extra_priors
@@ -2020,7 +2134,6 @@ def recommend(
     generic_quality_query = is_generic_quality_query(title)
     debug_info["generic_quality_query"] = generic_quality_query
 
-    extracted_similar_to, extracted_source = extract_similar_to_title(title, metadata)
     if not similar_to and extracted_similar_to:
         similar_to = extracted_similar_to
         debug_info["similar_to"] = similar_to
@@ -2071,7 +2184,7 @@ def recommend(
             return cached
 
     # ---- Stage 4.0: QUERY ANALYSIS (Phase 1) ----
-    analysis = query_analyzer.analyze(title)
+    analysis = query_analyzer.analyze(topic)
     intent = analysis["intent"]
     expanded_query = analysis["expanded_query"]
     dynamic_alpha = analysis["dynamic_alpha"]
@@ -2081,7 +2194,7 @@ def recommend(
     # not genres, otherwise "found family" hard-filters to the Family genre. The
     # generic "Drama" (from "drama"/"kdrama") is dropped too: "body swap kdrama"
     # filtered out Alchemy of Souls, Big and Moon River (issue #6).
-    matched_tropes = match_tropes(title)
+    matched_tropes = match_tropes(topic)
     if matched_tropes:
         trope_words = {word for _, alias, _ in matched_tropes for word in alias.split()}
         trope_words.add("drama")
@@ -2105,7 +2218,7 @@ def recommend(
     # Any other MyDramaList tag named in the query ("single mother", "serial killing")
     matched_tags = (
         match_tag_priors(
-            title,
+            topic,
             covered_words={w for _, alias, _ in matched_tropes for w in alias.split()},
         )
         if TAG_PRIOR_MODE != "off"
@@ -2121,11 +2234,12 @@ def recommend(
     if entities.get("actors"):
         print(f"🎬 Detected Actors: {entities['actors']}")
 
-    excluded_genres = entities.get("exclude_genres", [])
-    excluded_themes = entities.get("exclude_themes", [])
-    excluded_emotions = entities.get("exclude_emotions", [])
+    excluded_genres = sorted(exclusions["genres"]) if exclusions else []
+    excluded_emotions = sorted(exclusions["moods"]) if exclusions else []
     debug_info["excluded_genres"] = excluded_genres
-    debug_info["excluded_themes"] = excluded_themes
+    debug_info["excluded_themes"] = [phrase for phrase, _ in excluded_phrases] if exclusions else []
+    debug_info["director"] = named_director
+    debug_info["twist"] = twist
     debug_info["excluded_emotions"] = excluded_emotions
 
     # Get search strategy for this intent
@@ -2141,15 +2255,17 @@ def recommend(
 
     # Networks, ratings, years... named in the query. A year filter the visitor set wins over
     # the query's.
-    limits = parse_query_limits(title, TITLE_YEARS)
+    limits = parse_query_limits(topic, TITLE_YEARS)
     if year and limits.years:
         limits = replace(limits, years=())
 
     # Check for exact title match FIRST - skip filtering if exact match exists
     exact_title_match, title_match_source = (
-        (None, None) if trope_overrides_title else resolve_title(title, metadata, fuzzy_threshold=95)
+        (None, None)
+        if trope_overrides_title or exclusions or named_director
+        else resolve_title(title, metadata, fuzzy_threshold=95)
     )
-    if not exact_title_match and not trope_overrides_title and not entities.get("actors"):
+    if not exact_title_match and not (exclusions or named_director) and not trope_overrides_title and not entities.get("actors"):
         exact_title_match, title_match_source = resolve_spelling_typo(title)
     title_resolution_match = exact_title_match
     if title_resolution_match:
@@ -2162,7 +2278,7 @@ def recommend(
         # Skip to search with exact match prioritized
     else:
         # Apply detected genres as filters if no explicit genre filter provided
-        if limits.only_limits or any(
+        if limits.only_limits or named_director or exclusions or any(
             " " not in actor and actor not in ACTOR_ALIASES for actor in entities.get("actors") or []
         ):
             # "tvN dramas", "Rain dramas": here "dramas" means any show, not the Drama genre.
@@ -2220,7 +2336,7 @@ def recommend(
         )
 
     # A title ("Reply 1988") or "like X" search names a drama, not a limit.
-    if title_resolution_match or is_similar_query:
+    if title_resolution_match or (is_similar_query and not twist):
         limits = QueryLimits()
     # Netflix shows many dramas the catalog lists under their Korean network.
     network_titles = {
@@ -2315,16 +2431,18 @@ def recommend(
                 for excluded in excluded_genres
             )
         ]
-    if excluded_themes:
-        filtered_metadata = [
-            r
-            for r in filtered_metadata
-            if not any(
-                excluded in str(r.get("Description", "")).lower()
-                or excluded in str(r.get("keywords", "")).lower()
-                for excluded in excluded_themes
-            )
-        ]
+    if exclusions:
+        filtered_metadata = [r for r in filtered_metadata if not has_excluded(r, exclusions)]
+    if named_director:
+        filtered_metadata = [r for r in filtered_metadata if directed_by(r, named_director)]
+    if twist and "twist" not in leave_out:
+        seed = next(m for m in metadata if m["Title"] == similar_to)
+        length_fits = compare_length(twist, seed)
+        if length_fits:
+            filtered_metadata = [r for r in filtered_metadata if length_fits(r)]
+        # What the length and the limits ("on netflix") don't already say
+        if topic and not length_fits and not limits.only_limits:
+            filtered_metadata = twist_candidates(topic, filtered_metadata)
     if excluded_emotions:
         emotion_exclusion_terms = {
             "dark": ["dark", "grim", "violent", "violence", "brutal", "serial killer"],
@@ -2341,10 +2459,12 @@ def recommend(
             r
             for r in filtered_metadata
             if not any(
-                term in " ".join(
-                    str(r.get(field, ""))
-                    for field in ["Title", "Genre", "Description", "keywords"]
-                ).lower()
+                re.search(rf"\b{re.escape(term)}\b", text)
+                for text in [
+                    " ".join(
+                        str(r.get(field, "")) for field in ["Title", "Genre", "Description", "keywords"]
+                    ).lower()
+                ]
                 for term in excluded_terms
             )
         ]
@@ -2362,7 +2482,10 @@ def recommend(
     # dramas is a Thriller. Search again without that part of the query and say so.
     # Filters the visitor set and things they excluded stay strict.
     if not filtered_metadata and not leave_out:
-        for parts in fallback_plan(query_genre_filter, limits, bool(detected_actors)):
+        plan = fallback_plan(query_genre_filter, limits, bool(detected_actors or named_director))
+        if twist:
+            plan = [{"twist"}, {"twist", *limits.labels}]
+        for parts in plan:
             closest = recommend(**{**call_args, "leave_out": frozenset(parts)})
             if closest["recommendations"]:
                 closest["no_exact_match"] = {
@@ -2373,7 +2496,8 @@ def recommend(
                         label
                         for name, label in limits.labels.items()
                         if name in parts and name not in {"years", "episodes"}
-                    ],
+                    ]
+                    + ([f"like {similar_to} but {twist}"] if "twist" in parts else []),
                 }
                 return closest
 
@@ -2438,6 +2562,7 @@ def recommend(
 
     if (
         not drama
+        and topic == title
         and not trope_overrides_title
         and intent == QueryIntent.VAGUE
         and not generic_quality_query
@@ -2938,7 +3063,7 @@ def recommend(
         and TAG_PRIOR_MODE != "off"
         and SEMANTIC_TAG_MODE != "off"
     ):
-        matched_tags = semantic_tag_matches(title)
+        matched_tags = semantic_tag_matches(topic)
         if matched_tags:
             debug_info["semantic_tags"] = [phrase for phrase, _, _ in matched_tags]
     # A curated list for a longer phrase is more specific than a tag inside it:
@@ -2987,7 +3112,9 @@ def recommend(
     # "best thriller of 2023" names a genre and a limit but no story: the curated genre
     # lists cover every year, so rank the dramas inside the limit by how many watched them,
     # after the curated picks for that year or length ("2024 drama").
-    if limits.only_limits or (
+    # The same goes for what is left after leaving things out ("romance without amnesia").
+    only_exclusions = bool(exclusions) and set(re.findall(r"[a-z]+", topic)) <= FILLER
+    if limits.only_limits or named_director or only_exclusions or (
         limits
         and genre_filter_active
         and not (matched_tags or matched_tropes or detected_actors)
@@ -3008,6 +3135,17 @@ def recommend(
             list(dict.fromkeys(picks)),
             boost=3.0,
             decay=0.05,
+        )
+
+    elif exclusions and genre_filter_active and not (matched_tags or matched_tropes or detected_actors):
+        # "romance without amnesia": well-known dramas after the curated ones, which are few
+        # once the excluded ones are gone. Weak on purpose: stronger lowered real-world Hit@1.
+        add_prior_title_boosts(
+            combined_scores,
+            filtered_metadata,
+            [d["Title"] for d in sorted(filtered_metadata, key=_watchers, reverse=True)[:40]],
+            boost=0.8,
+            decay=0.02,
         )
 
     if generic_quality_query:
@@ -3138,7 +3276,12 @@ def recommend(
     if similar_to:
         # Find dramas similar to a given title within filtered metadata
         sim_drama = next(
-            (m for m in filtered_metadata if m["Title"].lower() == similar_to.lower()),
+            (
+                m
+                # The drama itself may have what the search leaves out.
+                for m in (metadata if topic != title else filtered_metadata)
+                if m["Title"].lower() == similar_to.lower()
+            ),
             None,
         )
         if sim_drama:
@@ -3411,6 +3554,7 @@ def recommend(
             "confidence": analysis["confidence"],
             # Catalog people named in the query; the site links to their pages.
             "actors": catalog_people_named(analysis["entities"].get("actors", [])),
+            "directors": [named_director] if named_director else [],
         },
         "filters": {
             "genre": genre,

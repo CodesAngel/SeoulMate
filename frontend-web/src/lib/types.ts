@@ -124,6 +124,7 @@ export type RecommendationResponse = {
     confidence?: number;
     /** Catalog people named in the query (newer API only). */
     actors?: string[];
+    directors?: string[];
   };
   recommendations: Drama[];
   /** Set when the query named a drama: the list then holds dramas *like* it. */

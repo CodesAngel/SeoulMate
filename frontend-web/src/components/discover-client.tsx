@@ -104,7 +104,9 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
         ...(missed.other ?? []),
       ].filter(Boolean)
     : [];
-  const people = matched ? [] : (result.data?.analysis?.actors ?? []).slice(0, 2);
+  const people = matched ? [] : [
+    ...new Set([...(result.data?.analysis?.directors ?? []), ...(result.data?.analysis?.actors ?? [])]),
+  ].slice(0, 2);
 
   return (
     <>

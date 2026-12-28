@@ -550,7 +550,7 @@ class QueryAnalyzer:
         # The excluded part ends at the end of its clause: in "not too dark, but
         # funny" only "too dark" is excluded, and "funny" is still wanted.
         exclusion_match = re.search(
-            r"\b(?:not|without|except|exclude|no)\b\s+(.+?)(?=\s*(?:[,.;!?]|\bbut\b|$))",
+            r"\b(?:not|without|except|exclude|no)\b\s+(?!(?:more|less|fewer|longer|later|earlier)\b)(.+?)(?=\s*(?:[,.;!?]|\bbut\b|$))",
             query_lower,
         )
         if exclusion_match:
