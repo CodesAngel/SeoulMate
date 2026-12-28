@@ -7,6 +7,7 @@ Important project history reconstructed from Git commits and project documentati
 ### Website builds only when the website changes (issue #17, part 1)
 - Every push to `main` used to redeploy the website, even one that only changed the backend, the docs or the search tests. Each deploy clears the week-long page cache, so the next crawl renders every page again and uses Vercel CPU time, the one Hobby limit that can still pause the site (4 h a month).
 - `frontend-web/vercel.json` now tells Vercel to skip the build when nothing in `frontend-web/` changed (`ignoreCommand`). Pull request previews are skipped the same way.
+- No hourly usage alert (issue #17, part 2): Vercel's usage data (`vercel usage`, `GET /v1/billing/charges`) needs a paid plan. On Hobby it answers "Billing cost data is unavailable", so the Usage page in the dashboard stays the place to check.
 
 ### AI training crawlers blocked, posters no longer use Vercel's image optimizer
 - On 27 Dec, a few hours after the site came back, GPTBot and Meta's crawler (meta-externalagent) fetched the whole site and used up the Vercel Hobby image allowance (5K transformations).
