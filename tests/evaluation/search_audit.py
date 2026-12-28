@@ -1,4 +1,4 @@
-"""Fan-style searches for items 1 to 16 of issue #4, each checked against the catalog
+"""Fan-style searches for items 1 to 18 of issue #4 (0: the follow-ups), each checked against the catalog
 data in the results (genre, year, tags, cast...).
 
 Wider than search_regression_suite.py: other wordings of each fault, and searches that
@@ -9,7 +9,7 @@ look like one but aren't. Run it against a running API:
 import os
 import re
 import sys
-from datetime import date
+from datetime import date, datetime
 
 import requests
 from concurrent.futures import ThreadPoolExecutor as T
@@ -37,6 +37,20 @@ DR = lambda n: ("directed " + n, lambda R, x: all(n in d["Director"] for d in R)
 IN = lambda *t, k=5: (f"top{k} has {t}", lambda R, x: all(any(i == d["Title"] for d in R[:k]) for i in t))
 ANY = lambda *t, k=5: (f"top{k} any {t}", lambda R, x: any(d["Title"] in t for d in R[:k]))
 OUT = lambda *t: (f"without {t}", lambda R, x: not {d["Title"] for d in R} & set(t))
+OR = lambda *kinds: (
+    f"from a {kinds}",
+    lambda R, x: all(any(k in f"{d['keywords']} {d['Description']}".lower() for k in kinds) for d in R),
+)
+
+
+def ended(d):
+    try:
+        return datetime.strptime(str(d.get("Release Years")).split(" - ")[-1].strip(), "%b %d, %Y").date() < date.today()
+    except ValueError:
+        return False
+
+
+ENDED = ("all ended", lambda R, x: all(ended(d) for d in R))
 RES = lambda t: (f"resolved {t}", lambda R, x: x["debug"].get("resolved_title") == t)
 SIM = lambda t: (f"similar to {t}", lambda R, x: t in (x["debug"].get("similar_to"), x["debug"].get("resolved_title")))
 NEAR = ("labelled closest", lambda R, x: bool(x.get("no_exact_match")))
@@ -244,6 +258,39 @@ A = [
     (16, "revenge billionaire", [("aired+genre", lambda R, x: all(yrs(d) and d["Genre"] for d in R))]),
     (16, "tvN short drama", [("no one-offs", lambda R, x: not any("PENing" in d["Title"] for d in R))]),
     (16, "All of Us Are Dead Season 2", [RES("All of Us Are Dead Season 2")]),
+    (17, "dramas like Another Miss Oh", [ANY("My Mister", "My Liberation Notes", k=8)]),
+    (17, "similar to The Glory", [ANY("Mr. Sunshine", "The Heirs", "Descendants of the Sun", "Secret Garden", GOB, k=8)]),
+    (17, "like Vincenzo", [ANY("Good Manager", "The Fiery Priest", k=8)]),
+    (18, "adapted from a webtoon", [OR("webtoon"), EX]),
+    (18, "webtoon adaptations with romance", [OR("webtoon"), G("Romance")]),
+    (18, "k-dramas made from web novels", [OR("web novel")]),
+    (18, "drama based on a book", [OR("novel")]),
+    (18, "based on real events", [OR("true story", "true events", "real events")]),
+    (18, "school drama based on a webtoon", [OR("webtoon")]),
+    (18, "original story not a webtoon", [("no webtoon", lambda R, x: not any("webtoon" in t for d in R for t in tags(d)))]),
+    (18, "GL drama", [AT("Lesbian Romance", "Lesbian Relationship", "Lesbian Female Lead")]),
+    (0, "Hyun Bin drama", [ANY("My Lovely Sam Soon", "Secret Garden", CL)]),
+    (0, "Lee Dong Wook dramas", [IN("Tale of the Nine-Tailed", GOB)]),
+    (0, "very short dramas", [E(1, 8)]),
+    (0, "a short series", [("dramas", lambda R, x: len(R) == 8)]),
+    (0, "the girl with short hair", [("no length", lambda R, x: not x["debug"].get("query_limits"))]),
+    (0, "female prosecutor", [AT("Prosecutor Female Lead")]),
+    (0, "lady judge", [ANY("The Judge from Hell", "Juvenile Justice", k=3)]),
+    (0, "historical mystery", [G("Historical"), G("Mystery")]),
+    (0, "crime comedy", [G("Crime"), G("Comedy")]),
+    (0, "horror romance", [G("Horror"), G("Romance")]),
+    (0, "youth thriller", [G("Youth"), G("Thriller")]),
+    (0, "Seo Ji Hye", [OUT("Love All Play", "My Perfect Stranger")]),
+    (0, "Jung Kyung Ho", [OUT("Recipe for Youth"), IN("Hospital Playlist")]),
+    (0, "Nam Ji Hyun", [OUT("Love Cells", "Strongest Deliveryman")]),
+    (0, "finished airing 2026 thrillers", [Y(2026, 2026), G("Thriller"), ENDED]),
+    (0, "dramas that already ended", [ENDED]),
+    (0, "I completed Goblin", [SIM(GOB)]),
+    (0, "zombie drama 2020", [Y(2020, 2020)]),
+    (0, "medical dramas 2023", [Y(2023, 2023), IN("Doctor Cha", "Daily Dose of Sunshine", k=4)]),
+    (0, "school romance 2021", [Y(2021, 2021), G("Romance")]),
+    (0, "Hyun Bin horror", [NEAR, C("Hyun Bin")]),
+    (0, "Gong Yoo crime", [C("Gong Yoo")]),
 ]
 
 
@@ -265,7 +312,7 @@ def run(a):
 
 with T(4) as t:
     res = list(t.map(run, A))
-for i in range(1, 17):
+for i in range(19):
     r = [z for z in res if z[0] == i]
     print(f"item {i}: {sum(not z[2] for z in r)}/{len(r)}")
 print()

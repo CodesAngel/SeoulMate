@@ -1,8 +1,688 @@
 {
-  "_comment": "Dramas credited to a different person with the same name. The catalog has names only, so these are listed by hand; a search for the actor leaves them out.",
-  "Kim Soo Hyun": [
-    "A-Teen",
-    "A-Teen Season 2",
-    "Go, Back Diary"
+ "_comment": "Actors who share a name, from the person links on the saved MyDramaList pages. Written by scripts/find_namesakes.py. left_out: dramas of a much less known namesake. after: dramas of one about as well known, listed after the first person's.",
+ "Cho Yi Hyun": {
+  "left_out": [
+   "109 Strange Things"
   ]
+ },
+ "Choi Jung Woo": {
+  "after": [
+   "At a Distance, Spring Is Green"
+  ]
+ },
+ "Choi Min Ho": {
+  "left_out": [
+   "Something's Not Right"
+  ]
+ },
+ "Choi Min Seo": {
+  "after": [
+   "Half of Me"
+  ]
+ },
+ "Doha": {
+  "left_out": [
+   "Love in Black Hole"
+  ]
+ },
+ "Han Ji An": {
+  "left_out": [
+   "Will You Be My Manager?"
+  ]
+ },
+ "Han Ji Woo": {
+  "after": [
+   "On & Off",
+   "On & Off Season 2",
+   "On & Off Season 3"
+  ]
+ },
+ "Han Seo Jin": {
+  "after": [
+   "God's Quiz Season 3"
+  ]
+ },
+ "Han Ye Ji": {
+  "after": [
+   "User Not Found"
+  ]
+ },
+ "Heo Ji Won": {
+  "after": [
+   "Love Andante"
+  ]
+ },
+ "Hwang Jung Min": {
+  "after": [
+   "Hush",
+   "Narco-Saints",
+   "The Accidental Couple"
+  ]
+ },
+ "Hyun Woo": {
+  "left_out": [
+   "Calentos",
+   "Opposites Attract"
+  ]
+ },
+ "Jang Hee Won": {
+  "left_out": [
+   "Miss Independent Ji Eun"
+  ]
+ },
+ "Jang Woo Young": {
+  "left_out": [
+   "Gray Shelter"
+  ]
+ },
+ "Jeon Hye Jin": {
+  "left_out": [
+   "Agency",
+   "Love Track: Love's Grace Period",
+   "People You May Know",
+   "Soundtrack #2"
+  ]
+ },
+ "Joo Jin Mo": {
+  "after": [
+   "Cheo Yong Season 2",
+   "Partners for Justice",
+   "Shadow Detective Season 2",
+   "The Sound of Your Heart: Reboot",
+   "The Sound of Your Heart: Reboot Season 2",
+   "Watcher"
+  ]
+ },
+ "Jung Da Bin": {
+  "left_out": [
+   "She Is Nineteen"
+  ]
+ },
+ "Jung Da Eun": {
+  "after": [
+   "L.U.C.A.: The Beginning",
+   "Mystic Pop-Up Bar"
+  ]
+ },
+ "Jung Kyung Ho": {
+  "left_out": [
+   "Recipe for Youth"
+  ]
+ },
+ "Kang Seo Ha": {
+  "after": [
+   "Nobody Knows"
+  ]
+ },
+ "Kim Bo Ra": {
+  "left_out": [
+   "Jinx",
+   "Love Andante"
+  ]
+ },
+ "Kim Da Hyun": {
+  "after": [
+   "Biscuit Teacher and Star Candy"
+  ]
+ },
+ "Kim Dan": {
+  "left_out": [
+   "Love Track: Kimchi"
+  ]
+ },
+ "Kim Do Yeon": {
+  "left_out": [
+   "Live Your Own Life"
+  ],
+  "after": [
+   "Bachelor's Vegetable Store",
+   "Full House Take 2",
+   "I Kill U",
+   "Love Tractor"
+  ]
+ },
+ "Kim Dong Hyun": {
+  "after": [
+   "Convenience Store Fling",
+   "Let Me Be Your Knight",
+   "Someday of Me",
+   "The Miracle",
+   "The Romance of Zero Chance"
+  ]
+ },
+ "Kim Dong Kyu": {
+  "after": [
+   "Absolute Value of Romance",
+   "Check-In with the Queen",
+   "Dating Class"
+  ]
+ },
+ "Kim Dong Won": {
+  "after": [
+   "The Murky Stream"
+  ]
+ },
+ "Kim Gun Woo": {
+  "after": [
+   "God's Quiz"
+  ]
+ },
+ "Kim Hee Jung": {
+  "left_out": [
+   "Bravo, My Life",
+   "Our Golden Days",
+   "Pearl in Red"
+  ]
+ },
+ "Kim Hye Sung": {
+  "after": [
+   "Pop Out Boy!"
+  ]
+ },
+ "Kim Hyo Jin": {
+  "left_out": [
+   "Can I Step In?"
+  ]
+ },
+ "Kim Jae Won": {
+  "after": [
+   "Can You Hear My Heart",
+   "Father, I’ll Take Care of You",
+   "God's Quiz: Reboot",
+   "Hwa Jung, the Princess of Light",
+   "Hwang Jin Yi",
+   "Let Me Introduce Her",
+   "May Queen",
+   "My Love Patzzi",
+   "Romance",
+   "She Is Nineteen",
+   "Wonderful Life"
+  ]
+ },
+ "Kim Ji Eun": {
+  "left_out": [
+   "The Director Who Buys Me Dinner"
+  ]
+ },
+ "Kim Ji Hoon": {
+  "left_out": [
+   "Dear X Who Doesn't Love Me",
+   "Go Ho's Starry Night"
+  ]
+ },
+ "Kim Ji Suk": {
+  "left_out": [
+   "Stairway to Heaven"
+  ]
+ },
+ "Kim Ji Sung": {
+  "after": [
+   "He Took a Mistress I Took the Sky",
+   "The Miracle"
+  ]
+ },
+ "Kim Ji Woo": {
+  "after": [
+   "I Am a Running Mate",
+   "Let Me Off the Earth"
+  ]
+ },
+ "Kim Ji Young": {
+  "after": [
+   "One More Time",
+   "Sweet Revenge Season 2"
+  ]
+ },
+ "Kim Jin Woo": {
+  "left_out": [
+   "Love for a Thousand More",
+   "My Lovely Boxer"
+  ]
+ },
+ "Kim Kang Min": {
+  "left_out": [
+   "Maybe, Maybe Not",
+   "My Bias Is Showing?!"
+  ]
+ },
+ "Kim Min Chul": {
+  "after": [
+   "Prince's Prince"
+  ]
+ },
+ "Kim Min Jae": {
+  "left_out": [
+   "Spy",
+   "The Cursed"
+  ]
+ },
+ "Kim Min Jong": {
+  "after": [
+   "Ending Again",
+   "The Best Ending"
+  ]
+ },
+ "Kim Min Seo": {
+  "left_out": [
+   "Cold Blooded Intern",
+   "It's Okay to Be Sensitive Season 2"
+  ]
+ },
+ "Kim Min Seok": {
+  "left_out": [
+   "Longing Heart"
+  ]
+ },
+ "Kim Myung Soo": {
+  "after": [
+   "A Hundred Year's Inheritance"
+  ]
+ },
+ "Kim Nam Joo": {
+  "left_out": [
+   "Devil Inspector",
+   "Jopok Appaga Ppullatda"
+  ]
+ },
+ "Kim Sang Kyung": {
+  "left_out": [
+   "Summer Crush",
+   "Summer Crush: Vertical Series"
+  ]
+ },
+ "Kim Si Eun": {
+  "after": [
+   "All of Us Are Dead Season 2",
+   "Chip In",
+   "tvN O'PENing: Hwa Ja’s Scarlet"
+  ]
+ },
+ "Kim Soo Hyun": {
+  "left_out": [
+   "A-Teen",
+   "A-Teen Season 2",
+   "Go, Back Diary"
+  ]
+ },
+ "Kim Tae Hwan": {
+  "after": [
+   "The Sweet Blood"
+  ]
+ },
+ "Kim Tae Hyeong": {
+  "left_out": [
+   "Always Meet Again"
+  ]
+ },
+ "Kim Woo Seok": {
+  "after": [
+   "Bulgasal: Immortal Souls",
+   "Finland Papa",
+   "Night Has Come",
+   "Social Savvy Class 101",
+   "Twenty-Twenty"
+  ]
+ },
+ "Kim Ye Eun": {
+  "after": [
+   "Romanced"
+  ]
+ },
+ "Kim Ye Ji": {
+  "after": [
+   "Go, Back Diary",
+   "Yellow"
+  ]
+ },
+ "Kim Ye Won": {
+  "left_out": [
+   "I  Can See Your MBTI"
+  ]
+ },
+ "Kim Yo Han": {
+  "after": [
+   "A Killer Paradox"
+  ]
+ },
+ "Kim Yoo Ri": {
+  "left_out": [
+   "Discipline Z: Vampire",
+   "Stars Falling from the Sky"
+  ]
+ },
+ "Kim Young Hoon": {
+  "after": [
+   "Love Revolution"
+  ]
+ },
+ "Kim Yu Bin": {
+  "left_out": [
+   "The Virus"
+  ]
+ },
+ "Kwon So Hyun": {
+  "after": [
+   "Love in Sync"
+  ]
+ },
+ "Lee A Ra": {
+  "after": [
+   "Francesca Next Door"
+  ]
+ },
+ "Lee Byung Hun": {
+  "left_out": [
+   "My Bias Is Showing?!"
+  ]
+ },
+ "Lee Byung Joon": {
+  "left_out": [
+   "Only You"
+  ]
+ },
+ "Lee Chang Hoon": {
+  "after": [
+   "When a Man's in Love",
+   "While You Were Sleeping"
+  ]
+ },
+ "Lee Chang Min": {
+  "left_out": [
+   "Bad Kid Good Partner"
+  ]
+ },
+ "Lee Ha Jin": {
+  "left_out": [
+   "D-100: Marry My Ex to My Bestie"
+  ]
+ },
+ "Lee Hye Young": {
+  "left_out": [
+   "Dalja's Spring",
+   "Save the Last Dance for Me"
+  ]
+ },
+ "Lee Hyun Woo": {
+  "left_out": [
+   "Dalja's Spring",
+   "Oh! My Lady"
+  ]
+ },
+ "Lee Jae Yoon": {
+  "left_out": [
+   "Love in Black Hole"
+  ]
+ },
+ "Lee Ji Hoon": {
+  "left_out": [
+   "Hello! Miss",
+   "Love Track: More than Stars",
+   "Wonderful Life",
+   "You Are My Destiny"
+  ]
+ },
+ "Lee Ji Hyun": {
+  "left_out": [
+   "Missing Korea"
+  ]
+ },
+ "Lee Jong Hyuk": {
+  "after": [
+   "Bitch X Rich",
+   "Bitch X Rich Season 2",
+   "Our Dating Sim",
+   "User Not Found"
+  ]
+ },
+ "Lee Jong Won": {
+  "after": [
+   "Goddess of Fire",
+   "The Promise",
+   "Unpredictable Family",
+   "Young Lady and Gentleman"
+  ]
+ },
+ "Lee Joo Young": {
+  "after": [
+   "Genie, Make a Wish",
+   "Just Dance",
+   "Surely Tomorrow",
+   "The 8 Show",
+   "The School Nurse Files"
+  ]
+ },
+ "Lee Ju Mi": {
+  "left_out": [
+   "The Killer Next Door"
+  ]
+ },
+ "Lee Ju Yeon": {
+  "after": [
+   "Beyond the Bar",
+   "Love Is for Suckers",
+   "Love on the Menu",
+   "Portraits of Delusion"
+  ]
+ },
+ "Lee Jung Gil": {
+  "left_out": [
+   "Advertising Genius Lee Tae Baek"
+  ]
+ },
+ "Lee Jung Hyun": {
+  "after": [
+   "Shark 2: The Storm"
+  ]
+ },
+ "Lee Jung Min": {
+  "after": [
+   "Kiss Goblin",
+   "My Fuxxxxx Romance"
+  ]
+ },
+ "Lee Min Hyuk": {
+  "after": [
+   "A Love to Kill"
+  ]
+ },
+ "Lee Sang Hoon": {
+  "after": [
+   "Last Scandal"
+  ]
+ },
+ "Lee Seung Jun": {
+  "left_out": [
+   "Can I Step In?"
+  ]
+ },
+ "Lee Seung Yeon": {
+  "left_out": [
+   "100% Era"
+  ],
+  "after": [
+   "A Graceful Liar",
+   "Left-Handed Wife",
+   "The Rich Son"
+  ]
+ },
+ "Lee Si Woo": {
+  "after": [
+   "Boyhood",
+   "Here's My Plan",
+   "Love Me",
+   "Love Your Enemy",
+   "Pale Moon",
+   "Perfect Family"
+  ]
+ },
+ "Lee Soo Kyung": {
+  "after": [
+   "Cabbage Your Life",
+   "Call of the Country",
+   "Father, I’ll Take Care of You",
+   "Left-Handed Wife",
+   "Let's Eat",
+   "Loving You a Thousand Times",
+   "My Little Baby",
+   "Soulmate",
+   "The Color of a Woman"
+  ]
+ },
+ "Lee Su Hyun": {
+  "after": [
+   "Family Matters",
+   "Family Matters Season 2"
+  ]
+ },
+ "Lee Tae Hwan": {
+  "left_out": [
+   "Twisted Tie",
+   "Twisted Tie Uncensored"
+  ]
+ },
+ "Lee Tae Hyung": {
+  "after": [
+   "Find Me if You Can",
+   "Match Play",
+   "Match Play: Re-edited Version",
+   "My Secret Vampire"
+  ]
+ },
+ "Lee Yoo Jin": {
+  "left_out": [
+   "SF8: Joan's Galaxy"
+  ],
+  "after": [
+   "Flower Ever After",
+   "Love Playlist",
+   "Love Playlist Season 2",
+   "Love Playlist Season 3",
+   "Love Playlist Season 4",
+   "My Perfectly Quirky Wife"
+  ]
+ },
+ "Lee Young Eun": {
+  "left_out": [
+   "The Whole Family Dotes on Her"
+  ]
+ },
+ "Nam Ji Hyun": {
+  "left_out": [
+   "Love Cells",
+   "My Little Baby",
+   "Please Remember, Princess",
+   "She Is 200 Years Old",
+   "Strongest Deliveryman"
+  ]
+ },
+ "Nana": {
+  "left_out": [
+   "My Idol, My Debut",
+   "Reborn as a Teenage Girl",
+   "Someday of Me"
+  ]
+ },
+ "Oh Man Seok": {
+  "after": [
+   "The Art of Negotiation",
+   "The Atypical Family"
+  ]
+ },
+ "Park Ji An": {
+  "left_out": [
+   "My Baby Daddy Is My Best Friend"
+  ]
+ },
+ "Park Ji Hoon": {
+  "left_out": [
+   "It's Okay, That's Friendship",
+   "The Mysterious Class"
+  ]
+ },
+ "Park Ji Yeon": {
+  "after": [
+   "A Model Family",
+   "Blood Free",
+   "Bloody Heart"
+  ]
+ },
+ "Park Ji Young": {
+  "left_out": [
+   "Real:Time:Love Season 3",
+   "Real:Time:Love Season 4"
+  ]
+ },
+ "Park Jung Woo": {
+  "after": [
+   "Padam Padam"
+  ]
+ },
+ "Park Soo Young": {
+  "after": [
+   "Fates & Furies",
+   "I Picked Up a Star on the Road"
+  ]
+ },
+ "Park Ye Jin": {
+  "left_out": [
+   "Let Me Off the Earth"
+  ]
+ },
+ "Seo Ji Hye": {
+  "left_out": [
+   "Love All Play",
+   "My Perfect Stranger"
+  ]
+ },
+ "Seo Ji Young": {
+  "after": [
+   "DNA Lover"
+  ]
+ },
+ "Seo Woo Jin": {
+  "after": [
+   "Manny",
+   "Queen and I"
+  ]
+ },
+ "Shin Ji Soo": {
+  "after": [
+   "One More Time"
+  ]
+ },
+ "Song Seung Hwan": {
+  "left_out": [
+   "Kiss Kiss Sxx Season 2",
+   "President's Secret Mark"
+  ]
+ },
+ "Woo Tae Ha": {
+  "after": [
+   "Love in Spring"
+  ]
+ },
+ "Yang Jun Mo": {
+  "left_out": [
+   "Maestra: Strings of Truth"
+  ]
+ },
+ "Yoo Ji Yeon": {
+  "left_out": [
+   "Real:Time:Love"
+  ],
+  "after": [
+   "My Lovely Journey"
+  ]
+ },
+ "Yoon Da Young": {
+  "after": [
+   "The Sweet Blood"
+  ]
+ },
+ "Yun Ha Bin": {
+  "left_out": [
+   "Seduce Her for Me",
+   "Spoiled by My Billionaire Baby Daddy"
+  ]
+ }
 }

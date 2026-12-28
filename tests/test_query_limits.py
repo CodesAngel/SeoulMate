@@ -122,6 +122,59 @@ def test_networks(query, networks):
     assert parse_query_limits(query).networks == networks
 
 
+@pytest.mark.parametrize(
+    "query, episodes",
+    [
+        ("something really short", (1, 8)),
+        ("super short thriller", (1, 8)),
+        ("something short and funny", (1, 12)),
+        ("quick watch", (1, 12)),
+        ("girl with short hair", None),
+        ("short film", None),
+    ],
+)
+def test_short(query, episodes):
+    assert parse_query_limits(query).episodes == episodes
+
+
+@pytest.mark.parametrize(
+    "query, origins",
+    [
+        ("webtoon based drama", ("webtoon",)),
+        ("romance based on a webtoon", ("webtoon",)),
+        ("webtoon thriller", ("webtoon",)),
+        ("webtoon", ("webtoon",)),
+        ("based on a novel", ("novel", "web novel")),
+        ("web novel adaptation", ("web novel",)),
+        ("thriller based on a true story", ("true story",)),
+        # The story is about them
+        ("drama about a webtoon artist", ()),
+        ("trapped inside a novel or webtoon world", ()),
+        ("romance with a writer", ()),
+    ],
+)
+def test_origins(query, origins):
+    assert parse_query_limits(query).origins == origins
+
+
+@pytest.mark.parametrize(
+    "query, completed",
+    [
+        ("completed dramas from 2026", True),
+        ("completed webtoon romance", True),
+        ("dramas that have ended", True),
+        ("romance that finished airing", True),
+        ("not ongoing thriller", True),
+        # The visitor finished it, not the network
+        ("i just finished goblin", False),
+        ("i completed drama goblin", False),
+        ("just completed the drama signal", False),
+    ],
+)
+def test_completed(query, completed):
+    assert parse_query_limits(query).completed is completed
+
+
 def test_underrated_and_upcoming():
     assert parse_query_limits("underrated hidden gem").underrated
     assert parse_query_limits("upcoming dramas").upcoming

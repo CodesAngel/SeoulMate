@@ -295,7 +295,7 @@
   {
     "id": "actor_park_seo_joon",
     "query": "Park Seo Joon dramas",
-    "expected": ["Itaewon Class", "Kill Me, Heal Me", "She Was Pretty"],
+    "expected": ["Itaewon Class", "Kill Me, Heal Me", "She Was Pretty", "What's Wrong with Secretary Kim"],
     "tags": ["actor"]
   },
   {
@@ -307,7 +307,7 @@
   {
     "id": "actor_iu",
     "query": "IU dramas",
-    "expected": ["My Mister", "Moon Lovers: Scarlet Heart Ryeo", "Dream High"],
+    "expected": ["My Mister", "Moon Lovers: Scarlet Heart Ryeo", "Dream High", "Hotel del Luna"],
     "tags": ["actor"]
   },
   {

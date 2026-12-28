@@ -140,7 +140,7 @@ def lead_job(query: str):
     lead has the job. Empty when the search doesn't say."""
     text = query.lower().replace("’", "'")
     found = []
-    for role, lead, adjective in (("female", FEMALE, r"(?:female|woman|women)"), ("male", MALE, r"male")):
+    for role, lead, adjective in (("female", FEMALE, r"(?:female|woman|women|lady)"), ("male", MALE, r"male")):
         for pattern in (
             rf"\b{lead}{BETWEEN}(?P<job>{JOB})s?\b",
             rf"\b(?P<job>{JOB})\s+{lead}\b",

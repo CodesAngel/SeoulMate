@@ -4,6 +4,19 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Same writer, webtoon origins and the search follow-ups (issue #4, items 17 and 18)
+- **Same writer (17):** "dramas like My Mister" now includes My Liberation Notes. The dataset lists writers for 1,559 of 2,160 dramas, but they never reached the search; `backend/catalog_facts.py` attaches them. Up to two dramas by the same writer get a place in the first eight. A bigger bonus alone was tried and lowered similar-drama P@5 (36% to 29%). The API's `screenwriters` filter, which could never match, works too. Other seasons still come first, as the franchise test asks.
+- **Origins (18):** "webtoon based drama", "thriller based on a webtoon", "web novel adaptation" and "based on a true story" show only those, and "not based on a webtoon" leaves them out. Origins come from the tags and from the note in the description, which finds 224 webtoon dramas instead of 130. "GL" works like "BL".
+- **Actors and "drama":** "IU drama" includes Hotel del Luna and "Park Seo Joon drama" What's Wrong with Secretary Kim.
+- **Shared names:** 111 names, from the person links on the saved MyDramaList pages (`scripts/find_namesakes.py`), instead of one listed by hand. Dramas of a much less known namesake are left out; two well-known actors (Kim Jae Won) are listed one after the other.
+- **Two genres:** "romance thriller" shows dramas that are both. Hand-picked dramas count for their genre (Signal is a crime thriller without the Crime genre), and Business is not required, because Business Proposal isn't tagged with it.
+- **Lengths and endings:** "something really short" is up to 8 episodes, "something short" up to 12. "completed dramas" leaves out the ones still airing.
+- **Female judge:** when no tag says which lead has the job, the description can ("a fiery female judge"). Miss Hammurabi and Judge vs. Judge come after the tagged ones.
+- **Topic plus year:** "time travel romance 2022" shows the time-travel dramas of 2022 before other romances. "lawyer drama 2022" starts with Extraordinary Attorney Woo.
+- **Closest matches:** for a genre nothing matches, the dramas whose genres usually go with it come first ("Song Joong Ki thriller": Vincenzo).
+- Dev topic P@5 66.0% → 69.6%, R@10 34.4% → 37.6%, Hit@1 74% → 78%. No other score changed. Two real-world test answers were incomplete: Hotel del Luna (IU) and What's Wrong with Secretary Kim (Park Seo Joon) were missing, although `evaluate_accuracy.py` lists both. With the old answers Hit@1 would read 94.2% instead of 98.1%.
+- 22 new regression cases (165) and 33 new audit searches (208; the first run got 30 of 34 right, two misses were wrong expectations).
+
 ### Name mix-ups, series, jobs, endings and junk entries (issue #4, items 9, 10 and 12 to 16)
 - **Actors (9):** "Song Kang" no longer shows Song Kang Ho's dramas. Part of a longer name only counts when nobody has exactly that name. Dramas of a namesake (A-Teen has another Kim Soo Hyun) are listed by hand in `actor_namesakes.json`.
 - **Series (10):** "Reply series", "reply" and "School series" list the dramas of that series, oldest first, then similar ones.
