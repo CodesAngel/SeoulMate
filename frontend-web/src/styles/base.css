@@ -14,8 +14,4 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .display { font-family: var(--font-serif); font-weight: var(--heading-weight); letter-spacing: -.02em; }
 .eyebrow { font-size: .74rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-soft); }
 .muted { color: var(--ink-soft); }
-/* Small text helpers (replace inline font sizes in page code). */
-.text-note { font-size: .8rem; }
-.text-tiny { font-size: .72rem; }
 .eyebrow-accent { color: var(--coral); }
-.button-sm { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; padding: 8px 14px; border-radius: 10px; }

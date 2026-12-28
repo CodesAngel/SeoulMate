@@ -162,7 +162,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     <form className="auth-form" onSubmit={submit}>
       {signingUp && (
         <label>
-          <span>Display name</span>
+          <span>Your name</span>
           <input
             name="displayName"
             autoComplete="name"
@@ -205,12 +205,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         {pending ? "Please wait…" : signingUp ? "Create account" : "Sign in"}
       </button>
       {message && <p className="auth-message" role="status">{message}</p>}
-      <p className="auth-switch">
-        {signingUp ? "Already have an account?" : "New to SeoulMate?"}{" "}
-        <Link href={signingUp ? "/auth/login" : "/auth/sign-up"}>
-          {signingUp ? "Sign in" : "Create an account"}
-        </Link>
-      </p>
+      <Link className="outline-button" href={signingUp ? "/auth/login" : "/auth/sign-up"}>
+        {signingUp ? "I already have an account" : "Create an account"}
+      </Link>
     </form>
   );
 }

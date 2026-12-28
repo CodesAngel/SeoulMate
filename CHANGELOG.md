@@ -4,6 +4,17 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### New look for My list, Taste profile, Community, Watch Together, Wrapped, Account and sign-in
+- **My list:** four tabs (Watching, Plan to watch, Watched, Paused) instead of a board and a grid. One button marks the next episode; ratings and moving a drama are on the page itself. "Completed", "On hold" and "Dropped" are now called Watched, Paused and Stopped everywhere.
+- **Taste profile:** plain words, genre bars, and actors, stories and directors to tap. It suggests watched dramas that have no rating yet. Estimated hours and percentages are gone; the totals are on Account.
+- **Community:** posts start higher, with the poster beside them. A spoiler opens with a tap. The search also finds posts by the name of their drama (`backend/community.py`), which replaces the "All dramas" menu.
+- **Write and change a post:** one shared, shorter form (`post-form.tsx`). A changed post now shows at once; its page kept the old text for a while.
+- **Watch Together:** the "chemistry" and "% match" numbers are gone: they were not measured. A shared link opens with the same friend and balance; before, those were ignored. A drama the friend loves now searches "dramas like" it.
+- **Wrapped:** big posters and one fact per page. On phones the menu bar no longer covers its buttons.
+- **Account:** one short menu. **Sign-in pages:** posters and a short form.
+- About 1,800 lines of unused styles removed. Pages that weren't redesigned look the same, compared in screenshots.
+- 1 new test. Search scores unchanged.
+
 ### Actor pages: birthday and similar actors
 - **Birthday, age and birthplace** under the name, from TMDB, for the same person the photo comes from. From 14 days before a birthday the page says so, and on the day itself. The age is worked out in the browser, because the page is cached for a week. Someone who has died shows both dates and no birthday message.
 - **"Actors like X":** up to six actors who play in the same kinds of drama in the same years, with photo and best-known drama. Only the dramas two actors did not make together count, so it differs from "Often works with". Of the same gender when TMDB gives both.

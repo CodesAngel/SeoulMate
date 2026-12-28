@@ -36,13 +36,6 @@
   .detail-hero { grid-template-columns: 1fr; }
   .detail-poster { max-width: 330px; width: 76%; margin-inline: auto; }
   .detail-columns { grid-template-columns: 1fr; gap: 30px; }
-  .profile-layout { grid-template-columns: 1fr; }
-  .profile-sidebar { order: -1; }
-  .account-layout { grid-template-columns: 1fr; }
-  .account-summary, .account-statistics, .account-danger { grid-column: auto; }
-  .account-card { grid-template-columns: auto 1fr; }
-  .account-logout { grid-column: 1 / -1; justify-content: center; }
-  .account-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .footer-grid { grid-template-columns: 1fr; gap: 25px; }
   .footer-note { text-align: left; justify-self: start; }
 }
@@ -51,6 +44,5 @@
   .hero-copy { padding-inline: 20px; }
   .hero-art { min-height: 360px; }
   .results-toolbar { flex-direction: column; }
-  .page-hero h1 span { display: block; }
   .detail-row { grid-template-columns: 1fr; gap: 5px; }
 }

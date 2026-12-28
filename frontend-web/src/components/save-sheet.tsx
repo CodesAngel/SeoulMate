@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Check, Eye, Play, Trash2, X } from "lucide-react";
+import { Ban, Check, CircleSlash, Eye, Pause, Play, Trash2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { PosterImage } from "@/components/poster-image";
 import type { Drama, WatchStatus } from "@/lib/types";
@@ -10,12 +10,17 @@ const CHOICES = [
   { status: "watching", label: "Watching", detail: "Keep track of episodes", Icon: Play },
   { status: "completed", label: "Watched", detail: "Rate it on its page to improve your picks", Icon: Check },
 ] as const;
+const MORE_CHOICES = [
+  { status: "paused", label: "Paused", detail: "Come back to it another time", Icon: Pause },
+  { status: "dropped", label: "Stopped", detail: "You won’t finish it", Icon: CircleSlash },
+] as const;
 
-/** What to do with a drama, opened by its save button on phones and tablets. */
+/** What to do with a drama: from its save button on touch screens, or from My list (`allPlaces`). */
 export function SaveSheet({
   drama,
   status,
   signedIn,
+  allPlaces = false,
   onStatus,
   onRemove,
   onHide,
@@ -25,9 +30,11 @@ export function SaveSheet({
   /** Its place in the visitor's list, or undefined when it isn't saved. */
   status?: WatchStatus;
   signedIn: boolean;
+  /** Also offer Paused and Stopped. */
+  allPlaces?: boolean;
   onStatus: (status: WatchStatus) => void;
   onRemove: () => void;
-  onHide: () => void;
+  onHide?: () => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -60,7 +67,7 @@ export function SaveSheet({
             <X size={22} />
           </button>
         </div>
-        {CHOICES.map(({ status: choice, label, detail, Icon }) => {
+        {[...CHOICES, ...(allPlaces ? MORE_CHOICES : [])].map(({ status: choice, label, detail, Icon }) => {
           const locked = !signedIn && choice !== "planned";
           return (
             <button
@@ -86,13 +93,15 @@ export function SaveSheet({
             <span><strong>Remove from my list</strong></span>
           </button>
         )}
-        <button type="button" className="save-choice" onClick={then(onHide)}>
-          <span><Ban size={19} aria-hidden="true" /></span>
-          <span>
-            <strong>Not for me</strong>
-            <small>Hide it from your results on this device</small>
-          </span>
-        </button>
+        {onHide && (
+          <button type="button" className="save-choice" onClick={then(onHide)}>
+            <span><Ban size={19} aria-hidden="true" /></span>
+            <span>
+              <strong>Not for me</strong>
+              <small>Hide it from your results on this device</small>
+            </span>
+          </button>
+        )}
       </div>
     </dialog>
   );

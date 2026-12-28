@@ -56,6 +56,15 @@ type AppContextValue = {
 const HIDDEN_KEY = "seoulmate:hidden";
 const AppContext = createContext<AppContextValue | null>(null);
 
+/** Names of the places in My list. */
+export const STATUS_LABELS: Record<WatchStatus, string> = {
+  planned: "Plan to watch",
+  watching: "Watching",
+  completed: "Watched",
+  paused: "Paused",
+  dropped: "Stopped",
+};
+
 function createId(prefix: string) {
   return `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
 }
@@ -305,7 +314,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             response.item,
             ...current.filter((entry) => !sameDrama(entry.drama, drama)),
           ]);
-          setNotice(`Marked ${status}`);
+          setNotice(`Moved to ${STATUS_LABELS[status]}`);
         } catch (error) {
           setAccountWatchlist(previous);
           setNotice(errorMessage(error));
@@ -332,7 +341,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // The server says whether the rating put the drama on the list (the local
       // list may still be loading).
       setNotice(
-        response.added_to_watchlist ? `Rated ${rating}/10 and added to Completed` : `Rated ${rating}/10`,
+        response.added_to_watchlist ? `Rated ${rating}/10 and added to Watched` : `Rated ${rating}/10`,
       );
     },
     [getAccessToken, user],

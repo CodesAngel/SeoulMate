@@ -86,15 +86,12 @@ function ForgotPasswordForm() {
 
 export default function ForgotPasswordPage() {
   return (
-    <section className="auth-page">
-      <div className="auth-card">
-        <span className="eyebrow">Account recovery</span>
-        <h1 className="display">Reset your password</h1>
-        <p>We will send a secure recovery link to your email.</p>
-        <Suspense fallback={<p className="muted">Loading…</p>}>
-          <ForgotPasswordForm />
-        </Suspense>
-      </div>
+    <section className="auth-card">
+      <h1>Reset your password</h1>
+      <p>We’ll email you a link to choose a new one.</p>
+      <Suspense fallback={<p className="muted">Loading…</p>}>
+        <ForgotPasswordForm />
+      </Suspense>
     </section>
   );
 }

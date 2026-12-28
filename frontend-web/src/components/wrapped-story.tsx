@@ -27,14 +27,12 @@ import { PosterImage } from "@/components/poster-image";
 import { WrappedShareCard } from "@/components/wrapped-share-card";
 import { deleteMyWrappedShare, getMyWrapped, shareMyWrapped } from "@/lib/api";
 import {
-  firstAiredYear,
   hoursAsDays,
   type MyWrappedResponse,
   type WrappedDrama,
 } from "@/lib/wrapped";
 
-type Theme = "plum" | "rose" | "teal";
-type Slide = { key: string; theme: Theme; body: ReactNode };
+type Slide = { key: string; body: ReactNode };
 
 const CLOSE_HREF = "/profile";
 
@@ -47,9 +45,18 @@ function Poster({ drama, sizes = "120px" }: { drama: WrappedDrama; sizes?: strin
   );
 }
 
+/** Up to three posters, fanned out like cards. */
+function Fan({ dramas }: { dramas: WrappedDrama[] }) {
+  if (!dramas.length) return null;
+  return (
+    <div className="wr-fan" aria-hidden="true">
+      {dramas.slice(0, 3).map((drama) => <Poster key={drama.drama_id} drama={drama} sizes="190px" />)}
+    </div>
+  );
+}
+
 function Frame({
   year,
-  theme = "plum",
   bars,
   wide = false,
   children,
@@ -57,7 +64,6 @@ function Frame({
   onClick,
 }: {
   year: number;
-  theme?: Theme;
   bars?: { count: number; index: number };
   /** Desktop only: a wider card (the share slide puts the card and buttons side by side). */
   wide?: boolean;
@@ -66,7 +72,7 @@ function Frame({
   onClick?: (event: MouseEvent<HTMLDivElement>) => void;
 }) {
   return (
-    <div className={`wr-story wr-theme-${theme}${wide ? " wr-wide" : ""}`} onClick={onClick}>
+    <div className={`wr-story${wide ? " wr-wide" : ""}`} onClick={onClick}>
       <div className="wr-top">
         {bars && (
           <div
@@ -84,7 +90,7 @@ function Frame({
             <b>SeoulMate</b> Wrapped {year}
           </span>
           <Link className="wr-close" href={CLOSE_HREF} aria-label="Close Wrapped">
-            <X size={15} />
+            <X size={20} />
           </Link>
         </div>
       </div>
@@ -240,30 +246,17 @@ function buildSlides(data: MyWrappedResponse, replay: () => void): Slide[] {
   const totals = data.totals!;
   const slides: Slide[] = [];
   const mosaic = data.posters ?? [];
-  // Repeat posters so a short year still fills the tilted wall.
-  const wall = mosaic.length
-    ? Array.from({ length: 18 }, (_, i) => mosaic[i % mosaic.length])
-    : [];
 
   slides.push({
     key: "totals",
-    theme: "plum",
     body: (
-      <div className="wr-body wr-body-totals">
-        <div className="wr-mosaic" aria-hidden="true">
-          {wall.map((drama, i) => (
-            <Poster key={`${drama.drama_id}-${i}`} drama={drama} sizes="80px" />
-          ))}
-        </div>
-        <div className="wr-stats">
-          <p className="wr-eyebrow">Your {data.year} in K-dramas</p>
-          <div className="wr-stat"><b>{totals.dramas}</b><span>{totals.dramas === 1 ? "drama" : "dramas"} finished</span></div>
-          <div className="wr-stat"><b>{totals.episodes}</b><span>episodes</span></div>
-          <div className="wr-stat"><b>{totals.hours}</b><span>hours</span></div>
-          <p className="wr-text">
-            That&apos;s <b>{hoursAsDays(totals.hours)}</b> of K-dramas.
-          </p>
-        </div>
+      <div className="wr-body">
+        <Fan dramas={mosaic} />
+        <p className="wr-eyebrow">You watched</p>
+        <h2 className="wr-big">{totals.dramas} {totals.dramas === 1 ? "drama" : "dramas"}</h2>
+        <p className="wr-text">
+          {totals.episodes} episodes. That is <b>{hoursAsDays(totals.hours)}</b> of K-dramas.
+        </p>
       </div>
     ),
   });
@@ -272,23 +265,18 @@ function buildSlides(data: MyWrappedResponse, replay: () => void): Slide[] {
   if (actor) {
     slides.push({
       key: "actor",
-      theme: "plum",
       body: (
         <div className="wr-body">
-          <p className="wr-eyebrow">Your most-watched actor</p>
+          <Fan dramas={actor.dramas} />
+          <p className="wr-eyebrow">Your actor of the year</p>
           <h2 className="wr-big">{actor.name}</h2>
           <p className="wr-text">
             {actor.count === 1 ? (
-              <>A lead in <b>one of your dramas</b> this year.</>
+              <>You saw <b>1 drama</b> with them in a lead role.</>
             ) : (
-              <>A lead in <b>{actor.count} of your dramas</b> this year.</>
+              <>You saw <b>{actor.count} dramas</b> with them in a lead role.</>
             )}
           </p>
-          <div className="wr-posters">
-            {actor.dramas.slice(0, 3).map((drama) => (
-              <Poster key={drama.drama_id} drama={drama} sizes="110px" />
-            ))}
-          </div>
           <p className="wr-text wr-small">
             {actor.dramas.map((drama) => drama.title).join(" · ")}
             {actor.tie_with && (
@@ -310,15 +298,12 @@ function buildSlides(data: MyWrappedResponse, replay: () => void): Slide[] {
   if (trope) {
     slides.push({
       key: "trope",
-      theme: "rose",
       body: (
         <div className="wr-body">
-          <p className="wr-eyebrow">Your favourite trope</p>
-          <p className="wr-lead">You can&apos;t resist…</p>
-          <h2 className="wr-big"><em>{trope.name}</em></h2>
+          <p className="wr-eyebrow">Your favourite kind of story</p>
+          <h2 className="wr-big">{trope.name}</h2>
           <p className="wr-text">
-            It&apos;s in <b>{trope.count} of your {totals.dramas} dramas</b>, more than any other
-            story tag once very common ones are weighed down.
+            It was in <b>{trope.count} of your {totals.dramas} dramas</b>.
           </p>
           {trope.others.length > 0 && (
             <>
@@ -340,10 +325,9 @@ function buildSlides(data: MyWrappedResponse, replay: () => void): Slide[] {
     const max = genres[0].count;
     slides.push({
       key: "genres",
-      theme: "teal",
       body: (
         <div className="wr-body">
-          <p className="wr-eyebrow">Your genre mix</p>
+          <p className="wr-eyebrow">Your genres</p>
           <div className="wr-genres">
             {genres.map((genre) => (
               <div className="wr-g" key={genre.name}>
@@ -355,7 +339,7 @@ function buildSlides(data: MyWrappedResponse, replay: () => void): Slide[] {
           </div>
           {data.fan_type && (
             <div className="wr-type">
-              <span>Your fan type</span>
+              <span>Your viewer type</span>
               <b>{data.fan_type.name}</b>
               <span>{data.fan_type.description}</span>
             </div>
@@ -367,27 +351,15 @@ function buildSlides(data: MyWrappedResponse, replay: () => void): Slide[] {
 
   const top = data.top_rated;
   if (top) {
-    const year = firstAiredYear(top.aired);
     slides.push({
       key: "top",
-      theme: "plum",
       body: (
         <div className="wr-body">
-          <p className="wr-eyebrow">Your top-rated drama</p>
-          <div className="wr-top1">
-            <Poster drama={top} sizes="160px" />
-            <div>
-              <div className="wr-score">
-                {top.rating % 1 ? top.rating.toFixed(1) : top.rating}
-                <small>/10</small>
-              </div>
-              <p className="wr-text">your rating</p>
-            </div>
-          </div>
-          <h2 className="wr-big wr-big-sm">{top.title}</h2>
+          <div className="wr-fan wr-fan-one" aria-hidden="true"><Poster drama={top} sizes="210px" /></div>
+          <p className="wr-eyebrow">Your top drama</p>
+          <h2 className="wr-big">{top.title}</h2>
           <p className="wr-text">
-            {[year, top.episodes ? `${top.episodes} episodes` : ""].filter(Boolean).join(" · ")}
-            {" · "}the highest score you gave this year.
+            You gave it <b>{top.rating % 1 ? top.rating.toFixed(1) : top.rating} out of 10</b>.
           </p>
         </div>
       ),
@@ -396,7 +368,6 @@ function buildSlides(data: MyWrappedResponse, replay: () => void): Slide[] {
 
   slides.push({
     key: "share",
-    theme: "rose",
     body: <ShareSlide data={data} onReplay={replay} />,
   });
   return slides;
@@ -454,17 +425,14 @@ function Unlocked({ data }: { data: MyWrappedResponse }) {
       <div className="wr-stage">
         <Frame
           year={data.year}
-          theme={slide.theme}
           bars={{ count: slides.length, index: current }}
           wide={slide.key === "share"}
           onClick={onStoryClick}
           footer={
             current < last ? (
               <div className="wr-foot">
-                <span>Tap to continue</span>
-                <button type="button" className="wr-next" onClick={() => go(1)}>
-                  Next <ArrowRight size={15} />
-                </button>
+                <button type="button" className="wr-btn" onClick={() => setIndex(last)}>Share</button>
+                <button type="button" className="wr-btn wr-btn-main" onClick={() => go(1)}>Next</button>
               </div>
             ) : null
           }
@@ -582,7 +550,7 @@ export function WrappedStory({ year }: { year: number }) {
           <span style={{ width: `${percent}%` }} />
         </div>
         <p className="wr-text wr-small">
-          Mark dramas as <b>Completed</b> in My list. Only dramas finished in {year} count.
+          Move dramas to <b>Watched</b> in My list. Only dramas finished in {year} count.
         </p>
         <Link className="wr-next wr-cta" href="/watchlist">
           Open My list <ArrowRight size={15} />

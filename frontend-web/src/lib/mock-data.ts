@@ -18,6 +18,7 @@ import type {
   WatchlistEntry,
   WatchStatus,
 } from "@/lib/types";
+import type { MyWrappedResponse } from "@/lib/wrapped";
 
 export const MOCK_USER_ID = "7ad67681-f972-49f4-a695-2c0b20e14b9a";
 export const MOCK_USER_EMAIL = "preview@seoulmate.local";
@@ -347,11 +348,6 @@ export async function mockGetProfile(userId: string, signal?: AbortSignal): Prom
       rating_style: "Enthusiastic",
     },
   };
-}
-
-export async function mockRateLegacy() {
-  await delay();
-  return { success: true, message: "Mock taste profile updated." };
 }
 
 export async function mockResetProfile() {
@@ -979,3 +975,29 @@ export async function mockUnlikeCommunityPost(postId: string): Promise<{ success
   return { success: true, liked: false, like_count: post.like_count };
 }
 
+
+export function mockWrapped(year: number): MyWrappedResponse {
+  const posters = MOCK_DRAMAS.slice(0, 4).map((drama) => ({
+    drama_id: drama.drama_id!,
+    title: drama.Title,
+    aired: drama["Release Years"] ?? null,
+    episodes: Number(drama.episodes) || null,
+    poster_url: drama.poster_thumbnail_url ?? null,
+    poster_original_url: drama.poster_original_url ?? null,
+  }));
+  return {
+    year,
+    required: 3,
+    finished: posters.length,
+    unlocked: true,
+    display_name: mockDisplayName,
+    totals: { dramas: 4, episodes: 60, hours: 70 },
+    posters,
+    top_actor: { name: "Hyun Bin", count: 1, dramas: posters.slice(0, 1), tie_with: null, tie_broken_by: null },
+    top_trope: { name: "Found Family", count: 3, others: [{ name: "Healing", count: 2 }] },
+    genres: [{ name: "Romance", count: 4 }, { name: "Life", count: 2 }],
+    fan_type: { name: "The Romantic", description: "You are here for the love story." },
+    top_rated: { ...posters[1], rating: 10 },
+    share: null,
+  };
+}
