@@ -1,24 +1,29 @@
 import type { MetadataRoute } from "next";
 import { absoluteUrl } from "@/lib/site";
 
-// AI crawlers are welcome too: being cited by AI search is a goal.
+// AI search crawlers are welcome: being cited by AI search is a goal.
+// GPTBot and meta-externalagent only collect training data (no citations) and
+// crawled the whole site on 27 Dec; OAI-SearchBot and ChatGPT-User stay allowed.
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-      disallow: [
-        // Search results: endless query URLs, each rendered per request.
-        "/discover?",
-        "/account",
-        "/watchlist",
-        "/profile",
-        "/fusion",
-        "/auth/",
-        "/community/new",
-        "/community/edit/",
-      ],
-    },
+    rules: [
+      { userAgent: ["GPTBot", "meta-externalagent"], disallow: "/" },
+      {
+        userAgent: "*",
+        allow: "/",
+        disallow: [
+          // Search results: endless query URLs, each rendered per request.
+          "/discover?",
+          "/account",
+          "/watchlist",
+          "/profile",
+          "/fusion",
+          "/auth/",
+          "/community/new",
+          "/community/edit/",
+        ],
+      },
+    ],
     sitemap: absoluteUrl("/sitemap.xml"),
   };
 }

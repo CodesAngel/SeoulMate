@@ -4,6 +4,11 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### AI training crawlers blocked, posters no longer use Vercel's image optimizer
+- On 27 Dec, a few hours after the site came back, GPTBot and Meta's crawler (meta-externalagent) fetched the whole site and used up the Vercel Hobby image allowance (5K transformations).
+- `robots.txt` now blocks `GPTBot` and `meta-externalagent`. Both only collect AI training data. AI search crawlers that cite the site (OAI-SearchBot, ChatGPT-User, PerplexityBot) are still allowed.
+- Images are served straight from Supabase Storage (`images.unoptimized`). The posters are already WebP thumbnails, so a crawl can no longer use up the image allowance.
+
 ### Honest search benchmark and better similar-drama and topic results
 - The personalization test never measured anything: it called the API without signing in, so every request was refused and it compared two identical lists, scoring 100%. `tests/evaluation/evaluate_personalization.py` now signs in as test profiles and checks whether their favourite genre moves up; it scored 22%. The overall accuracy is 80.39% (was reported as 89.27%).
 - The accuracy test counts failed or empty searches as misses, gives every request a timeout and also reports a strict genre-detection score (93.3%).

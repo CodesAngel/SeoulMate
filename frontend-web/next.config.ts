@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   images: {
+    // Posters load straight from Supabase (already WebP thumbnails): a crawler
+    // on 27 Dec used up the Hobby image allowance (5K) in a few hours.
+    unoptimized: true,
     // 75 is the default for cards; 90 keeps large hero posters sharp.
     qualities: [75, 90],
     dangerouslyAllowLocalIP:
