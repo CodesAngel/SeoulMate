@@ -15,7 +15,15 @@ export type TmdbPoster = { path: string; lang: string | null };
 export type TmdbGallery = { tmdbId: number; posters: TmdbPoster[] };
 export type TmdbTrailer = { youtubeKey: string; name: string };
 // One cast member as shown on the page. photo/character are null when TMDB has none.
-export type TmdbCastMember = { name: string; character: string | null; photo: string | null };
+export type TmdbCastMember = {
+  name: string;
+  character: string | null;
+  photo: string | null;
+  /** TMDB person id and gender (0 = not given), when the name was matched. */
+  id?: number;
+  gender?: number;
+};
+export type TmdbPerson = { birthday: string | null; deathday: string | null; birthplace: string | null };
 // main: SeoulMate's own cast list (order and spelling kept) with TMDB photos added.
 // more: the first of the rest of TMDB's cast (the catalog doesn't hold them);
 // moreTotal counts all of them, for the button and the link to TMDB.
@@ -57,6 +65,7 @@ type TmdbCredit = {
   id: number;
   name: string;
   original_name?: string;
+  gender?: number;
   profile_path: string | null;
   roles?: { character: string; episode_count: number }[];
 };
@@ -169,6 +178,7 @@ function toMember(name: string, credit?: TmdbCredit): TmdbCastMember {
     name,
     character: credit ? mainRole(credit) : null,
     photo: credit?.profile_path ?? null,
+    ...(credit ? { id: credit.id, gender: credit.gender ?? 0 } : {}),
   };
 }
 
@@ -203,6 +213,32 @@ function pairCast(tmdbId: number, ours: string[], credits: TmdbCredit[]): TmdbCa
   const rest = credits.filter((credit) => !used.has(credit.id));
   const more = rest.slice(0, MAX_MORE_CAST).map((credit) => toMember(credit.name, credit));
   return { tmdbId, main, more, moreTotal: rest.length };
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Birthday and birthplace of a person matched through a drama's cast. */
+export async function getTmdbPerson(id: number): Promise<TmdbPerson | null> {
+  const key = process.env.TMDB_API_KEY;
+  if (IS_MOCK_MODE || !key) return null;
+  try {
+    const url = `https://api.themoviedb.org/3/person/${id}?api_key=${encodeURIComponent(key)}`;
+    const response = await fetch(url, { next: { revalidate: WEEK } });
+    if (!response.ok) return null;
+    const data = (await response.json()) as {
+      birthday?: string | null;
+      deathday?: string | null;
+      place_of_birth?: string | null;
+    };
+    const date = (value?: string | null) => (value && DATE.test(value) ? value : null);
+    return {
+      birthday: date(data.birthday),
+      deathday: date(data.deathday),
+      birthplace: data.place_of_birth?.trim() || null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function getTmdbMedia(

@@ -60,6 +60,7 @@ from personalization import get_personalization_engine
 from database.models import Drama
 from model_paths import folder_name, index_model_name, select_bi_encoder, select_cross_encoder
 from rerank_text import reranker_document
+from similar_people import SimilarActors
 from suggest import Suggester
 from database.session import SessionLocal
 from database.settings import get_database_settings, storage_url
@@ -2266,6 +2267,38 @@ def actor_cast_position(drama, actor):
     return None
 
 
+# "Park Seo Jun" and "Park Seo Joon" are one actor.
+_ACTOR_NAMES = {
+    actor_name_key(spelling): name for name, spellings in ACTOR_ALIASES.items() for spelling in [name, *spellings]
+}
+
+
+def one_spelling(name):
+    return _ACTOR_NAMES.get(actor_name_key(name), name)
+
+
+def story_features(drama):
+    """Its genres and story tags, without the ones about a role ("Rich Male Lead")."""
+    tags = SIM_KEYWORDS.get(drama["Title"], set())
+    return SIM_GENRES.get(drama["Title"], set()) | {
+        tag for tag in tags if not re.search(r"\blead\b|\bcharacter\b|\bmains\b|\[", tag)
+    }
+
+
+SIMILAR_ACTORS = SimilarActors(
+    [
+        (one_spelling(name), drama, position)
+        for drama in metadata
+        if drama["Title"] not in SIDE_ENTRY_TITLES
+        for position, name in enumerate(split_names(drama.get("Cast")))
+        if drama["Title"] not in namesake_titles(name, "left_out") | namesake_titles(name, "after")
+    ],
+    story_features,
+    _watchers,
+    lambda drama: drama_start_year(drama) if drama_start_year(drama) < 9999 else None,
+)
+
+
 # Genres that say when or in what world a story happens: a drama without them doesn't fit.
 SAD_TAGS = {"tearjerker", "sad romance", "terminal illness", "death of a main character"}
 SETTING_GENRES = {"Historical", "Fantasy", "Supernatural", "Horror", "Sports"}
@@ -4368,6 +4401,17 @@ def suggest_while_typing(q: str = Query(..., min_length=1, max_length=100, descr
     return {
         "dramas": [{field: drama.get(field) for field in SUGGESTION_FIELDS} for drama in found["dramas"]],
         "people": found["people"],
+    }
+
+
+@app.get("/people/similar", tags=["Dramas"])
+def similar_actors(name: str = Query(..., min_length=1, max_length=100, description="Actor, as credited")):
+    """Actors who play in the same kinds of drama in the same years, with their best-known drama."""
+    return {
+        "actors": [
+            {"name": other, "known_for": {"Title": drama["Title"], "Release Years": drama.get("Release Years")}}
+            for other, drama in SIMILAR_ACTORS.similar(one_spelling(name.strip()))
+        ]
     }
 
 

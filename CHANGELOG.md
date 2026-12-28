@@ -4,6 +4,12 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Actor pages: birthday and similar actors
+- **Birthday, age and birthplace** under the name, from TMDB, for the same person the photo comes from. From 14 days before a birthday the page says so, and on the day itself. The age is worked out in the browser, because the page is cached for a week. Someone who has died shows both dates and no birthday message.
+- **"Actors like X":** up to six actors who play in the same kinds of drama in the same years, with photo and best-known drama. Only the dramas two actors did not make together count, so it differs from "Often works with". Of the same gender when TMDB gives both.
+- New API route `/people/similar` (`backend/similar_people.py`), about 50 ms, then remembered. Without it the row is left out.
+- 4 new unit tests. Search scores unchanged.
+
 ### Phone layout, suggestions while typing and where to watch
 - **Menu bar on phones:** Home, Discover, My list, Community and Account (or Sign in) stay at the bottom of the screen. Taste profile, Watch Together and Wrapped stay in the menu at the top.
 - **Home on phones:** a short top with the example searches in one row, so the first posters are on the first screen. A new row, "If you loved X", goes by the visitor's highest rating (7 or more), else their last save; it shows on every screen size.

@@ -17,6 +17,16 @@
 .person-intro p a { color: var(--ink); font-weight: 700; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .person-intro p a:hover { text-decoration-color: var(--coral); }
 
+.person-intro .person-life { margin-bottom: 12px; font-size: .95rem; }
+.person-intro .person-birthday { display: flex; width: fit-content; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 14px; background: var(--c-orchid-light); color: var(--ink); font-weight: 600; }
+.person-birthday svg { flex: none; color: var(--c-orchid); }
+.similar-people { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.similar-people a { display: block; text-align: center; }
+.similar-photo { display: grid; place-items: center; width: min(112px, 100%); aspect-ratio: 1; margin: 0 auto 10px; overflow: hidden; border-radius: 50%; background: #2D1738; color: #FFFFFF; font: 600 1.7rem var(--font-serif); }
+.similar-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+.similar-people strong { display: block; font-size: .95rem; font-weight: 600; overflow-wrap: anywhere; }
+.similar-people a:hover strong { color: var(--c-berry); }
+.similar-people small { display: block; margin-top: 2px; font-size: .82rem; color: var(--ink-soft); }
 .person-progress { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; padding: 22px 0; }
 .person-progress:empty { display: none; }
 .person-watched { display: flex; flex-direction: column; gap: 8px; min-width: 220px; }
@@ -48,6 +58,9 @@
 [data-theme="dark"] .person-search-link { color: var(--coral); }
 
 @media (max-width: 780px) {
+  .similar-people { display: flex; gap: 12px; margin-inline: -14px; padding-inline: 14px; overflow-x: auto; scrollbar-width: none; }
+  .similar-people li { flex: 0 0 104px; }
+  .similar-photo { width: 84px; }
   .person-shell { padding-top: 28px; }
   .person-hero { flex-direction: column; align-items: flex-start; gap: 22px; }
   .person-photo { width: 120px; }

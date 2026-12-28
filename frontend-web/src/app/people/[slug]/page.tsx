@@ -4,10 +4,11 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { JsonLd } from "@/components/json-ld";
 import { PersonDramas } from "@/components/person-dramas";
+import { PersonLife } from "@/components/person-life";
 import { PosterImage } from "@/components/poster-image";
 import { dramaHref } from "@/lib/drama";
 import { aliasRedirect, personPath } from "@/lib/people";
-import { type CoWorker, getPersonPage, type PersonPageData, type PersonRole } from "@/lib/people-server";
+import { type CoWorker, getPersonPage, type PersonPageData, type PersonRole, type SimilarPerson } from "@/lib/people-server";
 import { absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/site";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -24,6 +25,7 @@ const ROLE_LABEL: Record<PersonRole, string> = {
   screenwriter: "Screenwriter",
 };
 const TMDB_PHOTO = "https://image.tmdb.org/t/p/w300";
+const TMDB_FACE = "https://image.tmdb.org/t/p/w185";
 
 async function load(slug: string) {
   const page = await getPersonPage(slug).catch(() => null);
@@ -73,6 +75,8 @@ function personJsonLd(page: PersonPageData, url: string) {
       url,
       jobTitle: ROLE_LABEL[page.role],
       ...(page.photo ? { image: `${TMDB_PHOTO}${page.photo}` } : {}),
+      ...(page.life?.birthday ? { birthDate: page.life.birthday } : {}),
+      ...(page.life?.deathday ? { deathDate: page.life.deathday } : {}),
     },
     {
       "@context": "https://schema.org",
@@ -103,6 +107,32 @@ function PeopleList({ title, people }: { title: string; people: CoWorker[] }) {
           </Link>
         ))}
       </div>
+    </section>
+  );
+}
+
+function SimilarActors({ name, people }: { name: string; people: SimilarPerson[] }) {
+  if (!people.length) return null;
+  return (
+    <section className="person-section" aria-labelledby="similar-actors">
+      <h2 id="similar-actors">Actors like {name}</h2>
+      <ul className="similar-people">
+        {people.map((person) => (
+          <li key={person.slug}>
+            <Link href={`/people/${person.slug}`}>
+              <span className="similar-photo" aria-hidden="true">
+                {person.photo ? (
+                  <Image src={`${TMDB_FACE}${person.photo}`} alt="" width={185} height={278} loading="lazy" unoptimized />
+                ) : (
+                  person.name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("")
+                )}
+              </span>
+              <strong>{person.name}</strong>
+              <small>{person.knownFor}</small>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -155,9 +185,10 @@ export default async function PersonPage({ params }: Props) {
             ))}
             .
           </p>
-          {page.photo && (
+          {page.life && <PersonLife name={page.name} life={page.life} />}
+          {(page.photo || page.life?.birthday) && (
             <a className="tmdb-credit" href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
-              <span>Photo from</span>
+              <span>{page.photo ? (page.life?.birthday ? "Photo and birthday" : "Photo") : "Birthday"} from</span>
               {/* Official TMDB logo, unmodified (TMDB attribution rules). */}
               <Image src="/tmdb-logo.svg" alt="TMDB" width={78} height={10} unoptimized style={{ width: "auto", height: 10 }} />
             </a>
@@ -167,6 +198,7 @@ export default async function PersonPage({ params }: Props) {
 
       <PersonDramas name={page.name} role={page.role} credits={page.credits} />
 
+      <SimilarActors name={page.name} people={page.similar} />
       <PeopleList title="Often works with" people={page.coStars} />
       <PeopleList
         title={page.role === "actor" ? "Directors and writers" : "Directors and writers they work with"}
