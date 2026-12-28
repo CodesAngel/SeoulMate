@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
-import { Activity, ArrowRight, KeyRound, LogOut, Sparkles, Trash2, UserRound } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { defaultWrappedYear } from "@/lib/wrapped";
 import { useAuth } from "@/components/auth-provider";
 import {
@@ -253,74 +253,90 @@ export function AccountPanel({
     profile?.avatar_url ? `${profile.avatar_url}?v=${encodeURIComponent(profile.updated_at)}` : ""
   );
 
+  const name = profile?.display_name || displayName;
+
   return (
-    <div className="account-layout">
-      <section className="account-card account-summary">
-        <div className="account-avatar" aria-hidden={!avatarSrc}>
+    <>
+      <header className="account-head">
+        <div className="account-avatar" aria-hidden="true">
           {avatarSrc ? (
-            <Image src={avatarSrc} alt={`${displayName} avatar`} width={96} height={96} unoptimized />
+            <Image src={avatarSrc} alt="" width={96} height={96} unoptimized />
           ) : (
-            <span aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span>
+            <span>{name.charAt(0).toUpperCase()}</span>
           )}
         </div>
         <div>
-          <span className="eyebrow">Signed in</span>
-          <h2>{profile?.display_name || displayName}</h2>
+          <h1>{name}</h1>
           <p>{email}</p>
         </div>
-        <button className="secondary-button account-logout" type="button" onClick={logout} disabled={logoutPending}>
-          <LogOut size={17} /> {logoutPending ? "Signing out…" : "Sign out"}
-        </button>
-      </section>
+      </header>
 
-      <section className="account-section">
-        <div className="account-section-heading"><UserRound size={20} /><div><h2>Profile</h2><p>Update how your account appears in SeoulMate.</p></div></div>
-        <form className="account-form" onSubmit={saveProfile}>
-          <label><span>Display name</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={100} required /></label>
-          <label className="avatar-upload"><span>Avatar</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={selectAvatar} /><small>JPEG, PNG, or WebP. Maximum 2 MB.</small></label>
-          <div className="account-form-actions">
-            <button className="primary-button" type="submit" disabled={profilePending || loading}>{profilePending ? "Saving…" : "Save profile"}</button>
-            {profile?.avatar_path && <button className="secondary-button" type="button" onClick={removeAvatar} disabled={profilePending}>Remove avatar</button>}
-          </div>
-          {profileMessage && <p className="auth-message" role="status">{profileMessage}</p>}
-        </form>
-      </section>
+      <dl className="account-numbers" aria-busy={loading}>
+        {[
+          ["saved", statistics?.saved_total],
+          ["watched", statistics?.completed],
+          ["your average", statistics?.average_rating],
+        ].map(([label, value]) => (
+          <div key={label}><dt>{label}</dt><dd>{value ?? "–"}</dd></div>
+        ))}
+      </dl>
 
-      <section className="account-section">
-        <div className="account-section-heading"><KeyRound size={20} /><div><h2>Password</h2><p>Choose a new password for future sign-ins.</p></div></div>
-        <form className="account-form" onSubmit={updatePassword}>
-          <label><span>New password</span><input type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required /></label>
-          <label><span>Confirm password</span><input type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required /></label>
-          <button className="primary-button" type="submit" disabled={passwordPending}>{passwordPending ? "Updating…" : "Change password"}</button>
-          {passwordMessage && <p className="auth-message" role="status">{passwordMessage}</p>}
-        </form>
-      </section>
-
-      <section className="account-section account-statistics">
-        <div className="account-section-heading"><Activity size={20} /><div><h2>Profile statistics</h2><p>Your current saved and completed activity.</p></div></div>
-        {loading ? <div className="profile-loading"><span /><span /></div> : statistics && (
-          <div className="account-stat-grid">
-            <div className="stat-box"><strong>{statistics.saved_total}</strong><span>saved dramas</span></div>
-            <div className="stat-box"><strong>{statistics.active_total}</strong><span>active titles</span></div>
-            <div className="stat-box"><strong>{statistics.watching}</strong><span>watching</span></div>
-            <div className="stat-box"><strong>{statistics.completed}</strong><span>completed</span></div>
-            <div className="stat-box"><strong>{statistics.ratings_total}</strong><span>ratings</span></div>
-            <div className="stat-box"><strong>{statistics.average_rating ?? "—"}</strong><span>average rating</span></div>
-          </div>
-        )}
-        <Link className="account-wrapped-link" href={`/wrapped/${wrappedYear}`}>
-          <Sparkles size={16} />
-          <span><b>Your {wrappedYear} Wrapped</b> Your year in K-dramas, as a story you can share.</span>
-          <ArrowRight size={16} />
+      <nav className="menu-list" aria-label="Your pages">
+        <Link href="/profile">
+          <span><strong>My taste</strong><small>Genres, actors and stories you love</small></span>
+          <ChevronRight size={20} aria-hidden="true" />
         </Link>
-      </section>
+        <Link href="/fusion">
+          <span><strong>Watch together</strong><small>Find a drama for two</small></span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </Link>
+        <Link href={`/wrapped/${wrappedYear}`}>
+          <span><strong>My {wrappedYear} Wrapped</strong><small>Your year in K-dramas</small></span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </Link>
+      </nav>
 
-      <section className="account-section account-danger">
-        <div className="account-section-heading"><Trash2 size={20} /><div><h2>Delete account</h2><p>Permanently remove your account, profile, watchlist, ratings, preferences, activity associations, and avatar.</p></div></div>
-        <label><span>Type DELETE to confirm</span><input value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" /></label>
-        <button className="danger-button" type="button" onClick={deleteAccount} disabled={deletePending}>{deletePending ? "Deleting account…" : "Delete my account"}</button>
-        {deleteMessage && <p className="auth-message" role="alert">{deleteMessage}</p>}
-      </section>
-    </div>
+      <div className="menu-list">
+        <details>
+          <summary><strong>Name and photo</strong><ChevronRight size={20} aria-hidden="true" /></summary>
+          <form className="screen-form" onSubmit={saveProfile}>
+            <label><span>Your name</span><input className="text-input" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={100} required /></label>
+            <label><span>Your photo</span><input className="text-input file-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={selectAvatar} /><small>JPEG, PNG or WebP, up to 2 MB</small></label>
+            <div className="form-actions">
+              <button className="primary-button" type="submit" disabled={profilePending || loading}>{profilePending ? "Saving…" : "Save"}</button>
+              {profile?.avatar_path && <button className="outline-button" type="button" onClick={removeAvatar} disabled={profilePending}>Remove photo</button>}
+            </div>
+          </form>
+        </details>
+        <details>
+          <summary><strong>Change password</strong><ChevronRight size={20} aria-hidden="true" /></summary>
+          <form className="screen-form" onSubmit={updatePassword}>
+            <label><span>New password</span><input className="text-input" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required /><small>At least 8 characters</small></label>
+            <label><span>New password again</span><input className="text-input" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required /></label>
+            <div className="form-actions">
+              <button className="primary-button" type="submit" disabled={passwordPending}>{passwordPending ? "Saving…" : "Change password"}</button>
+            </div>
+            {passwordMessage && <p className="form-message" role="status">{passwordMessage}</p>}
+          </form>
+        </details>
+        <button type="button" onClick={logout} disabled={logoutPending}>
+          <strong>{logoutPending ? "Signing out…" : "Sign out"}</strong>
+          <ChevronRight size={20} aria-hidden="true" />
+        </button>
+        <details className="menu-danger">
+          <summary><strong>Delete my account</strong><ChevronRight size={20} aria-hidden="true" /></summary>
+          <div className="screen-form">
+            <p>This removes your account, list, ratings, taste, photo, posts and comments for good.</p>
+            <label><span>Type DELETE to confirm</span><input className="text-input" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" /></label>
+            <div className="form-actions">
+              <button className="outline-button" type="button" onClick={deleteAccount} disabled={deletePending}>{deletePending ? "Deleting…" : "Delete my account"}</button>
+            </div>
+            {deleteMessage && <p className="form-error" role="alert">{deleteMessage}</p>}
+          </div>
+        </details>
+      </div>
+      {/* Outside the closed sections: loading and signing out report here too. */}
+      {profileMessage && <p className="form-message" role="status">{profileMessage}</p>}
+    </>
   );
 }

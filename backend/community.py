@@ -279,6 +279,7 @@ def list_community_posts(
             or_(
                 CommunityPost.title.ilike(search_pattern, escape="\\"),
                 CommunityPost.body.ilike(search_pattern, escape="\\"),
+                CommunityPost.drama.has(Drama.title.ilike(search_pattern, escape="\\")),
             )
         )
 

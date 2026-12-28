@@ -467,6 +467,19 @@ def test_search_matches_wildcards_literally():
     print("✅ Search treats % and _ literally.")
 
 
+def test_search_finds_posts_by_their_drama():
+    """A drama's name finds the posts about it, also when they don't mention it."""
+    global current_mock_user
+    current_mock_user = USER_1
+    post = {"title": "I cried twice", "body": "So good", "post_type": "review", "drama_id": 101}
+    assert client.post("/community/posts", json=post).status_code == 201
+    current_mock_user = None
+    name = client.get("/community/posts", params={"drama_id": 101}).json()["posts"][0]["drama"]["title"]
+    found = client.get("/community/posts", params={"search": name.lower(), "limit": 50}).json()["posts"]
+    assert "I cried twice" in {item["title"] for item in found}
+    assert all(item["title"] != "Plain review title" for item in found)
+
+
 if __name__ == "__main__":
     setup_module()
     test_anonymous_reading_and_rejection()
@@ -476,4 +489,5 @@ if __name__ == "__main__":
     test_trending_deterministic_calculation()
     test_cascades_and_foreign_keys()
     test_search_matches_wildcards_literally()
-    print("\n🎉 ALL 7 COMMUNITY TEST SUITES PASSED FLAWLESSLY! 🎉\n")
+    test_search_finds_posts_by_their_drama()
+    print("\n🎉 ALL 8 COMMUNITY TEST SUITES PASSED FLAWLESSLY! 🎉\n")

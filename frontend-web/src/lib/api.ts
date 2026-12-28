@@ -292,23 +292,6 @@ export async function getProfile(userId: string, signal?: AbortSignal) {
   });
 }
 
-export async function rateDrama(
-  userId: string,
-  dramaTitle: string,
-  rating: number,
-  signal?: AbortSignal,
-) {
-  if (IS_MOCK_MODE) return mock.mockRateLegacy();
-  const params = new URLSearchParams({
-    drama_title: dramaTitle,
-    rating: String(rating),
-  });
-  return apiRequest<{ success: boolean; message: string }>(
-    `/profile/${encodeURIComponent(userId)}/rate?${params}`,
-    { method: "POST", headers: await sessionHeaders(), signal },
-  );
-}
-
 export async function resetProfile(userId: string, signal?: AbortSignal) {
   if (IS_MOCK_MODE) return mock.mockResetProfile();
   return apiRequest<{ success: boolean; message: string }>(
@@ -404,7 +387,7 @@ export async function saveMyEpisodeProgress(
 }
 
 export function getMyWrapped(accessToken: string, year: number, signal?: AbortSignal) {
-  if (IS_MOCK_MODE) throw new ApiError("Wrapped is not available in mock mode.", 501);
+  if (IS_MOCK_MODE) return Promise.resolve(mock.mockWrapped(year));
   return apiRequest<MyWrappedResponse>(`/me/wrapped?year=${year}`, {
     headers: bearerHeaders(accessToken),
     signal,
@@ -563,7 +546,7 @@ export async function getCommunityPost(
   accessToken?: string | null,
   signal?: AbortSignal,
 ): Promise<CommunityPost> {
-  if (IS_MOCK_MODE) return mock.mockGetCommunityPost(postId, undefined, signal);
+  if (IS_MOCK_MODE) return mock.mockGetCommunityPost(postId, accessToken ? mock.MOCK_USER_ID : undefined, signal);
   const headers = accessToken ? bearerHeaders(accessToken) : undefined;
   return apiRequest<CommunityPost>(`/community/posts/${encodeURIComponent(postId)}`, {
     headers,

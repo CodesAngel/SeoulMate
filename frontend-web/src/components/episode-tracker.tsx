@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, Minus, Plus } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { useAuth } from "@/components/auth-provider";
 import type { Drama } from "@/lib/types";
@@ -9,6 +8,8 @@ import type { Drama } from "@/lib/types";
 interface EpisodeTrackerProps {
   drama: Drama;
   onComplete?: () => void;
+  /** Shown next to the button. */
+  children?: ReactNode;
 }
 
 const SAVE_DELAY_MS = 600;
@@ -32,7 +33,7 @@ function readStored(key: string): number | null {
  * account (it counts toward Wrapped); guests keep it in this browser. Progress
  * saved in the browser before accounts stored it is copied over once.
  */
-export function EpisodeTracker({ drama, onComplete }: EpisodeTrackerProps) {
+export function EpisodeTracker({ drama, onComplete, children }: EpisodeTrackerProps) {
   const { user } = useAuth();
   const { watchlistEntries, saveEpisodeProgress } = useApp();
   const totalEpisodes = drama.episodes ? parseInt(String(drama.episodes), 10) : null;
@@ -113,47 +114,41 @@ export function EpisodeTracker({ drama, onComplete }: EpisodeTrackerProps) {
 
   const progressPercent = totalEpisodes ? Math.min(100, Math.round((currentEp / totalEpisodes) * 100)) : null;
 
+  const finished = Boolean(totalEpisodes && currentEp >= totalEpisodes);
   return (
-    <div className="episode-tracker">
-      <div className="episode-tracker-header">
-        <span className="ep-label">Episode Progress</span>
-        <span className="ep-count">
-          <strong>{currentEp}</strong> {totalEpisodes ? `/ ${totalEpisodes}` : "eps watched"}
-        </span>
-      </div>
-
+    <>
+      <p className="list-meta" aria-live="polite">
+        {currentEp === 0
+          ? `Not started${totalEpisodes ? ` · ${totalEpisodes} episodes` : ""}`
+          : `Episode ${currentEp}${totalEpisodes ? ` of ${totalEpisodes}` : ""}`}
+        {currentEp > 0 && (
+          <button
+            type="button"
+            className="list-undo"
+            onClick={() => updateEp(currentEp - 1)}
+          >
+            Go back one
+          </button>
+        )}
+      </p>
       {progressPercent !== null && (
-        <div className="ep-progress-bar">
-          <div className="ep-progress-fill" style={{ width: `${progressPercent}%` }} />
+        <div className="list-bar" aria-hidden="true">
+          <span style={{ width: `${progressPercent}%` }} />
         </div>
       )}
-
-      <div className="ep-buttons">
+      <div className="list-actions">
         <button
           type="button"
-          className="ep-btn"
-          onClick={() => updateEp(currentEp - 1)}
-          disabled={currentEp <= 0}
-          aria-label="Decrease episode count"
+          className="list-button"
+          onClick={() => {
+            if (finished) return onComplete?.();
+            updateEp(currentEp + 1);
+          }}
         >
-          <Minus size={13} />
+          {finished ? "Move to Watched" : `I watched episode ${currentEp + 1}`}
         </button>
-        <button
-          type="button"
-          className="ep-btn ep-btn-plus"
-          onClick={() => updateEp(currentEp + 1)}
-          disabled={Boolean(totalEpisodes && currentEp >= totalEpisodes)}
-          aria-label="Increase episode count"
-        >
-          <Plus size={13} />
-          <span>Next Ep</span>
-        </button>
-        {totalEpisodes && currentEp === totalEpisodes && (
-          <span className="ep-completed-tag">
-            <Check size={12} /> Finished
-          </span>
-        )}
+        {children}
       </div>
-    </div>
+    </>
   );
 }

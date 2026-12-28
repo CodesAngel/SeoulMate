@@ -34,9 +34,9 @@ import type { Drama, WatchStatus } from "@/lib/types";
 const WATCH_STATUS_OPTIONS: Array<{ value: WatchStatus; label: string }> = [
   { value: "planned", label: "Plan to watch" },
   { value: "watching", label: "Watching" },
-  { value: "completed", label: "Completed" },
-  { value: "paused", label: "On hold" },
-  { value: "dropped", label: "Dropped" },
+  { value: "completed", label: "Watched" },
+  { value: "paused", label: "Paused" },
+  { value: "dropped", label: "Stopped" },
 ];
 
 function list(value?: string, limit = 12) {

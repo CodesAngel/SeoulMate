@@ -1,7 +1,4 @@
-.page-hero { padding: 54px 0 36px; border-bottom: 1px solid var(--line); }
-.page-hero h1 { max-width: 900px; overflow-wrap: anywhere; font-size: var(--fs-page); line-height: var(--lh-page); margin: 12px 0 16px; }
-.page-hero h1 span { overflow-wrap: anywhere; }
-.page-hero p { max-width: 620px; font-size: 1rem; line-height: 1.65; color: #646661; }
+
 /* Search page: search box, filters, then the posters as early as possible. */
 .discover { padding-block: 26px 72px; }
 .discover-controls { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 16px 0 26px; }

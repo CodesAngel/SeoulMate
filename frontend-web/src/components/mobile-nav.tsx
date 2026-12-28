@@ -18,7 +18,7 @@ export function MobileNav() {
       href: user ? "/account" : "/auth/login",
       label: user ? "Account" : "Sign in",
       Icon: UserRound,
-      on: /^\/(account|auth|profile)\b/.test(pathname),
+      on: /^\/(account|auth|profile|fusion)\b/.test(pathname),
     },
   ];
   return (

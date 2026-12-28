@@ -145,7 +145,7 @@
   color: #2e7d32;
   animation: fadeIn 200ms ease;
 }
-.tag-interactive, .tag-genre, .tag-actor, .tag-director, .tag-trope {
+.tag-genre, .tag-actor, .tag-director, .tag-trope  {
   display: inline-flex;
   align-items: center;
   gap: 5px;

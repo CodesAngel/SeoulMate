@@ -5,15 +5,17 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **Update the Azure server.** PRs #27, #28, #31 and #32 are merged. The website is live, but its new filters do
+1. **Update the Azure server.** PRs #27, #28 and #31 to #33 are merged. The website is live, but its new filters do
    nothing until the server has the new API. Suggestions while typing need it too (`/suggest`); without it the
    search box just shows none. No new packages or migrations.
 2. Test live: `search_regression_suite.py` should pass 180/180 and `search_audit.py` 224/224.
 3. Tick items 17 and 18 on issue #4. Items 1 to 16 are done, live and ticked.
 4. Check "Where to watch" on a live drama page: it was only tested with sample data, because the TMDB key is on Vercel.
-5. Actor pages (birthday, "Actors like X") are on the branch `claude/admiring-fermat-yl0mrp`, not merged. Birthdays were only
-   tested with sample data, for the same reason as item 4. "Actors like X" needs the server update (`/people/similar`).
-6. Open plans: #30 (security, package updates first) and #29 (fan recommendations for "like X").
+5. Actor pages (birthday, "Actors like X") are merged. Birthdays were only tested with sample data, for the same reason as item 4. "Actors like X" needs the server update (`/people/similar`).
+6. The new look of My list, Taste, Community, Watch Together, Wrapped, Account and sign-in is on the branch
+   `claude/admiring-fermat-yl0mrp`, not merged. Tested with sample data only: please check it signed in on the live site.
+   Finding posts by drama name needs the server update.
+7. Open plans: #30 (security, package updates first) and #29 (fan recommendations for "like X").
 
 To update the Azure server after a merge, one at a time:
 - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,

@@ -110,13 +110,10 @@ export default function UpdatePasswordPage() {
   }
 
   return (
-    <section className="auth-page">
-      <div className="auth-card">
-        <span className="eyebrow">Account recovery</span>
-        <h1 className="display">Choose a new password</h1>
-        <p>Use at least eight characters.</p>
-        {body}
-      </div>
+    <section className="auth-card">
+      <h1>Choose a new password</h1>
+      <p>Use at least 8 characters.</p>
+      {body}
     </section>
   );
 }

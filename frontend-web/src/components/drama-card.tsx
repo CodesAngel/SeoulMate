@@ -121,7 +121,7 @@ export function DramaCard({
             type="button"
             className={`quick-status-btn ${status === "completed" ? "active" : ""}`}
             onClick={(e) => handleQuickStatus(e, "completed")}
-            title="Mark as Completed"
+            title="Mark as Watched"
           >
             <CheckCircle2 size={13} />
             <span>Done</span>

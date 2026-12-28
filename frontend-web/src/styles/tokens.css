@@ -128,47 +128,12 @@
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
 }
 
-[data-theme="dark"] .filter-panel select,
-[data-theme="dark"] .filter-panel input,
-[data-theme="dark"] .filter-group select,
-[data-theme="dark"] .filter-group input {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--line);
-  color: var(--ink);
-}
-
 [data-theme="dark"] .trust-item {
   background: var(--cream);
 }
 [data-theme="dark"] .site-footer {
   background: var(--cream);
   border-top-color: var(--line);
-}
-[data-theme="dark"] .kanban-card {
-  background: var(--cream);
-  border-color: var(--line);
-}
-[data-theme="dark"] .kanban-status-select,
-[data-theme="dark"] .ep-btn {
-  background: var(--paper-deep);
-  border-color: var(--line);
-  color: var(--ink);
-}
-[data-theme="dark"] .ep-btn-plus {
-  background: var(--coral);
-  color: white;
-}
-[data-theme="dark"] .modern-stat-box {
-  background: var(--cream);
-  border-color: var(--line);
-}
-[data-theme="dark"] .rate-form-modern input {
-  background: var(--cream);
-  border-color: var(--line);
-  color: var(--ink);
-}
-[data-theme="dark"] .radar-text {
-  fill: var(--ink-soft);
 }
 [data-theme="dark"] .tag {
   background: var(--paper-deep);
