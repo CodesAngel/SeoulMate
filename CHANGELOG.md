@@ -4,6 +4,12 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### "Without", "like X but Y" and directors are understood (issue #4, items 5, 7 and 8)
+- **Leaving things out:** "romance without love triangle" keeps romances and drops dramas tagged Love Triangle. Before, "love" made it leave out the whole Romance genre while "love triangle" was still searched for. Tropes, tags, genres, moods and networks ("not on netflix") can be left out; "not sad romance" only leaves out "sad". Titles such as "No Gain, No Love" are still titles.
+- **"Like X but Y":** the second half was ignored. Now "like Crash Landing on You but historical" only shows historical dramas, ordered by likeness. "but not sad", "but without north korea", "but shorter" and "but happier" work too. If nothing fits, the closest are shown under "No exact matches".
+- **Directors:** "director Shin Won Ho" finds Reply 1988, Hospital Playlist and Prison Playbook instead of the actor of the same name. Other romanizations match ("Kim Won Seok"). Without the word "director", a name shared with an actor stays an actor search. The catalog has no writers, so "writer ..." is unchanged.
+- New `backend/query_parts.py`. All scores unchanged; 21 new regression cases (112) and 25 unit tests.
+
 ### Topics, people and limits are no longer read as title words (issue #4, item 4)
 - **People:** one-word stage names from the cast lists are recognised ("Rain", "Rain dramas", "actor Key"), and "D.O.", "Rowoon", "Seohyun" and "Yoona" find the name they are credited under. These names are also everyday words, so they only count when the search is about nothing else ("love in the rain" is not), and a drama's own title wins. A one-word name must match a whole cast entry.
 - **Topics:** "gumiho" shows the nine-tailed fox dramas (Tale of the Nine-Tailed first) instead of dramas like My Girlfriend Is a Gumiho. "BL drama" and "male lead dies" are topics too. A misspelled full title still wins over the topic in it ("my roomate is a gumiho").
