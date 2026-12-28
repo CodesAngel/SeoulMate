@@ -31,10 +31,22 @@ if sys.platform == "win32":
     sys.stderr.reconfigure(encoding="utf-8")
 
 # Import Phase 1 enhancements
-from query_analyzer import ACTOR_ALIASES, QueryAnalyzer, QueryIntent, get_search_strategy
+from query_analyzer import ACTOR_ALIASES, STAGE_NAME_FILLER, QueryAnalyzer, QueryIntent, get_search_strategy
 from korean import KoreanSearch
 from query_limits import FILLER, QueryLimits, parse_query_limits
-from query_parts import MOOD_GROUPS, MOODS, DirectorFinder, plain_twist, split_exclusions, twist_splits
+from query_parts import (
+    ALL_OF,
+    DIRECTOR_OF,
+    MOOD_GROUPS,
+    MOODS,
+    SERIES,
+    DirectorFinder,
+    lead_job,
+    plain_twist,
+    seen_title,
+    split_exclusions,
+    twist_splits,
+)
 from analytics import get_tracker
 
 # Import Phase 2 enhancements
@@ -707,6 +719,7 @@ EXTRA_PRIOR_CONFIGS = {
     "release_year": load_ranking_config("release_year_prior.json"),
     "metadata": load_ranking_config("metadata_priors.json"),
 }
+ENDING_PHRASES = set(EXTRA_PRIOR_CONFIGS["ending"])
 SPECIFIC_EXTRA_PRIOR_CATEGORIES = {
     "occupation",
     "setting",
@@ -1111,7 +1124,40 @@ def extract_similar_to_title(query: str, candidates):
         resolved, source = resolve_title(raw_title, candidates, fuzzy_threshold=82)
         if resolved:
             return resolved.get("Title"), source, ""
+    # "Goblin but historical", without "like"
+    for name, twist in twist_splits(query) if re.search(r"\bbut\b", query, re.I) else []:
+        if exact_title(name) and not exact_title(query):
+            return exact_title(name), "exact", plain_twist(twist)
+    seen, twist = seen_title(query, exact_title)
+    if seen:
+        return seen, "seen", twist
     return None, None, ""
+
+
+def exact_title(words: str):
+    """The catalog title for exactly these words or a curated nickname ("goblin").
+    A genre name is not one: "I loved romance" is not about the drama Romance."""
+    words = words.lower()
+    if words in TAG_PHRASE_STOPWORDS:
+        return None
+    alias = QUERY_INTENT_PRIORS.get("manual_title_aliases", {}).get(words)
+    if len(words.split()) > 1:
+        alias = alias or TITLE_ALIASES.get(words)
+    return CANONICAL_LOWER_TITLES.get(words) or CANONICAL_LOWER_TITLES.get(str(alias).lower())
+
+
+def find_franchise(query: str):
+    """The dramas of a series named as one ("Reply series", "reply"), oldest first."""
+    asked = SERIES.match(query.strip()) or ALL_OF.match(query.strip())
+    if asked and asked.re is ALL_OF and query_analyzer.analyze(asked.group("name"))["entities"]["genres"]:
+        return []  # "all school dramas" is a topic
+    name = asked.group("name") if asked else query
+    if not asked and (
+        exact_title(name) or query_analyzer.analyze(name)["entities"]["genres"] or not name.isascii()
+    ):
+        return []
+    group = FRANCHISES.get(fold_title(name), [])
+    return group if len(group) >= (2 if asked else 3) else []
 
 
 def drama_aired_years(drama):
@@ -1584,6 +1630,15 @@ KOREAN = KoreanSearch(
 )
 
 
+def director_of(query: str):
+    """The director of the drama named in "who directed Signal", or None."""
+    asked = DIRECTOR_OF.search(query)
+    title = exact_title(asked.group("title")) if asked else None
+    drama = next((m for m in metadata if m["Title"] == title), None) if title else None
+    names = str(drama.get("Director", "") or "").split(",") if drama else []
+    return names[0].strip() or None if names else None
+
+
 def directed_by(drama, name):
     return name in [person.strip() for person in str(drama.get("Director", "") or "").split(",")]
 
@@ -1786,6 +1841,26 @@ def franchise_keys(title: str):
     return keys, stripped != title
 
 
+def build_franchises(dramas):
+    """Series name -> its dramas, oldest first. Only numbered titles count ("Reply 1988",
+    "Yumi's Cells Season 2") plus the one they continue."""
+    groups = defaultdict(list)
+    numbered = set()
+    for drama in dramas:
+        name = SEASON_SUFFIX_RE.sub("", drama["Title"])
+        key = fold_title(name)
+        if len(key) < 3 or is_side_entry(drama):
+            continue
+        groups[key].append(drama)
+        if name != drama["Title"]:
+            numbered.add(key)
+    return {
+        key: sorted(group, key=drama_start_date)
+        for key, group in groups.items()
+        if key in numbered and len(group) > 1
+    }
+
+
 def drama_people(drama):
     return split_metadata_terms(drama.get("Cast", "")) | split_metadata_terms(
         drama.get("Director", "")
@@ -1807,6 +1882,27 @@ def drama_start_date(drama):
             pass
     start_year = drama_start_year(drama)
     return 0 if start_year == 9999 else datetime(start_year, 1, 1).toordinal()
+
+
+# Not a drama of its own: a one-episode extra, a making-of, a recut.
+SIDE_ENTRY_RE = re.compile(
+    r"\bsp$|\bepilogue\b|\bedition\b|\bmaking film\b|\buncensored\b|\bcuration\b|: shorts$|\bafterstory\b"
+    r"|the legend continues$|^you who came from the stars|^tvn o'pening|^drama stage\b",
+    re.I,
+)
+
+
+def is_side_entry(drama):
+    """Entries nobody can or would pick to watch: not aired yet, without a genre, or an
+    extra of another drama. They stay findable by name, after everything else."""
+    return (
+        not str(drama.get("Genre", "") or "").strip()
+        or not drama_aired_years(drama)
+        or bool(SIDE_ENTRY_RE.search(str(drama.get("Title", "")).replace("’", "'")))
+    )
+
+
+SIDE_ENTRY_TITLES = {m["Title"] for m in metadata if is_side_entry(m)}
 
 
 def franchise_siblings(seed_drama, candidates):
@@ -1839,6 +1935,9 @@ def franchise_siblings(seed_drama, candidates):
                 continue
         siblings.append(candidate)
     return sorted(siblings, key=drama_start_year)
+
+
+FRANCHISES = build_franchises(metadata)
 
 
 def collapse_franchises(ranked_results, window):
@@ -1937,6 +2036,9 @@ def get_actor_prior_titles(actor: str):
     return GENERATED_CALIBRATED_ACTOR_INDEX.get(actor.lower(), [])
 
 
+ACTOR_NAMESAKES = load_ranking_config("actor_namesakes.json")
+
+
 def actor_name_key(name):
     return " ".join(str(name).lower().replace("-", " ").split())
 
@@ -1971,6 +2073,8 @@ def actor_cast_position(drama, actor):
     Matches whole cast entries, including romanization variants from
     ACTOR_ALIASES ('Park Seo Joon' is credited as 'Park Seo Jun' on some dramas).
     """
+    if drama.get("Title") in ACTOR_NAMESAKES.get(actor, ()):
+        return None
     names = {actor_name_key(actor)}
     names.update(actor_name_key(alias) for alias in ACTOR_ALIASES.get(actor, []))
     for position, member in enumerate(str(drama.get("Cast", "") or "").split(",")):
@@ -1979,12 +2083,28 @@ def actor_cast_position(drama, actor):
     return None
 
 
+# Genres that say when or in what world a story happens: a drama without them doesn't fit.
+SAD_TAGS = {"tearjerker", "sad romance", "terminal illness", "death of a main character"}
+SETTING_GENRES = {"Historical", "Fantasy", "Supernatural", "Horror", "Sports"}
+MIXERS = {"Romance", "Comedy"}  # added to another genre, which then decides
+# Genres the catalog tags reliably. Not Business: "office romance" means Business Proposal,
+# which isn't tagged with it.
+SUBJECT_GENRES = {"Medical", "Law", "Action", "Crime", "Music"}
+SAME_WORLD = {"Fantasy": ("Fantasy", "Supernatural"), "Supernatural": ("Supernatural", "Fantasy")}
+CURATED_SCORE = 2.0  # what a curated or tag pick scores at least; plain matches stay below
+
+CREDITED_NAMES = {actor_name_key(name) for name in CAST_CREDITS}
+
+
 def plays_in(drama, actor):
-    """Whether the actor is in the cast. Part of a longer name only counts when the name
-    has more than one word: "Rain" is not in "Lorraine"."""
+    """Whether the actor is in the cast. Part of a longer name only counts when nobody has
+    exactly this name: "Song Kang" is not Song Kang Ho, and "Rain" is not in "Lorraine"."""
     if actor_cast_position(drama, actor) is not None:
         return True
-    return " " in actor and actor.lower() in str(drama.get("Cast", "")).lower()
+    names = {actor_name_key(name) for name in [actor, *ACTOR_ALIASES.get(actor, [])]}
+    if " " not in actor or names & CREDITED_NAMES:
+        return False
+    return actor.lower() in str(drama.get("Cast", "")).lower()
 
 
 def ranked_actor_titles(actor, dramas):
@@ -2132,9 +2252,16 @@ def recommend(
         twist = ""  # the visitor picked the drama; the text is only its label
     # `topic` is what the search wants: without a director's name or the things it leaves
     # out, and only the "but ..." of "like X but ...".
+    franchise = find_franchise(title) if not (similar_to or extracted_similar_to) else []
+    if franchise:
+        extracted_similar_to, extracted_source = franchise[0]["Title"], "franchise"
     named_director, topic = (
         DIRECTORS.find(title, FILLER) if not extracted_similar_to else (None, title)
     )
+    if not (extracted_similar_to or named_director):
+        named_director = director_of(title)
+        if named_director:
+            topic = ""
     topic = twist or topic
     exclusions = None
     wanted, excluded_phrases = split_exclusions(topic)
@@ -2225,6 +2352,8 @@ def recommend(
     # A trope query only becomes a title search when it is exactly a drama's title
     # ("Hidden Identity"); fuzzy guesses like "secret relationship" -> "Secret
     # Relationships" or "reincarnation" -> "Reincarnation Love" lose to the trope.
+    # "happy ending" is a wish before it is the drama Happy Ending.
+    ending_search = any(category == "ending" for category, _, _ in matched_extra_priors)
     # A misspelled longer title keeps its drama: "my roomate is a gumiho".
     trope_overrides_title = (
         bool(matched_tropes)
@@ -2233,7 +2362,7 @@ def recommend(
             len(set(re.findall(r"[a-z0-9]+", title.lower())) - trope_words) >= 2
             and resolve_spelling_typo(title)[0]
         )
-    )
+    ) or title.strip().lower() in ENDING_PHRASES
 
     # Any other MyDramaList tag named in the query ("single mother", "serial killing")
     matched_tags = (
@@ -2244,6 +2373,10 @@ def recommend(
         if TAG_PRIOR_MODE != "off"
         else []
     )
+    # "female lead is a lawyer": dramas where she is the lawyer, not her husband.
+    lead_jobs = [] if similar_to else lead_job(topic)
+    if lead_jobs:
+        debug_info["lead_jobs"] = sorted(tag for tags in lead_jobs for tag in tags)
     if matched_tags:
         debug_info["tags"] = [phrase for phrase, _, _ in matched_tags]
 
@@ -2261,6 +2394,14 @@ def recommend(
     debug_info["director"] = named_director
     debug_info["twist"] = twist
     debug_info["excluded_emotions"] = excluded_emotions
+
+    # A name spelled another way than in the credits ("Lee Jun" for Lee Joon)
+    if topic == title and not entities.get("actors") and not matched_tags and not matched_tropes:
+        spelled = " ".join(w for w in title.split() if w.lower() not in STAGE_NAME_FILLER)
+        actor = KOREAN.person_in_latin(spelled)
+        if actor and not exact_title(title) and not resolve_spelling_typo(title)[0]:
+            entities["actors"] = analysis["entities"]["actors"] = [actor]
+            intent = QueryIntent.ACTOR_BASED
 
     # Get search strategy for this intent
     strategy = get_search_strategy(intent)
@@ -2567,6 +2708,8 @@ def recommend(
     drama = next(
         (m for m in filtered_metadata if m["Title"].lower() == title.lower()), None
     )
+    if title.strip().lower() in ENDING_PHRASES:
+        drama = None
     if not drama and title_resolution_match:
         # Reuse the high-confidence fuzzy match from Stage 4.1 if it survived filtering
         drama = next(
@@ -3187,15 +3330,28 @@ def recommend(
 
     query_text_norm = title.lower()
     if re.search(r"\b(recent|new|latest|fresh|2024|2025)\b", query_text_norm):
+        recent_picks = RECENT_DRAMA_PRIOR_TITLES
+        if matched_tropes:
+            # "new BL": the newest of the topic, not the best-known new dramas.
+            on_topic = {name for _, _, names in matched_tropes for name in names}
+            since = datetime.now().year - 1
+            recent_picks = [
+                d["Title"]
+                for d in sorted(filtered_metadata, key=_watchers, reverse=True)
+                if d["Title"] in on_topic and since <= drama_start_year(d) < 9999
+            ]
         add_prior_title_boosts(
             combined_scores,
             filtered_metadata,
-            RECENT_DRAMA_PRIOR_TITLES,
+            recent_picks,
             boost=3.0,
             decay=0.06,
         )
 
     for query_key, prior_titles in QUERY_COMBO_PRIORS.items():
+        # "sad romance" picks are not about how a drama ends.
+        if ending_search and "ending" not in query_key:
+            continue
         if query_matches_prior_term(query_text_norm, query_key):
             add_prior_title_boosts(
                 combined_scores,
@@ -3232,8 +3388,81 @@ def recommend(
             if result.get("Title", "").strip().lower() not in BROAD_TITLE_NOISE
         ]
 
+    # "sageuk romance" must be historical, "ghost romance" a romance: the best-known
+    # dramas of only the other half come after those. Only for these pairs: asking every
+    # drama to match every part lowered real-world Hit@1 (98% to 94%) and the dev topics.
+    required = [
+        lambda d, tags=tags: bool(tags & {k.strip().lower() for k in str(d.get("keywords", "")).split(",")})
+        for tags in lead_jobs
+    ]
+    genres_named = {g for g in detected_genres if g != "Drama"}
+    if exact_title_match or is_similar_query:
+        required = []
+    elif re.search(r"\bzombies?\b", topic.lower()):
+        zombie_titles = {name for phrase, _, names in matched_tags if "zombie" in phrase for name in names}
+        if zombie_titles:
+            # Happiness (an infection) and Sweet Home (monsters) are not tagged Zombies.
+            near = re.compile(r"zombie|infect|virus|monster", re.I)
+            required.append(
+                lambda d: d["Title"] in zombie_titles
+                or bool(near.search(f"{d.get('Description', '')} {d.get('keywords', '')}"))
+            )
+    elif "Romance" in genres_named and matched_tropes:
+        required.append(lambda d: drama_matches_detected_genre(d, "Romance"))
+        required += [lambda d, names=set(names): d["Title"] in names for _, _, names in matched_tropes]
+    elif len(genres_named) > 1 and genres_named & SETTING_GENRES and not matched_tags:
+        required += [
+            lambda d, options=SAME_WORLD.get(g, (g,)): any(drama_matches_detected_genre(d, o) for o in options)
+            for g in genres_named
+        ]
+    elif genres_named & MIXERS and genres_named & SUBJECT_GENRES and genres_named <= MIXERS | SUBJECT_GENRES and not matched_tags:
+        # "medical romance": Hospital Playlist isn't tagged Romance but belongs; Business
+        # Proposal isn't medical and doesn't.
+        required += [lambda d, g=g: drama_matches_detected_genre(d, g) for g in genres_named - MIXERS]
+    if required:
+        complete = [d for d in filtered_metadata if all(fits(d) for fits in required)]
+        if lead_jobs:
+            job_tags = set().union(*lead_jobs)
+            complete.sort(key=lambda d: tag_centrality_score(d, job_tags), reverse=True)
+        else:
+            # Curated and tagged picks keep their order; the rest go by how many watched them.
+            def pick_score(d):
+                score = combined_scores.get(d["Title"], 0)
+                return score if score >= CURATED_SCORE else 0
+
+            def genres_met(d):
+                return sum(drama_matches_detected_genre(d, g) for g in genres_named)
+
+            complete.sort(key=lambda d: (pick_score(d), genres_met(d), _watchers(d)), reverse=True)
+        chosen = {d["Title"] for d in complete}
+        filtered = complete + [d for d in filtered if d["Title"] not in chosen]
+
+    # "romance with sad ending": the well-known romances must not outrank the sad endings.
+    ending_picks = [
+        canonical_title(pick)
+        for category, term, prior_titles in active_extra_priors
+        if category == "ending" and not re.search(r"happy|satisfying", term)
+        for pick in prior_titles
+    ]
+    if ending_picks:
+        rest = [d for d in filtered if d["Title"] not in ending_picks]
+        if any(category == "ending" and re.search(r"sad|tragic|dies", term) for category, term, _ in active_extra_priors):
+            # The hand-made list is short; dramas tagged as tearjerkers come next.
+            sad = [
+                d for d in filtered_metadata
+                if d["Title"] not in ending_picks
+                and SAD_TAGS & split_metadata_terms(d.get("keywords", ""))
+                and "Comedy" not in str(d.get("Genre", ""))
+            ]
+            sad.sort(key=_watchers, reverse=True)
+            names = {d["Title"] for d in sad}
+            rest = sad + [d for d in rest if d["Title"] not in names]
+        filtered = [d for d in filtered if d["Title"] in ending_picks] + rest
+        settings = genres_named & SETTING_GENRES
+        filtered.sort(key=lambda d: not all(drama_matches_detected_genre(d, g) for g in settings))
+
     # Apply popularity boost - push highly-rated dramas up in genre searches
-    if detected_genres and not exact_title_match:
+    if detected_genres and not exact_title_match and not required and not ending_picks:
 
         def get_popularity_score(drama):
             try:
@@ -3257,7 +3486,9 @@ def recommend(
     exact_match = next(
         (m for m in metadata if m["Title"].lower() == title.lower()), None
     )
-    if exact_match and id(exact_match) not in allowed_record_ids:
+    if exact_match and (
+        id(exact_match) not in allowed_record_ids or title.strip().lower() in ENDING_PHRASES
+    ):
         exact_match = None
     if exact_match and not title_similarity_mode:
         # Remove from current position if exists, then prepend
@@ -3315,6 +3546,13 @@ def recommend(
             debug_info["similar_prior_titles"] = get_similar_title_priors(
                 sim_drama["Title"]
             )
+            if franchise:
+                names = {d["Title"] for d in franchise}
+                filtered = franchise + [d for d in filtered if d["Title"] not in names]
+                debug_info["franchise_titles"] = [d["Title"] for d in franchise]
+
+    if not limits.upcoming:
+        filtered = sorted(filtered, key=lambda d: d["Title"] in SIDE_ENTRY_TITLES)
 
     if seen_title_set:
         unseen = [r for r in filtered if r["Title"].lower() not in seen_title_set]

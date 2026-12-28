@@ -1,5 +1,6 @@
 {
   "generic_quality_query_patterns": [
+    "^(the\\s+)?(all[\\s-]time\\s+)?(top|best|greatest|must[\\s-]watch|most\\s+popular)(\\s+\\d+)?(\\s+rated)?(\\s+korean)?\\s+(k-?)?(dramas|shows|series)(\\s+(of\\s+all\\s+time|ever))?$",
     "^(recommend|suggest)\\s+(me\\s+)?(something|anything|a)?\\s*(good|great|nice|best)?\\s*(drama|kdrama|k-drama|show)?$",
     "^(what\\s+should\\s+i\\s+watch|anything\\s+good|something\\s+good|good\\s+drama|best\\s+drama)$",
     "(what\\s+should\\s+i\\s+watch|i\\s+am\\s+bored|i'm\\s+bored|bored.*watch)",

@@ -196,6 +196,14 @@ class KoreanSearch:
                 return found
         return None
 
+    def person_in_latin(self, text: str):
+        """Catalog spelling of a name typed another way: "Lee Jun" is credited as Lee Joon."""
+        words = re.findall(r"[a-z]+", text.lower())
+        surnames = {*SURNAMES.values(), *(s for group in OTHER_SURNAMES.values() for s in group)}
+        if not 2 <= len(words) <= 3 or sound_key(words[0]) not in {sound_key(s) for s in surnames}:
+            return None
+        return self._person_spelled("".join(words), self.actors)
+
     @staticmethod
     def _person_spelled(wanted, people):
         key = sound_key(wanted)

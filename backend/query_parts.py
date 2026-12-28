@@ -22,13 +22,13 @@ EMPTY_NOUNS = {
     "drama", "dramas", "kdrama", "kdramas", "ending", "endings", "end", "one", "ones", "scene", "scenes",
     "series", "show", "shows", "stories", "story", "stuff", "things",
 }
-LEADING_WORDS = r"^(?:(?:a|an|any|the|all|too|so|very|much|many|overly|really|that|about|set in|in|on)\s+)+"
+LEADING_WORDS = r"^(?:(?:a|an|any|anything|something|the|all|too|so|very|much|many|overly|really|that|about|set in|in|on)\s+)+"
 EXCLUSION = re.compile(
     r"(?:\b(?:and|but|with|has|have|having|is|are|it'?s|that|which)\s+)*"
-    r"\b(?:(?P<sure>without|except(?:\s+for)?|excluding|exclude|minus)|not|no|isn'?t|aren'?t|less)\s+"
+    r"\b(?:(?P<sure>without|except(?:\s+for)?|excluding|exclude|minus)|not|no|isn'?t|aren'?t|less|(?:i\s+)?(?:(?:don'?t|do not) want|hate|dislike|can'?t stand))\s+"
     # "not yet aired", "no more than 16 episodes" are limits, not things to leave out
     r"(?!(?:yet|aired|released|more|less|fewer|longer|later|earlier|only|just)\b)"
-    r"(?P<what>.+?)(?=\s*(?:[,.;!?]|\bbut\b|\bwith\b|$))"
+    r"(?P<what>.+?)(?=\s*(?:[,.;!?]|\b(?:but|with|no|not|without)\b|$))"
 )
 
 
@@ -62,7 +62,7 @@ def split_exclusions(query: str):
 TWIST = re.compile(r"\s*,?\s+(?:but|except|only|(?=with (?:more|less|a|an)\b)|(?=without\b))\s*", re.I)
 # Comparisons with the named drama, as things to want or leave out
 COMPARISONS = {
-    "happier": "not sad", "lighter": "not dark", "sadder": "sad", "darker": "dark", "scarier": "scary",
+    "happier": "not sad", "lighter": "not dark", "sadder": "sad", "darker": "dark", "scarier": "scary", "sweeter": "romance",
     "funnier": "funny", "more romantic": "romance",
 }
 
@@ -82,7 +82,86 @@ def plain_twist(twist: str) -> str:
     return re.sub(r"^(?:it'?s\s+|make it\s+|with\s+)*(?:more\s+|a\s+|an\s+|set in\s+)*", "", twist)
 
 
-DIRECTOR_CUE = r"\b(?:director|directors|directed|filmmaker|pd)\b(?:\s+by\b)?(?:'s\b)?"
+# "I just finished X", "what to watch after X", "if I liked X": X is what to go by.
+SEEN = re.compile(
+    r"\b(?:fav(?:ou?rite)?(?:\s+(?:k-?)?(?:drama|show|series))?\s+(?:is|was)|finished|binged|watched|completed|loved|liked|enjoyed|obsessed with|after)\s+(?:watching\s+|the\s+drama\s+)?(?P<rest>.+)$",
+    re.I,
+)
+# What they want now, after the drama's name: "... and want something funny"
+WANTS = re.compile(
+    r"\b(?:want|need|looking for|give me|recommend(?: me)?)\s+(?:to watch\s+)?(?:something|a drama|one)?\s*(?P<twist>.+)$", re.I
+)
+
+
+def seen_title(query: str, is_title):
+    """(title, twist) when the search tells which drama was just seen, else (None, "").
+
+    `is_title(words)` returns the catalog title for exactly those words, or None.
+    """
+    seen = SEEN.search(query)
+    if not seen or (
+        # "life after ..." is a story; "what to watch after ..." asks what is next
+        seen.group(0).lower().startswith("after") and not re.search(r"\b(?:watch|next)\b", query, re.I)
+    ):
+        return None, ""
+    words = seen.group("rest").split()
+    for size in range(len(words), 0, -1):
+        title = is_title(" ".join(words[:size]).strip(" ,.!?"))
+        if title:
+            wants = WANTS.search(" ".join(words[size:]))
+            twist = wants.group("twist").strip(" .!?") if wants else ""
+            return title, "" if twist.lower() in {"next", "similar", "more", "else", "like it"} else plain_twist(twist)
+    return None, ""
+
+
+# A job as fans type it -> the start of the catalog's "... Female Lead" tags
+JOBS = {
+    "lawyer": ("lawyer", "attorney"), "attorney": ("lawyer", "attorney"), "prosecutor": ("prosecutor",),
+    "judge": ("judge",), "doctor": ("doctor", "surgeon", "neurosurgeon"), "surgeon": ("surgeon", "neurosurgeon"),
+    "nurse": ("nurse",), "psychiatrist": ("psychiatrist",), "detective": ("detective",),
+    "cop": ("police officer", "detective"), "police": ("police officer", "detective"), "policeman": ("police officer",),
+    "policewoman": ("police officer",), "ceo": ("company president (ceo)",), "chef": ("chef",), "cook": ("chef",),
+    "teacher": ("teacher",), "professor": ("professor",), "reporter": ("reporter", "journalist"),
+    "journalist": ("reporter", "journalist"), "writer": ("writer", "screenwriter"), "screenwriter": ("screenwriter",),
+    "actor": ("actor",), "actress": ("actress",), "idol": ("idol",), "singer": ("singer",), "musician": ("musician",),
+    "athlete": ("athlete", "former athlete"), "spy": ("spy",), "gangster": ("gangster",), "king": ("king",),
+    "prince": ("prince",), "princess": ("princess",), "student": ("student",), "soldier": ("soldier",),
+    "designer": ("fashion designer",), "producer": ("producer",), "profiler": ("criminal profiler",),
+    "secretary": ("secretary",), "bodyguard": ("bodyguard",), "vampire": ("vampire",), "ceos": ("company president (ceo)",),
+}
+JOB = "|".join(sorted(JOBS, key=len, reverse=True))
+FEMALE = r"(?:female leads?|heroine|fl|main girl|main woman|(?:lead )?actress|she(?:'s)?)"
+MALE = r"(?:male leads?|hero|ml|main guy|main man|(?:lead )?actor|he(?:'s)?)"
+BETWEEN = r"(?:\s+(?:is|who|who's|that|plays|playing|works|working|as|being|a|an|the|character|was|be))*\s+"
+
+
+def lead_job(query: str):
+    """The tags for "female lead is a lawyer" / "female lawyer": the catalog notes which
+    lead has the job. Empty when the search doesn't say."""
+    text = query.lower().replace("’", "'")
+    found = []
+    for role, lead, adjective in (("female", FEMALE, r"(?:female|woman|women)"), ("male", MALE, r"male")):
+        for pattern in (
+            rf"\b{lead}{BETWEEN}(?P<job>{JOB})s?\b",
+            rf"\b(?P<job>{JOB})\s+{lead}\b",
+            rf"\b{adjective}\s+(?P<job>{JOB})s?\b",
+        ):
+            match = re.search(pattern, text)
+            if match:
+                found.append({f"{job} {role} lead" for job in JOBS[match.group("job")]})
+                break
+    return found
+
+
+SERIES = re.compile(r"^(?:the\s+|all\s+|of\s+)*(?P<name>.+?)\s+(?:drama\s+)?(?:series|franchise|seasons)$", re.I)
+ALL_OF = re.compile(r"^(?:all|every)\s+(?:of\s+)?(?:the\s+)?(?P<name>.+?)\s+(?:dramas?|shows?)$", re.I)
+# "director of The Glory", "who directed Signal", "same director as Signal"
+DIRECTOR_OF = re.compile(
+    r"\b(?:directors?\s+(?:of|behind|who made)|who\s+(?:directed|made)|same\s+director\s+as)\s+(?P<title>.+?)[\s?.!]*$", re.I
+)
+
+
+DIRECTOR_CUE = r"\b(?:director|directors|directed|filmmaker|pd|made(?=\s+by\b))\b(?:\s+by\b)?(?:'s\b)?"
 
 
 def person_key(name: str) -> str:

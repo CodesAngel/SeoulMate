@@ -1,6 +1,7 @@
 """Limits and one-word actor names read from a search (issue #4, items 3, 4 and 11). No models or database."""
 
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -154,3 +155,10 @@ def test_one_word_stage_names(query, actors):
     analyzer = QueryAnalyzer()
     analyzer.set_stage_names(STAGE_CREDITS, ["Signal"])
     assert analyzer.analyze(query)["entities"]["actors"] == actors
+
+
+def test_relative_years():
+    this_year = date.today().year
+    assert parse_query_limits("last year's best dramas").years == ((this_year - 1, this_year - 1),)
+    assert parse_query_limits("this year's romance").years == ((this_year, this_year),)
+    assert parse_query_limits("thrillers of the last 3 years").years == ((this_year - 3, LAST_YEAR),)
