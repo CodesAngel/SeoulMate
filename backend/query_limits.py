@@ -1,0 +1,148 @@
+"""Years and episode counts named in a search ("best thriller of 2023",
+"romcom from the 2000s", "short drama under 10 episodes") as limits on the catalog.
+"""
+
+import re
+from dataclasses import dataclass
+
+FIRST_YEAR, LAST_YEAR = 1950, 2099
+MAX_EPISODES = 10_000
+WEEKEND_EPISODES = 10  # what "binge in a weekend" allows
+
+YEAR = r"(?:19[5-9]\d|20\d\d)"
+# "'90s", "90s", "1990s", "2000s", "00s"
+DECADE = r"(?:(early|mid|late)[\s-]+)?(?<!\d)'?((?:19|20)?[0-9]0)'?s\b"
+# The story's time, not when it aired: "set in the 1990s"
+SETTING = rf"\b(?:set|sets|setting|based|happens|happening|takes? place|taking place)\s+(?:in|during|around)\s+(?:the\s+)?(?:(?:early|mid|late)[\s-]+)?'?\d{{2,4}}'?s?\b"
+
+EPISODES = r"(?:episodes?|eps?)\b"
+LESS = r"(?:under|less than|fewer than|below|shorter than)"
+AT_MOST = r"(?:up to|at most|max(?:imum)?(?: of)?|no more than|not more than|within)"
+MORE = r"(?:more than|over|above|longer than)"
+AT_LEAST = r"(?:at least|min(?:imum)?(?: of)?|no less than|no fewer than)"
+ABOUT = r"(?:about|around|approximately|roughly)"
+
+# Words that say nothing about the story. With only these left, rank by quality.
+FILLER = set(
+    "a about after aired airing all an and any are best binge binged bingeable can completed could "
+    "drama dramas ended episode episodes ep eps famous find finish finished for from give good "
+    "great have highly i in is it k kdrama kdramas korean list long made me most must my of "
+    "on one please popular rated recommend released see series short show shows some something "
+    "still that the there these to top tv want watch watched watching what which with year years".split()
+)
+
+
+@dataclass(frozen=True)
+class QueryLimits:
+    years: tuple[tuple[int, int], ...] = ()  # allowed ranges, any of them
+    years_label: str = ""
+    episodes: tuple[int, int] | None = None
+    episodes_label: str = ""
+    only_limits: bool = False  # the search names no story, genre or person
+
+    def __bool__(self):
+        return bool(self.years or self.episodes)
+
+    def year_distance(self, aired_years) -> int:
+        """0 if the drama aired in an allowed year, else how many years off (unknown: far off)."""
+        if not aired_years:
+            return LAST_YEAR
+        first, last = min(aired_years), max(aired_years)
+        return min(max(low - last, first - high, 0) for low, high in self.years)
+
+    def episode_distance(self, count: int) -> int:
+        if count <= 0:
+            return MAX_EPISODES
+        low, high = self.episodes
+        return max(low - count, count - high, 0)
+
+
+def _decade(match):
+    part, digits = match.group(1), match.group(2)
+    if len(digits) == 4:
+        start = int(digits)
+    else:
+        start = (1900 if int(digits) >= 50 else 2000) + int(digits)
+    low, high = {"early": (0, 3), "mid": (4, 6), "late": (7, 9)}.get(part, (0, 9))
+    label = f"{part} {start}s" if part else f"{start}s"
+    return (start + low, start + high), f"the {label}"
+
+
+def _years(text):
+    """(ranges, label, text without the year words)"""
+    found = re.search(rf"\b(?:between|from)?\s*({YEAR})\s*(?:-|–|to|and|until|through)\s*({YEAR})\b", text)
+    if found and (re.match(r"\s*(?:between|from)", found.group(0)) or " and " not in found.group(0)):
+        low, high = sorted((int(found.group(1)), int(found.group(2))))
+        return ((low, high),), f"{low}–{high}", text.replace(found.group(0), " ")
+    point = rf"(?:the\s+)?({YEAR})\b(?!'?s)"
+    for words, bounds, label in (
+        (r"(?:before|prior to|older than)", lambda y: (FIRST_YEAR, y - 1), "before {}"),
+        (r"(?:after|newer than)", lambda y: (y + 1, LAST_YEAR), "after {}"),
+        (r"since", lambda y: (y, LAST_YEAR), "since {}"),
+    ):
+        found = re.search(rf"\b{words}\s+{point}", text)
+        if found:
+            year = int(found.group(1))
+            return (bounds(year),), label.format(year), text.replace(found.group(0), " ")
+    ranges, labels = [], []
+    for found in re.finditer(DECADE, text):
+        years, label = _decade(found)
+        ranges.append(years)
+        labels.append(label)
+    rest = re.sub(DECADE, " ", text)
+    for found in re.finditer(rf"\b{YEAR}\b", rest):
+        ranges.append((int(found.group(0)), int(found.group(0))))
+        labels.append(found.group(0))
+    return tuple(ranges), " or ".join(labels), re.sub(rf"\b{YEAR}\b", " ", rest)
+
+
+def _episodes(text):
+    """((low, high), label, text without the episode words)"""
+    patterns = (
+        (rf"\b(\d+)\s*(?:-|–|to)\s*(\d+)\s*-?\s*{EPISODES}", lambda a, b: (min(a, b), max(a, b)), "{}–{} episodes"),
+        (rf"\bbetween\s+(\d+)\s+and\s+(\d+)\s+{EPISODES}", lambda a, b: (min(a, b), max(a, b)), "{}–{} episodes"),
+        (rf"\b{AT_MOST}\s+(\d+)\s*{EPISODES}", lambda n: (1, n), "up to {} episodes"),
+        (rf"\b(\d+)\s*{EPISODES}\s+(?:or\s+)?(?:less|fewer|max|maximum|at most)\b", lambda n: (1, n), "up to {} episodes"),
+        (rf"\b(\d+)\s+or\s+(?:less|fewer)\s+{EPISODES}", lambda n: (1, n), "up to {} episodes"),
+        (rf"\b{AT_LEAST}\s+(\d+)\s*{EPISODES}", lambda n: (n, MAX_EPISODES), "at least {} episodes"),
+        (rf"\b(\d+)\s*\+\s*{EPISODES}", lambda n: (n, MAX_EPISODES), "at least {} episodes"),
+        (rf"\b(\d+)\s*(?:{EPISODES}\s+)?or\s+more\b(?:\s+{EPISODES})?", lambda n: (n, MAX_EPISODES), "at least {} episodes"),
+        (rf"\b{LESS}\s+(\d+)\s*{EPISODES}", lambda n: (1, n - 1), "under {} episodes"),
+        (rf"\b{MORE}\s+(\d+)\s*{EPISODES}", lambda n: (n + 1, MAX_EPISODES), "over {} episodes"),
+        (rf"\b{ABOUT}\s+(\d+)\s*{EPISODES}", lambda n: (max(n - 2, 1), n + 2), "about {} episodes"),
+        # "season 2 episode 5" is one episode, not a length
+        (rf"(?<!season )\b(\d+)\s*-?\s*{EPISODES}", lambda n: (n, n), "{} episodes"),
+    )
+    for pattern, bounds, label in patterns:
+        found = re.search(pattern, text)
+        if found and "episode" not in found.group(0) and not re.search(r"\bep", found.group(0)):
+            continue  # "2 or more" without the word episodes
+        if found:
+            numbers = [int(n) for n in found.groups()]
+            low, high = bounds(*numbers)
+            if high >= 1:
+                return (low, high), label.format(*numbers), text.replace(found.group(0), " ")
+    found = re.search(r"\b(?:in|over|for)?\s*(?:a|one|the|this|single)?\s*(?:weekend|sitting)\b", text)
+    if found:
+        return (1, WEEKEND_EPISODES), f"up to {WEEKEND_EPISODES} episodes", text.replace(found.group(0), " ")
+    return None, "", text
+
+
+def parse_query_limits(query: str, title_years=frozenset()) -> QueryLimits:
+    """Limits named in the query. `title_years` holds word-year pairs from catalog
+    titles ("reply 1988", "school 2015"): those years are names, not limits."""
+    text = query.lower().replace("’", "'")
+    text = re.sub(SETTING, " story ", text)
+    for pair in title_years:
+        if pair in text:
+            text = re.sub(rf"\b{re.escape(pair)}\b", " title ", text)
+    episodes, episodes_label, text = _episodes(text)
+    years, years_label, text = _years(text)
+    words = set(re.findall(r"[^\W\d_]+", text))
+    return QueryLimits(
+        years=years,
+        years_label=years_label,
+        episodes=episodes,
+        episodes_label=episodes_label,
+        only_limits=bool(years or episodes) and words <= FILLER,
+    )

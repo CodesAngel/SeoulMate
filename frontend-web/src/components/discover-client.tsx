@@ -95,7 +95,14 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
   const dramas = result.data?.recommendations ?? [];
   const matched = result.data?.matched_drama;
   const intent = result.data?.analysis?.intent?.replaceAll("_", " ");
-  const missedGenres = matched ? undefined : result.data?.no_exact_match?.genres.join(" or ");
+  const missed = matched ? undefined : result.data?.no_exact_match;
+  const missedParts = missed
+    ? [
+        missed.genres.length ? `tagged ${missed.genres.join(" or ")}` : "",
+        missed.years ? `${/^(before|after|since)/.test(missed.years) ? "aired" : "from"} ${missed.years}` : "",
+        missed.episodes ? `with ${missed.episodes}` : "",
+      ].filter(Boolean)
+    : [];
   const people = matched ? [] : (result.data?.analysis?.actors ?? []).slice(0, 2);
 
   return (
@@ -203,7 +210,7 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
               <span className="eyebrow">
                 {matched
                   ? `${dramas.length} similar dramas`
-                  : missedGenres
+                  : missedParts.length
                     ? "No exact matches"
                     : intent
                       ? `Understood as ${intent}`
@@ -214,14 +221,16 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
                   ? "Finding the right stories…"
                   : matched
                     ? `Dramas like ${matched.Title}`
-                    : missedGenres
+                    : missedParts.length
                       ? "Closest dramas"
                       : `${dramas.length} dramas to explore`}
               </h2>
-              {missedGenres && (
-                <p>Nothing here is tagged {missedGenres}, so these match the rest of your search.</p>
+              {missedParts.length > 0 && (
+                <p>
+                  No dramas {missedParts.join(" and ")} match, so these are the closest we have.
+                </p>
               )}
-              {!matched && !missedGenres && result.data?.query.expanded && (
+              {!matched && missedParts.length === 0 && result.data?.query.expanded && (
                 <p>Expanded with: {result.data.query.expanded}</p>
               )}
               {!result.isPending &&

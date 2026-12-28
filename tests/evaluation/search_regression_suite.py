@@ -12,6 +12,7 @@ Run after starting the backend:
 from __future__ import annotations
 
 import os
+import re
 import sys
 from dataclasses import dataclass
 from typing import Callable
@@ -57,6 +58,47 @@ def no_exact_match(expected_genres):
     def check(data: dict):
         actual = (data.get("no_exact_match") or {}).get("genres")
         return actual == expected_genres, f"no_exact_match expected {expected_genres}, got {actual}"
+
+    return check
+
+
+def closest_for(**expected):
+    """The parts of the query (years, episodes) the API says it left out."""
+
+    def check(data: dict):
+        missed = data.get("no_exact_match") or {}
+        actual = {key: missed.get(key) for key in expected}
+        return actual == expected, f"no_exact_match expected {expected}, got {actual}"
+
+    return check
+
+
+def all_aired_in(first: int, last: int):
+    def check(data: dict):
+        off = []
+        for item in data.get("recommendations", []):
+            years = [int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b", str(item.get("Release Years", "")))]
+            if not years or max(years) < first or min(years) > last:
+                off.append((item.get("Title"), item.get("Release Years")))
+        found = bool(titles(data))
+        return found and not off, f"all results aired {first}-{last}, found={found}, off={off}"
+
+    return check
+
+
+def all_episodes_between(low: int, high: int):
+    """Unknown counts fail: they can't be shown as an exact match."""
+
+    def check(data: dict):
+        counts = [int(float(item.get("episodes") or 0)) for item in data.get("recommendations", [])]
+        return bool(counts) and all(low <= n <= high for n in counts), f"{low}-{high} episodes, got {counts}"
+
+    return check
+
+
+def all_in_genre(genre: str):
+    def check(data: dict):
+        return bool(genres(data)) and all(genre in g for g in genres(data)), f"all {genre}, got {genres(data)}"
 
     return check
 
@@ -496,6 +538,45 @@ CASES = [
         name="a genre filter the visitor chose is never dropped",
         params={"title": "Song Joong Ki", "genre": "Thriller", "top_n": 8, "debug": True},
         checks=[no_exact_match(None), no_results],
+    ),
+    # Years, decades and episode counts in the search are limits (issue #4, items 3 and 11)
+    *[
+        SearchCase(
+            name=f"limit {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[no_exact_match(None), *checks],
+        )
+        for query, checks in [
+            ("best thriller of 2023", [all_aired_in(2023, 2023), all_in_genre("Thriller")]),
+            ("2024 romance", [all_aired_in(2024, 2024), all_in_genre("Romance")]),
+            ("completed dramas from 2025", [all_aired_in(2025, 2025)]),
+            ("romcom from the 2000s", [all_aired_in(2000, 2009), title_in_top("Coffee Prince", 5)]),
+            ("short drama under 10 episodes", [all_episodes_between(1, 9)]),
+            ("dramas I can binge in a weekend", [all_episodes_between(1, 10)]),
+            ("sageuk over 50 episodes", [all_episodes_between(51, 10_000), all_in_genre("Historical")]),
+            ("thriller 2021 under 10 episodes", [all_aired_in(2021, 2021), all_episodes_between(1, 9)]),
+            ("Song Joong Ki 2016", [all_aired_in(2016, 2016), title_in_top("Descendants of the Sun", 1)]),
+        ]
+    ],
+    SearchCase(
+        name="a decade without dramas shows the closest ones, labelled",
+        params={"title": "melodrama 90s", "top_n": 8, "debug": True},
+        checks=[closest_for(genres=[], years="the 1990s"), all_in_genre("Melodrama"), all_aired_in(2000, 2010)],
+    ),
+    SearchCase(
+        name="a year filter wins over the year in the search",
+        params={"title": "2024 romance", "year": 2016, "top_n": 8, "debug": True},
+        checks=[no_exact_match(None), all_aired_in(2016, 2016)],
+    ),
+    SearchCase(
+        name="the decade a story is set in is not when it aired",
+        params={"title": "set in the 1990s", "top_n": 8, "debug": True},
+        checks=[no_exact_match(None), title_in_top("Reply 1997", 5)],
+    ),
+    SearchCase(
+        name="a year in a title is not a limit",
+        params={"title": "Reply 1988", "top_n": 8, "debug": True},
+        checks=[has_debug_value("resolved_title", "Reply 1988"), title_in_top("Reply 1997", 3)],
     ),
     SearchCase(
         name="bored vague query uses quality fallback",
