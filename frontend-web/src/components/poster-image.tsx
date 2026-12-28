@@ -34,11 +34,14 @@ export function PosterImage({
   const resolved = resolvePosterUrl(src);
   const [attempt, setAttempt] = useState<Attempt>("optimized");
   const [attemptFor, setAttemptFor] = useState(resolved);
+  // Hidden behind the shimmer until fully downloaded, so it never paints top to bottom.
+  const [loaded, setLoaded] = useState(false);
 
   // A reused card can receive a different poster: start again with the optimizer.
   if (attemptFor !== resolved) {
     setAttemptFor(resolved);
     setAttempt("optimized");
+    setLoaded(false);
   }
 
   if (loading) return <div className="poster-loading" aria-hidden="true" />;
@@ -53,18 +56,22 @@ export function PosterImage({
   }
 
   return (
-    <Image
-      key={attempt}
-      src={resolved}
-      alt={alt}
-      fill
-      unoptimized={attempt === "direct"}
-      loading={priority ? "eager" : "lazy"}
-      fetchPriority={priority ? "high" : "auto"}
-      sizes={sizes}
-      quality={quality}
-      className="poster-img"
-      onError={() => setAttempt((current) => (current === "optimized" ? "direct" : "failed"))}
-    />
+    <>
+      {!loaded && <div className="poster-loading" aria-hidden="true" />}
+      <Image
+        key={attempt}
+        src={resolved}
+        alt={alt}
+        fill
+        unoptimized={attempt === "direct"}
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
+        sizes={sizes}
+        quality={quality}
+        className={loaded ? "poster-img" : "poster-img is-loading"}
+        onLoad={() => setLoaded(true)}
+        onError={() => setAttempt((current) => (current === "optimized" ? "direct" : "failed"))}
+      />
+    </>
   );
 }
