@@ -32,6 +32,7 @@ if sys.platform == "win32":
 
 # Import Phase 1 enhancements
 from query_analyzer import ACTOR_ALIASES, QueryAnalyzer, QueryIntent, get_search_strategy
+from korean import KoreanSearch
 from query_limits import FILLER, QueryLimits, parse_query_limits
 from query_parts import MOOD_GROUPS, MOODS, DirectorFinder, plain_twist, split_exclusions, twist_splits
 from analytics import get_tracker
@@ -1573,6 +1574,16 @@ DIRECTORS = DirectorFinder(
 )
 
 
+KOREAN = KoreanSearch(
+    metadata,
+    CAST_CREDITS,
+    Counter(
+        name.strip() for m in metadata for name in str(m.get("Director", "") or "").split(",") if name.strip()
+    ),
+    _watchers,
+)
+
+
 def directed_by(drama, name):
     return name in [person.strip() for person in str(drama.get("Director", "") or "").split(",")]
 
@@ -2089,6 +2100,15 @@ def recommend(
     7. Analytics logging (NEW)
     """
     call_args = dict(locals())
+
+    # "사랑의 불시착" is the same search as "Crash Landing on You".
+    translated = KOREAN.translate(title)
+    if translated and translated != title:
+        found = recommend(**{**call_args, "title": translated})
+        found = {**found, "query": {**found["query"], "Title": title}}
+        if debug and "debug" in found:
+            found["debug"] = {**found["debug"], "translated": translated}
+        return found
 
     seen_title_set = {
         title.strip().lower()
