@@ -157,6 +157,31 @@ def test_rating_keeps_the_chosen_status():
     client.delete("/me/watchlist/202")
 
 
+def test_library_saves_feed_the_taste_profile():
+    import user_library
+
+    calls = []
+    user_library.taste_listener = lambda *args: calls.append(args)
+    try:
+        as_user(USER_B)
+        client.put("/me/watchlist/201", json={"status": "planned"})
+        client.put("/me/watchlist/201", json={"status": "dropped"})
+        client.put("/me/ratings/201", json={"rating": 9})
+        # Dropping isn't a taste; a planned add and a rating are.
+        user_id = str(USER_B.id)
+        assert calls == [(user_id, 201, "watchlist", None), (user_id, 201, "watched", 9.0)]
+
+        def broken(*_args):
+            raise RuntimeError("profile store down")
+
+        user_library.taste_listener = broken
+        assert client.put("/me/ratings/201", json={"rating": 7}).status_code == 200
+    finally:
+        user_library.taste_listener = None
+        client.delete("/me/ratings/201")
+        client.delete("/me/watchlist/201")
+
+
 def test_double_save_is_safe():
     """Saving the same drama twice (double click) must not raise."""
     as_user(USER_B)

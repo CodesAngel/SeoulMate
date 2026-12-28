@@ -169,6 +169,51 @@ in `backend/app.py` and the boost factors in `backend/personalization.py` set it
 - **Weak meaning-based matching of tag names** ("one-sided love", "girls love",
   "con artists"): same cause, the model is trained on query → drama, not phrase → tag.
 
+## Follow-up: personalization signals and a retrained reranker
+
+**Personalization** (on by default): library ratings and watchlist saves now feed the
+taste profile (before, only the `/profile` page's rating form did); tags count by
+rarity like genres; already-rated dramas come after new ones. Taste moved up in
+59.3% of movable cases (was 55.6%), rated dramas shown back in the top 10: 5 -> 0.
+Overall 80.39% -> 81.13%.
+
+**Reranker** (off by default). Retrained from `cross-encoder/ms-marco-MiniLM-L-6-v2`
+on topic searches built from MyDramaList tags (`step4 --mode topics`, 19,168 pairs,
+evaluation tags excluded; `step5 --loss bce`, 1 epoch, batch 16, about 2.5 h on CPU).
+Best setting found on the dev set:
+
+```bash
+SEOULMATE_RERANK=blend  # defaults: SEOULMATE_RERANK_DEPTH=20 SEOULMATE_RERANK_BLEND_WEIGHT=0.5
+#           SEOULMATE_RERANK_SKIP=curated_tags SEOULMATE_RERANK_KEEP_TOP=3
+```
+
+| Metric | Off | On |
+|---|---:|---:|
+| Held-out topics P@5 | 70.0% | **75.2%** |
+| Held-out topics R@10 | 32.4% | **33.1%** |
+| Dev topics P@5 | 65.6% | **70.4%** |
+| Search NDCG@10 | **0.964** | 0.960 |
+| Overall | **81.13%** | 81.06% |
+
+The model is in the private Hugging Face model repo `mehmoodulhaq570/seoulmate-sbert`,
+folder `cross-enc-topics/` (with a model card); production still runs the reranker off.
+
+**Checked by hand (places 4-10 off vs on):** better for "doctor hospital drama"
+(medical dramas replace a music drama and a vet drama) and "restaurant food" (Pasta and
+Secret Ingredient move up, unrelated web shorts drop); mixed for "law firm corruption"
+(Hyena and The Good Wife up, but My Mister comes in and Stranger drops out); slightly
+worse for "healing slice of life" (A Piece of Your Mind drops out) and "school drama" (a
+game-world drama moves up, two high-school dramas drop out).
+
+**Speed** (20 topic searches, cache cleared, 4 CPUs): median 54-58 ms off vs 66-68 ms
+on; searches it reranks take about 0.5 s longer (90th percentile 66 ms -> 560-610 ms).
+
+Everything else is unchanged. It stays off because of the strict no-regression
+rule: five curated genre/theme searches ("doctor hospital drama", "restaurant food",
+"law firm corruption", "healing slice of life", and "school drama" up) get places
+4-10 reordered. Letting it reorder the top 3 too lifts held-out Hit@1 73.8% -> 85.7%
+but breaks well-known picks (search P@3 66.7% -> 58.5%).
+
 ## How to reproduce
 
 With the API running on the live model and index (`SEOULMATE_API_URL`), and

@@ -140,7 +140,9 @@ jobs:
 
       - name: Download the search model
         run: |
-          hf download "$MODEL_REPO" --local-dir training/models/sbert-finetuned-full
+          # The repo also holds the reranker in cross-enc-topics/; the index needs only the search model.
+          hf download "$MODEL_REPO" --local-dir training/models/sbert-finetuned-full \
+            --exclude "cross-enc-topics/*"
           rm -rf training/models/sbert-finetuned-full/.cache
 
       - name: Download the memory (no saved pages)

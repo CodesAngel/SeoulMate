@@ -37,9 +37,11 @@ from user_profile import get_profile_manager
 from personalization import get_personalization_engine
 from database.models import Drama
 from model_paths import folder_name, index_model_name, select_bi_encoder, select_cross_encoder
+from rerank_text import reranker_document
 from database.session import SessionLocal
 from database.settings import get_database_settings, storage_url
 from auth import AuthenticatedUser, optional_user, require_user
+import user_library
 from user_library import router as user_library_router
 from community import community_router
 from wrapped import router as wrapped_router
@@ -85,6 +87,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(user_library_router)
+
+
+def record_library_taste(user_id, catalog_index, interaction_type, rating=None):
+    """Ratings and watchlist saves in the library update the search taste profile."""
+    if not 0 <= catalog_index < len(metadata):
+        return
+    get_profile_manager().update_from_interaction(
+        user_id=user_id,
+        drama_data=metadata[catalog_index],
+        interaction_type=interaction_type,
+        rating=rating,
+    )
+
+
+user_library.taste_listener = record_library_taste
 app.include_router(community_router)
 app.include_router(wrapped_router)
 
@@ -242,6 +259,14 @@ except Exception as e:
     print(f"Warning: Could not load reranker ({e}). Continuing without it.")
 
 RERANK_MODE = os.environ.get("SEOULMATE_RERANK", "off").strip().lower()
+RERANK_DEPTH = int(os.environ.get("SEOULMATE_RERANK_DEPTH", "20"))
+RERANK_KEEP_TOP = int(os.environ.get("SEOULMATE_RERANK_KEEP_TOP", "3"))
+# How much the reranker's order counts against the search's own order in blend mode.
+RERANK_BLEND_WEIGHT = float(os.environ.get("SEOULMATE_RERANK_BLEND_WEIGHT", "0.5"))
+# Searches the reranker leaves alone: "curated_tags" (trope and actor searches, and
+# curated genre/theme/phrase searches unless a tag matched too), "curated" (those
+# even with a tag match), "tropes", "matched" (any match at all) or "none".
+RERANK_SKIP = os.environ.get("SEOULMATE_RERANK_SKIP", "curated_tags").strip().lower()
 TAG_PRIOR_MODE = os.environ.get("SEOULMATE_TAG_PRIORS", "on").strip().lower()
 SEMANTIC_TAG_MODE = os.environ.get("SEOULMATE_SEMANTIC_TAGS", "on").strip().lower()
 
@@ -1364,6 +1389,9 @@ PERSONALIZATION_POOL_FACTOR = 2
 _FULL_RARITY_IDF = math.log(20)
 get_personalization_engine().genre_rarity = {
     genre: min(1.0, max(idf, 0.0) / _FULL_RARITY_IDF) for genre, idf in GENRE_IDF.items()
+}
+get_personalization_engine().theme_rarity = {
+    tag: min(1.0, max(idf, 0.0) / _FULL_RARITY_IDF) for tag, idf in KEYWORD_IDF.items()
 }
 
 
@@ -2964,6 +2992,29 @@ def recommend(
     # A signed-in user's taste may lift a good match from just below the cut, so
     # personalization sees more candidates and the list is cut to top_n after it.
     pool_size = top_n * PERSONALIZATION_POOL_FACTOR if personalized else top_n
+    reranking = (
+        RERANK_MODE in {"replace", "blend"} and use_reranker and reranker and not drama and not similar_to
+    )
+    if reranking and RERANK_SKIP == "tropes":
+        reranking = not matched_tropes
+    elif reranking and RERANK_SKIP in {"curated", "curated_tags"}:
+        # Hand-built answers (trope, genre and theme lists, curated phrases) and
+        # actor searches, which the reranker can't judge from the text it reads.
+        curated = bool(
+            matched_tropes
+            or detected_actors
+            or active_extra_priors
+            or detected_themes
+            or any(get_genre_prior_titles(g)[0] for g in detected_genres)
+        )
+        reranking = not (matched_tropes or detected_actors) and (
+            not curated or (RERANK_SKIP == "curated_tags" and bool(matched_tags))
+        )
+    elif reranking and RERANK_SKIP == "matched":
+        reranking = not (matched_tags or matched_tropes or active_extra_priors or detected_themes)
+    if reranking:
+        # The reranker may also lift a good match from just below the cut.
+        pool_size = max(pool_size, RERANK_DEPTH)
     top_results = [dict(result) for result in filtered[:pool_size]]
 
     query_alias = title.lower().strip()
@@ -2998,11 +3049,11 @@ def recommend(
     # ---- Stage 4.5: Optional Reranking ----
     # Off by default (SEOULMATE_RERANK=replace|blend to test). Typed queries only:
     # title and similar-to searches keep their franchise/seed ordering.
-    if RERANK_MODE in {"replace", "blend"} and use_reranker and reranker and not drama and not similar_to:
+    if reranking:
         try:
-            # Limit to top 20 candidates to reduce reranking time
-            rerank_candidates = top_results[:20]
-            pairs = [[query_text, r["Description"]] for r in rerank_candidates]
+            rerank_candidates = top_results[:RERANK_DEPTH]
+            # The words the user typed, like the training searches (not the expanded query).
+            pairs = [[title, reranker_document(r)] for r in rerank_candidates]
             rerank_scores = reranker.predict(pairs)
             if RERANK_MODE == "blend":
                 # Average of the two rank positions; ties keep the original order
@@ -3014,13 +3065,15 @@ def recommend(
                 }
                 order = sorted(
                     range(len(rerank_candidates)),
-                    key=lambda i: (i + rerank_position[i], i),
+                    key=lambda i: (i + RERANK_BLEND_WEIGHT * rerank_position[i], i),
                 )
             else:
                 order = sorted(
                     range(len(rerank_candidates)), key=lambda i: -rerank_scores[i]
                 )
-            top_results = [rerank_candidates[i] for i in order] + top_results[20:]
+            # The first RERANK_KEEP_TOP places keep the search's own order.
+            order = list(range(RERANK_KEEP_TOP)) + [i for i in order if i >= RERANK_KEEP_TOP]
+            top_results = [rerank_candidates[i] for i in order] + top_results[RERANK_DEPTH:]
         except Exception as e:
             print(f"Reranking failed: {e}")
 

@@ -8,13 +8,15 @@ Profiles are written to a temporary folder, never to backend/runtime_data.
 For each taste profile (three dramas of one genre rated 9/10) and each search that
 does not name that genre, it compares the anonymous results with the personalized top 10
 for the same search:
-- Taste score: profile-genre dramas in the top 10, each weighted 1 / (rank + 1).
+- Taste score: profile-genre dramas in the top 10, each weighted 1 / (rank + 1); the
+  three rated dramas don't count (showing them again isn't a win).
 - Moved up: the personalized taste score is higher than the anonymous one. Only cases
   that can move count: the anonymous top 20 has a profile-genre drama and the anonymous
   top 10 isn't all profile-genre.
 - Changed: share of the personalized top 10 not in the anonymous top 10 (the cost:
   how much a taste may replace what the search found).
 - Kept: share of the personalized top 10 that is in the anonymous top 20.
+- Top-3 share: profile-genre dramas (not already rated) among the first three.
 
 Score = share of movable cases where the taste moved up.
 
@@ -103,8 +105,13 @@ def has_genre(result, genre):
     return genre.lower() in [g.strip().lower() for g in str(result.get("Genre", "")).split(",")]
 
 
-def taste_score(results, genre):
-    return sum(1.0 / (rank + 1) for rank, r in enumerate(results[:10]) if has_genre(r, genre))
+def taste_score(results, genre, rated=()):
+    """Dramas the user already rated don't count: recommending them again isn't a win."""
+    return sum(
+        1.0 / (rank + 1)
+        for rank, r in enumerate(results[:10])
+        if has_genre(r, genre) and r["Title"] not in rated
+    )
 
 
 def main():
@@ -130,7 +137,7 @@ def main():
             movable = any(has_genre(r, genre) for r in pool) and not all(
                 has_genre(r, genre) for r in anon
             )
-            before, after = taste_score(anon, genre), taste_score(mine, genre)
+            before, after = taste_score(anon, genre, liked), taste_score(mine, genre, liked)
             anon_titles = {r["Title"] for r in anon}
             pool_titles = {r["Title"] for r in pool}
             cases.append(
@@ -142,8 +149,10 @@ def main():
                     "moved_up": movable and after > before + 1e-9,
                     "changed": sum(r["Title"] not in anon_titles for r in mine) / len(mine) if mine else 0.0,
                     "kept": sum(r["Title"] in pool_titles for r in mine) / len(mine) if mine else 0.0,
-                    "top3_before": sum(has_genre(r, genre) for r in anon[:3]),
-                    "top3_after": sum(has_genre(r, genre) for r in mine[:3]),
+                    "seen_shown": sum(r["Title"] in liked for r in mine),
+                    "seen_anon": sum(r["Title"] in liked for r in anon),
+                    "top3_before": sum(has_genre(r, genre) and r["Title"] not in liked for r in anon[:3]),
+                    "top3_after": sum(has_genre(r, genre) and r["Title"] not in liked for r in mine[:3]),
                 }
             )
     for c in cases:
@@ -168,6 +177,10 @@ def main():
     print(f"Changed (new to the top 10): {changed:.1%}")
     print(f"Kept (from the anonymous top 20): {kept:.1%}")
     print(f"Taste share in top 3: {top3_before:.1%} -> {top3_after:.1%}")
+    print(
+        "Already-rated dramas in the top 10: "
+        f"{sum(c['seen_anon'] for c in cases)} anonymous -> {sum(c['seen_shown'] for c in cases)} personalized"
+    )
     print(json.dumps({"score": score, "applied": applied, "kept": kept, "changed": changed,
                       "top3_before": top3_before, "top3_after": top3_after}))
 

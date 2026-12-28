@@ -10,6 +10,9 @@ from typing import Dict, List, Optional
 import math
 
 
+UNKNOWN_THEME_RARITY = 0.5
+
+
 class PersonalizationEngine:
     """
     Applies personalized weighting to recommendation results.
@@ -31,6 +34,9 @@ class PersonalizationEngine:
         # Lowercase genre -> 0..1, how rare the genre is in the catalog (set by the app).
         # A taste for "Drama" says little (most dramas have it); one for "Medical" says a lot.
         self.genre_rarity: Dict[str, float] = {}
+        # Same for MyDramaList tags (lowercase); themes the profile derives itself
+        # ("emotional", "romantic") aren't tags and get UNKNOWN_THEME_RARITY.
+        self.theme_rarity: Dict[str, float] = {}
 
     def personalize_results(
         self, results: List[Dict], user_profile: Dict, apply_boosting: bool = True
@@ -50,6 +56,12 @@ class PersonalizationEngine:
             return results
 
         preferences = user_profile.get("preferences", {})
+        # Dramas the user already watched or rated: recommend new ones before them.
+        seen = {
+            str(i.get("drama_title", "")).strip().lower()
+            for i in user_profile.get("recent_interactions", [])
+            if i.get("interaction_type") in {"watched", "rating"}
+        }
 
         # Apply boosting to each result. Results arrive in relevance order and
         # catalog records carry no "score", so the base score comes from the
@@ -83,8 +95,14 @@ class PersonalizationEngine:
                 "theme": theme_boost,
             }
 
-        # Re-rank by personalized score
-        results.sort(key=lambda x: x.get("personalized_score", 0), reverse=True)
+        # Re-rank by personalized score, dramas the user has seen last
+        results.sort(
+            key=lambda x: (
+                str(x.get("Title", "")).strip().lower() not in seen,
+                x.get("personalized_score", 0),
+            ),
+            reverse=True,
+        )
 
         return results
 
@@ -222,7 +240,8 @@ class PersonalizationEngine:
         matching_scores = []
         for theme in drama_themes:
             if theme in theme_prefs:
-                matching_scores.append(theme_prefs[theme])
+                rarity = self.theme_rarity.get(theme, UNKNOWN_THEME_RARITY) if self.theme_rarity else 1.0
+                matching_scores.append(theme_prefs[theme] * rarity)
 
         if not matching_scores:
             return 0.0

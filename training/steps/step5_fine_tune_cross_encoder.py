@@ -17,7 +17,7 @@ from typing import List, Dict
 
 import torch
 from torch.utils.data import Dataset, DataLoader
-from torch.nn import MSELoss
+from torch.nn import BCEWithLogitsLoss, MSELoss
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
 try:
@@ -100,7 +100,8 @@ def train(args):
     )
 
     optimizer = AdamW(model.parameters(), lr=args.lr)
-    loss_fn = MSELoss()
+    # bce suits 0/1 relevance labels; mse (the original) regresses the raw score on them.
+    loss_fn = BCEWithLogitsLoss() if args.loss == "bce" else MSELoss()
 
     model.train()
     steps_per_epoch = math.ceil(len(dataset) / args.batch_size)
@@ -158,6 +159,7 @@ def main():
         help="If >0, limit training rows (useful for CPU quick runs)",
     )
     parser.add_argument("--max_length", type=int, default=256)
+    parser.add_argument("--loss", choices=["mse", "bce"], default="mse")
     parser.add_argument("--log_every", type=int, default=50)
     parser.add_argument(
         "--force_cpu", action="store_true", help="Force CPU even if CUDA available"
