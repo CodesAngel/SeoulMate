@@ -1877,6 +1877,7 @@ def recommend(
     user_id=None,  # NEW: For analytics tracking
     session_id=None,  # NEW: For session tracking
     personalize=False,  # Only for a signed-in user's own account (set by the endpoint)
+    drop_query_genres=False,  # Second try, when the genre words in the query left nothing
 ):
     """
     Stage-based pipeline with Phase 1 enhancements:
@@ -1889,6 +1890,7 @@ def recommend(
     6. Optional reranking (Cross-Encoder)
     7. Analytics logging (NEW)
     """
+    call_args = dict(locals())
 
     seen_title_set = {
         title.strip().lower()
@@ -2024,6 +2026,7 @@ def recommend(
 
     # ---- Stage 4.1: PRE-FILTER the dataset ----
     filtered_metadata = metadata.copy()
+    query_genre_filter = []  # genres read from the query that filtered the candidates
 
     # Check for exact title match FIRST - skip filtering if exact match exists
     exact_title_match, title_match_source = (
@@ -2046,7 +2049,10 @@ def recommend(
         detected_actors = entities.get("actors", [])
         detected_themes = entities.get("themes", [])
 
-        if detected_genres and not genre and not detected_themes and not is_similar_query:
+        if drop_query_genres:
+            print(f"🎯 Genre filtering dropped, nothing matched {detected_genres}")
+        elif detected_genres and not genre and not detected_themes and not is_similar_query:
+            query_genre_filter = detected_genres
             # Filter by detected genres (OR logic - match any detected genre)
             # Dramas carrying a tag or trope the query also names stay in even outside
             # the genre: "a curse on the family" keeps cursed dramas that aren't Family.
@@ -2071,6 +2077,7 @@ def recommend(
     filter_genres = ranking_genres(detected_genres, matched_tags, matched_tropes)
     genre_filter_active = (
         not title_resolution_match
+        and not drop_query_genres
         and any(g.lower() != "drama" for g in filter_genres)
         and not genre
         and not entities.get("themes")
@@ -2216,6 +2223,15 @@ def recommend(
                 str(r.get(field, "")) for field in ["Title", "Description", "keywords"]
             ).lower()
         ]
+
+    # Nothing left: "Song Joong Ki thriller" has no exact match because none of his
+    # dramas is a Thriller. Search again without the genre words and say so. Filters the
+    # visitor set and things they excluded stay strict.
+    if not filtered_metadata and query_genre_filter:
+        closest = recommend(**{**call_args, "drop_query_genres": True})
+        if closest["recommendations"]:
+            closest["no_exact_match"] = {"genres": sorted(query_genre_filter)}
+        return closest
 
     # If no results after filtering, return empty
     if not filtered_metadata:

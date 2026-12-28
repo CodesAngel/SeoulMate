@@ -4,6 +4,10 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### "Song Joong Ki thriller" no longer gives an empty page (issue #4, item 1)
+- When the genre words in a search match nothing together with the rest of it, the API now searches again without them and returns the closest dramas, marked with `no_exact_match: {"genres": [...]}`. The Discover page shows them under "No exact matches".
+- Filters set by the visitor (genre, year, rating) and excluded things ("not scary") stay strict. Searches that already had results are unchanged, and so are all scores. 4 new regression cases.
+
 ### Website builds only when the website changes (issue #17, part 1)
 - Every push to `main` used to redeploy the website, even one that only changed the backend, the docs or the search tests. Each deploy clears the week-long page cache, so the next crawl renders every page again and uses Vercel CPU time, the one Hobby limit that can still pause the site (4 h a month).
 - `frontend-web/vercel.json` now tells Vercel to skip the build when nothing in `frontend-web/` changed (`ignoreCommand`). Pull request previews are skipped the same way.
