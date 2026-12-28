@@ -250,7 +250,12 @@ print("✓ Query analyzer and analytics tracker initialized.")
 try:
     print("Stage 2: Loading cross-encoder reranker...")
     print(f"   {CROSS_ENCODER_MODEL} ({cross_encoder_reason})")
-    reranker = CrossEncoder(CROSS_ENCODER_MODEL)
+    # A reranker trained by step 5 records the text length it learned on.
+    reranker_settings_path = Path(CROSS_ENCODER_MODEL) / "seoulmate_reranker.json"
+    reranker_max_length = None
+    if reranker_settings_path.exists():
+        reranker_max_length = json.loads(reranker_settings_path.read_text())["max_length"]
+    reranker = CrossEncoder(CROSS_ENCODER_MODEL, max_length=reranker_max_length)
     use_reranker = True
     print("Cross-encoder reranker loaded successfully.")
 except Exception as e:
@@ -1437,6 +1442,20 @@ def weighted_overlap(seed_terms, candidate_terms, idf, seed_total):
     return sum(idf.get(t, 0.0) for t in seed_terms & candidate_terms) / seed_total
 
 
+SIM_REVERSE_TAG_WEIGHT = 0.5
+SIM_SEMANTIC_WEIGHT = 1.0
+SIM_POPULARITY_WEIGHT = 1.5
+SIM_RATING_WEIGHT = 0.1
+
+
+def rating_lift(drama):
+    """0 at a MyDramaList rating of 7 or below, 1 at 9."""
+    try:
+        return max(0.0, (float(drama.get("rating_value") or 0) - 7.0) / 2.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def seed_similarity_scorer(seed_drama):
     """Return score(candidate, semantic_score) for one seed drama.
 
@@ -1444,10 +1463,10 @@ def seed_similarity_scorer(seed_drama):
     near the top of both dramas' MyDramaList tag lists count more than tags far down.
     Weights were tuned on the first 8 SIMILAR_TEST_CASES in
     tests/evaluation/evaluate_accuracy.py and checked on the other 7 (December 2026);
-    the stored description vectors, shared director or cast and a light/dark mood
-    check were tried and added nothing.
-    popularity (in SIM_PRIOR) is kept modest because a higher weight floods unrelated
-    lists with the same hit dramas.
+    the stored description vectors, shared director or cast, a light/dark mood
+    check and release-year closeness were tried and added nothing. The reverse tag
+    overlap, semantic, popularity and rating weights were tuned the same way (seeds
+    1-8 R@10 37.9% -> 43.8%; seeds 9-15 P@5 34.3% -> 40.0%, R@10 51.9% -> 55.5%).
     """
     seed_genres = SIM_GENRES.get(seed_drama["Title"]) or split_metadata_terms(seed_drama.get("Genre", ""))
     seed_tags = SIM_TAG_WEIGHTS.get(seed_drama["Title"]) or tag_position_weights(seed_drama)
@@ -1455,11 +1474,15 @@ def seed_similarity_scorer(seed_drama):
 
     def score(candidate, semantic_score=0.0):
         title = candidate["Title"]
+        candidate_tags = SIM_TAG_WEIGHTS.get(title, {})
         return (
             0.5 * weighted_overlap(seed_genres, SIM_GENRES.get(title, set()), GENRE_IDF, genre_total)
-            + tag_position_overlap(seed_tags, SIM_TAG_WEIGHTS.get(title, {}))
-            + 0.5 * semantic_score
-            + SIM_PRIOR.get(title, 0.0)
+            + tag_position_overlap(seed_tags, candidate_tags)
+            # The other way round too: is the candidate's own story (its top tags) in the seed?
+            + SIM_REVERSE_TAG_WEIGHT * tag_position_overlap(candidate_tags, seed_tags)
+            + SIM_SEMANTIC_WEIGHT * semantic_score
+            + SIM_POPULARITY_WEIGHT * SIM_PRIOR.get(title, 0.0)
+            + SIM_RATING_WEIGHT * rating_lift(candidate)
         )
 
     return score

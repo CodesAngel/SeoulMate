@@ -10,6 +10,7 @@ Usage:
 """
 
 import argparse
+import json
 import os
 import csv
 import math
@@ -136,6 +137,9 @@ def train(args):
     print(f"Saving model to {args.output}")
     model.save_pretrained(args.output)
     tokenizer.save_pretrained(args.output)
+    # The API reads this so it gives the reranker as much text as it was trained on.
+    with open(os.path.join(args.output, "seoulmate_reranker.json"), "w", encoding="utf-8") as f:
+        json.dump({"max_length": args.max_length, "loss": args.loss, "epochs": args.epochs}, f)
     print("Done")
 
 

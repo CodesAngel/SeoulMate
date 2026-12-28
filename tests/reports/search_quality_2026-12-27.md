@@ -214,6 +214,36 @@ rule: five curated genre/theme searches ("doctor hospital drama", "restaurant fo
 4-10 reordered. Letting it reorder the top 3 too lifts held-out Hit@1 73.8% -> 85.7%
 but breaks well-known picks (search P@3 66.7% -> 58.5%).
 
+## Overnight follow-up
+
+**Similar dramas** (on): the score also counts the reverse tag overlap (how much of
+the candidate's own top-tag story is in the seed, weight 0.5), weighs the meaning-based
+score 1.0 (was 0.5) and popularity 1.5 (was 1.0), and lifts highly rated dramas a little
+(0.1 at rating 9). Tuned on seeds 1-8, checked on 9-15; both halves improve:
+
+| Similar dramas | Before | After |
+|---|---:|---:|
+| Seeds 1-8 P@5 / R@10 | 32.5% / 37.9% | 32.5% / 43.8% |
+| Seeds 9-15 P@5 / R@10 | 34.3% / 51.9% | 40.0% / 55.5% |
+| All 15 P@5 / R@10 | 33.3% / 44.4% | **36.0% / 49.2%** |
+
+Release-year closeness added nothing. The catalog has no MyDramaList "Recommended"
+lists, so that signal isn't available. Every other suite is unchanged.
+
+**Reranker version 2** (dropped). Trained on 20,734 rows that add two-tag ("revenge
+and romance") and genre + tag ("comedy amnesia") searches, with partial labels for
+half matches, 2 epochs at 128 tokens. On the dev set it lost R@10 (34.2% -> 32.2%) at
+every text length, while version 1 did not, so it was set aside and not uploaded.
+
+**Reranker speed.** int8 quantization gave no reliable speed-up on this CPU and changed
+the order a little. Shorter drama text works: version 1 read at 160 tokens (trained at
+256) scores the same on the dev set and every suite, and searches it reranks take about
+160 ms longer (256 tokens: about 280 ms; measured on 4 CPUs, cache cleared). 128 tokens
+is a bit faster (about 140 ms) but loses a little dev R@10. To use 160, put
+`{"max_length": 160}` in `training/models/cross-enc-topics/seoulmate_reranker.json`
+(the API reads it). With these settings the reranker still lowers search NDCG@10
+(0.964 -> 0.960), so it stays off.
+
 ## How to reproduce
 
 With the API running on the live model and index (`SEOULMATE_API_URL`), and
