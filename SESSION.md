@@ -5,23 +5,19 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **Update the Azure server.** PRs #27, #28 and #31 to #35 are merged. The website is live, but its new filters do
-   nothing until the server has the new API. Suggestions while typing need it too (`/suggest`); without it the
-   search box just shows none. No new packages or migrations.
-2. Test live: `search_regression_suite.py` should pass 180/180 and `search_audit.py` 224/224.
-3. Tick items 17 and 18 on issue #4. Items 1 to 16 are done, live and ticked.
-4. Check "Where to watch" on a live drama page: it was only tested with sample data, because the TMDB key is on Vercel.
-5. Actor pages (birthday, "Actors like X") are merged. Birthdays were only tested with sample data, for the same reason as item 4. "Actors like X" needs the server update (`/people/similar`).
-6. The new look of My list, Taste, Community, Watch Together, Wrapped, Account and sign-in is merged. Tested with sample
-   data only: please check it signed in on the live site.
-   Finding posts by drama name needs the server update.
-7. The new visitor features (CHANGELOG, "New for visitors") are merged. The server needs the migration `c3f7b1d8e256` (`python -m alembic upgrade head`) between `git pull` and the restart.
-8. The 10-poster game with a score is on the branch `claude/admiring-fermat-yl0mrp`, not merged. No server update needed.
-9. Open plans: #30 (security, package updates first) and #29 (fan recommendations for "like X").
+1. PRs #12 to #36 are merged and live: the website on Vercel and the Azure server, with migration `c3f7b1d8e256`.
+   Tested live on 2026-12-28: `search_regression_suite.py` 180/180 and `search_audit.py` 224/224. Nothing is waiting for a server update.
+2. Check signed in on the live site; these were only tested with sample data: mark an episode, rate a drama, write a post,
+   a private note, hours and badges on Account, share a list and stop sharing it.
+3. Check on live pages, because the TMDB key is on Vercel: "Where to watch" on a drama page and birthdays on actor pages.
+   Vercel's security check answers scripts with 429, so this needs a real browser.
+4. Issue #4: all 18 items are done and live.
+5. Open plans: #30 (security, package updates first) and #29 (fan recommendations for "like X").
 
 To update the Azure server after a merge, one at a time:
 - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
   look at them first, don't force)
+- only when the merge has a new migration: `.venv/bin/python -m alembic upgrade head`
 - `sudo systemctl restart seoulmate-api` (up after about a minute)
 - `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
 
@@ -33,7 +29,7 @@ run at the same time.
 
 - PRs #12 to #15 and #18 to #25 are merged, plus two poster fixes. `main` was at `05d02ea` after #25, and its
   tests pass. No pull request was open then.
-- The live database is at migration `d9e1f4a7c3b6`.
+- The live database is at migration `c3f7b1d8e256`.
 - Not confirmed yet: saving and rating a drama on the live site while signed in (that migration
   locks those tables to the API), and the "No exact matches" label and the new link to a
   director's page in a browser.
@@ -47,9 +43,9 @@ run at the same time.
 | 1. Genre words that match nothing gave an empty page | Done and live (PR #19) |
 | 2. One actor under two spellings | Done |
 | 3 and 11. Years, decades and episode counts | Done and live (PR #20) |
-| 17. Seasons crowding "like X", same writer | Done (PR #27), not live yet. Other seasons still come first on purpose |
+| 17. Seasons crowding "like X", same writer | Done and live (PR #27). Other seasons still come first on purpose |
 | 4. Words mistaken for titles | Done and live (PR #22) |
-| 18. BL and webtoon data | Done (PR #27), not live yet |
+| 18. BL and webtoon data | Done and live (PR #27) |
 | 5, 7, 8. "Without", "like X but Y", directors | Done and live (PR #23) |
 | 6. Korean-script searches | Done and live (PR #24) |
 | 9, 10, 12 to 16 | Done and live (PR #25) |
