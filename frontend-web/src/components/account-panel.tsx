@@ -7,6 +7,9 @@ import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { defaultWrappedYear } from "@/lib/wrapped";
 import { useAuth } from "@/components/auth-provider";
+import { InstallApp } from "@/components/install-app";
+import { ShareList } from "@/components/share-list";
+import { WatchLife } from "@/components/watch-life";
 import {
   deleteMyAccount,
   getMyAccountProfile,
@@ -280,6 +283,15 @@ export function AccountPanel({
           <div key={label}><dt>{label}</dt><dd>{value ?? "–"}</dd></div>
         ))}
       </dl>
+
+      <WatchLife />
+
+      <section className="screen-head account-share">
+        <h2>Share my list</h2>
+        <ShareList />
+      </section>
+
+      <InstallApp />
 
       <nav className="menu-list" aria-label="Your pages">
         <Link href="/profile">

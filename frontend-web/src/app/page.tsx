@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { HomePage } from "@/components/home-page";
 import { JsonLd } from "@/components/json-ld";
 import { getHomeCommunityServer, getHomeDiscoveryServer } from "@/lib/catalog-server";
+import { getAiringServer, getReadyLists, listTiles } from "@/lib/lists-server";
 import { absoluteUrl, pageMetadata, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
@@ -26,9 +27,11 @@ const websiteJsonLd = {
 };
 
 export default async function Page() {
-  const [discoveryPool, community] = await Promise.all([
+  const [discoveryPool, community, airing, lists] = await Promise.all([
     getHomeDiscoveryServer(),
     getHomeCommunityServer(),
+    getAiringServer(),
+    getReadyLists(),
   ]);
   return (
     <>
@@ -37,6 +40,8 @@ export default async function Page() {
         discoveryPool={discoveryPool}
         initialTrending={community.trending}
         initialRecent={community.recent}
+        airing={airing}
+        lists={listTiles(lists)}
       />
     </>
   );

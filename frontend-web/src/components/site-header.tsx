@@ -19,6 +19,9 @@ const navItems = [
   { href: "/fusion", label: "Watch Together" },
 ];
 
+// Only in the phone menu; on a computer they are on the home page and in the footer.
+const menuItems = [...navItems, { href: "/lists", label: "Ready-made lists" }, { href: "/play", label: "Guess the drama" }];
+
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
@@ -117,7 +120,7 @@ export function SiteHeader() {
               aria-label="Search dramas"
             />
           </form>
-          {navItems.map((item) => (
+          {menuItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}

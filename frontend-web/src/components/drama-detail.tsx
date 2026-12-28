@@ -19,6 +19,7 @@ import { useAuth } from "@/components/auth-provider";
 import { DramaCard } from "@/components/drama-card";
 import { DramaGridSkeleton } from "@/components/drama-grid-skeleton";
 import { CastSection } from "@/components/cast-section";
+import { DramaExtras, type MoreWith, MoreWithActor } from "@/components/drama-extras";
 import { PosterGallery } from "@/components/poster-gallery";
 import { PosterImage } from "@/components/poster-image";
 import { StarRating } from "@/components/star-rating";
@@ -56,6 +57,8 @@ export function DramaDetail({
   trailer,
   cast,
   watch,
+  minutes = null,
+  more,
 }: {
   title: string;
   aired?: string;
@@ -70,6 +73,10 @@ export function DramaDetail({
   cast?: TmdbCast;
   // Streaming services by country from TMDB.
   watch?: TmdbWatch;
+  // Minutes per episode, when the catalog knows.
+  minutes?: number | null;
+  // Other dramas with the lead actor.
+  more?: MoreWith;
 }) {
   const { user } = useAuth();
   const {
@@ -342,6 +349,8 @@ export function DramaDetail({
 
           {watch && <WhereToWatch watch={watch} title={drama.Title} />}
 
+          <DramaExtras drama={drama} minutes={minutes} />
+
           {/* SeoulMate's own summary, built from the drama's data */}
           <section className="detail-glance">
             <h2>At a glance</h2>
@@ -464,6 +473,8 @@ export function DramaDetail({
       </div>
 
       {posterGallery && <PosterGallery gallery={posterGallery} title={drama.Title} />}
+
+      {more && <MoreWithActor more={more} />}
 
       {/* Similar Recommendations */}
       <section className="section alt">

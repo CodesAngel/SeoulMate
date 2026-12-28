@@ -1,15 +1,15 @@
 "use client";
 
-import { BookmarkX, MoreHorizontal } from "lucide-react";
+import { BookmarkX } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { STATUS_LABELS, useApp } from "@/components/app-provider";
 import { useAuth } from "@/components/auth-provider";
-import { EpisodeTracker } from "@/components/episode-tracker";
-import { PosterImage } from "@/components/poster-image";
+import { ListRow } from "@/components/list-row";
+import { ShareList } from "@/components/share-list";
 import { RateSheet } from "@/components/rate-sheet";
 import { SaveSheet } from "@/components/save-sheet";
-import { dramaHref, dramaKey } from "@/lib/drama";
+import { dramaKey } from "@/lib/drama";
 import type { Drama, WatchlistEntry, WatchStatus } from "@/lib/types";
 
 const TABS: { id: WatchStatus; holds: WatchStatus[]; empty: string }[] = [
@@ -39,7 +39,10 @@ export default function WatchlistPage() {
 
   return (
     <div className="shell screen">
-      <h1>My list</h1>
+      <div className="screen-head">
+        <h1>My list</h1>
+        {user && watchlistEntries.length > 0 && <ShareList />}
+      </div>
       {!user && (
         <p className="screen-note">
           Your list is saved in this browser only. <Link href="/auth/login?returnUrl=%2Fwatchlist">Sign in</Link> to keep it
@@ -109,76 +112,5 @@ export default function WatchlistPage() {
       )}
       {rating && <RateSheet drama={rating} onClose={() => setRating(null)} />}
     </div>
-  );
-}
-
-function ListRow({
-  entry,
-  signedIn,
-  onMove,
-  onRate,
-  onMore,
-}: {
-  entry: WatchlistEntry;
-  signedIn: boolean;
-  onMove: (status: WatchStatus) => void;
-  onRate: () => void;
-  onMore: () => void;
-}) {
-  const { getRating } = useApp();
-  const { drama, status } = entry;
-  const score = getRating(drama);
-  const href = dramaHref(drama);
-  const more = (
-    <button type="button" className="list-button list-more" aria-label={`Move or remove ${drama.Title}`} onClick={onMore}>
-      <MoreHorizontal size={20} aria-hidden="true" />
-    </button>
-  );
-
-  const facts = [
-    drama.rating_value ? `★ ${drama.rating_value}` : "",
-    drama.episodes ? `${drama.episodes} episodes` : "",
-  ].filter(Boolean).join(" · ");
-  const watched = entry.episodes_watched;
-  const detail = {
-    planned: facts,
-    watching: "",
-    completed: score === undefined ? "Not rated yet" : `You gave it ${score}`,
-    paused: watched ? `Paused at episode ${watched}${drama.episodes ? ` of ${drama.episodes}` : ""}` : "Paused",
-    dropped: watched ? `Stopped at episode ${watched}` : "Stopped",
-  }[status];
-
-  return (
-    <li className="list-row">
-      <Link href={href} className="list-poster" tabIndex={-1} aria-hidden="true">
-        <PosterImage src={drama.poster_thumbnail_url ?? drama.Image} alt="" sizes="96px" />
-      </Link>
-      <div className="list-info">
-        <h2><Link href={href}>{drama.Title}</Link></h2>
-        {status === "watching" ? (
-          <EpisodeTracker drama={drama} onComplete={() => onMove("completed")}>{more}</EpisodeTracker>
-        ) : (
-          <>
-            <p className="list-meta">{detail}</p>
-            <div className="list-actions">
-              {signedIn && (
-                <button
-                  type="button"
-                  className="list-button"
-                  onClick={status === "completed" ? onRate : () => onMove("watching")}
-                >
-                  {status === "planned"
-                    ? "Start watching"
-                    : status === "completed"
-                      ? score === undefined ? "Rate it" : "Change rating"
-                      : "Continue"}
-                </button>
-              )}
-              {more}
-            </div>
-          </>
-        )}
-      </div>
-    </li>
   );
 }

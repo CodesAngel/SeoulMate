@@ -246,6 +246,43 @@ export const getPersonPage = cache(async (slug: string): Promise<PersonPageData 
   };
 });
 
+const MORE_WITH = 5;
+
+/** Other dramas of the first of these actors who has at least two, most watched first. */
+export async function getMoreWith(names: string[], drama: Drama): Promise<{ name: string; slug: string; dramas: Drama[] } | null> {
+  if (IS_MOCK_MODE) {
+    const { MOCK_DRAMAS } = await import("@/lib/mock-data");
+    return names[0]
+      ? { name: names[0], slug: personSlug(names[0]), dramas: MOCK_DRAMAS.filter((item) => item.Title !== drama.Title).slice(0, 3) }
+      : null;
+  }
+  const people = await getPeopleIndex();
+  for (const name of names.slice(0, 2)) {
+    const slug = personSlug(name);
+    const person = people.get(slug);
+    if (!person) continue;
+    const rows = await catalogRest<CreditRow>(
+      `drama_credits?select=role,billing_order,dramas(${CARD_COLUMNS})&role=eq.actor` +
+        `&person_id=in.(${person.ids.join(",")})&order=drama_id`,
+    );
+    const others = new Map<number, { drama: Drama; lead: boolean }>();
+    for (const row of rows) {
+      if (row.role !== "actor" || !row.dramas || row.dramas.id === drama.drama_id) continue;
+      others.set(row.dramas.id, {
+        drama: catalogRowToDrama(row.dramas),
+        lead: row.billing_order !== null && row.billing_order <= LEAD_BILLING,
+      });
+    }
+    if (others.size < 2) continue;
+    const dramas = [...others.values()]
+      .sort((a, b) => Number(b.lead) - Number(a.lead) || (b.drama.watchers ?? 0) - (a.drama.watchers ?? 0))
+      .slice(0, MORE_WITH)
+      .map((item) => item.drama);
+    return { name: person.name, slug, dramas };
+  }
+  return null;
+}
+
 /** People with at least `min` dramas, for the sitemap. */
 export async function getListedPeople(min = 3): Promise<PersonEntry[]> {
   return [...(await getPeopleIndex()).values()].filter((person) => person.credits >= min);

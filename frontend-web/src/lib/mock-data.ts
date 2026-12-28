@@ -1,4 +1,7 @@
 import type {
+  ListShare,
+  SharedList,
+  WatchStats,
   AccountProfileResponse,
   CommunityComment,
   CommunityPost,
@@ -1000,4 +1003,30 @@ export function mockWrapped(year: number): MyWrappedResponse {
     top_rated: { ...posters[1], rating: 10 },
     share: null,
   };
+}
+
+export const MOCK_WATCH_STATS: WatchStats = {
+  hours: 214,
+  finished: 12,
+  ratings: 7,
+  reviews: 0,
+  longest_finished: 20,
+  top_genre: { name: "Mystery", count: 6 },
+};
+
+const mockNotes = new Map<number, string>();
+export function mockNote(dramaId: number, body?: string) {
+  if (body !== undefined) mockNotes.set(dramaId, body.trim());
+  return mockNotes.get(dramaId) ?? "";
+}
+
+let mockShare: ListShare | null = null;
+export function mockListShare(next?: ListShare | null) {
+  if (next !== undefined) mockShare = next;
+  return mockShare;
+}
+
+export function mockSharedList(): SharedList {
+  const inPlace = (status: WatchStatus) => mockWatchlist.filter((entry) => entry.status === status).map((entry) => entry.drama);
+  return { name: mockDisplayName, lists: { watching: inPlace("watching"), planned: inPlace("planned"), completed: inPlace("completed") } };
 }

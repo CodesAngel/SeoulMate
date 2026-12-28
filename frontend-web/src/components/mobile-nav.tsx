@@ -11,7 +11,7 @@ export function MobileNav() {
   const { user } = useAuth();
   const items = [
     { href: "/", label: "Home", Icon: House, on: pathname === "/" },
-    { href: "/discover", label: "Discover", Icon: Compass, on: /^\/(discover|drama|people)\b/.test(pathname) },
+    { href: "/discover", label: "Discover", Icon: Compass, on: /^\/(discover|drama|people|lists?|play|compare)\b/.test(pathname) },
     { href: "/watchlist", label: "My list", Icon: Bookmark, on: pathname.startsWith("/watchlist") },
     { href: "/community", label: "Community", Icon: MessageCircle, on: pathname.startsWith("/community") },
     {

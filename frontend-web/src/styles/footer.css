@@ -7,3 +7,5 @@
 .footer-grid .footer-credit { grid-column: 1 / -1; max-width: none; margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .72rem; color: var(--ink-soft); }
 .footer-credit a { display: inline-flex; }
 .footer-credit img { display: block; height: 10px; width: auto; }
+.footer-links { flex-wrap: wrap; }
+.footer-links a { white-space: nowrap; }

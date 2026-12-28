@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { DramaDetail } from "@/components/drama-detail";
 import { JsonLd } from "@/components/json-ld";
 import { getDramaServer, getSimilarServer, resolveDramaSlug } from "@/lib/catalog-server";
+import { getEpisodeMinutes } from "@/lib/lists-server";
+import { getMoreWith } from "@/lib/people-server";
 import { dramaPath, firstYear } from "@/lib/drama";
 import { dramaSummaryText } from "@/lib/drama-summary";
 import { absoluteUrl, DEFAULT_OG_IMAGE, metaDescription } from "@/lib/site";
@@ -118,9 +120,11 @@ function breadcrumbJsonLd(title: string, url: string) {
 export default async function DramaPage({ params }: Props) {
   const { slug } = await params;
   const { entry, drama, path } = await load(slug);
-  const [similar, media] = await Promise.all([
+  const [similar, media, minutes, more] = await Promise.all([
     drama ? getSimilarServer(entry.title) : Promise.resolve([]),
     drama ? getTmdbMedia(entry.title, entry.aired, list(drama.Cast)) : Promise.resolve(null),
+    drama ? getEpisodeMinutes(drama.drama_id) : null,
+    drama ? getMoreWith(list(drama.Cast), drama).catch(() => null) : null,
   ]);
   const url = absoluteUrl(path);
 
@@ -136,6 +140,8 @@ export default async function DramaPage({ params }: Props) {
         trailer={media?.trailer ?? undefined}
         cast={media?.cast ?? undefined}
         watch={media?.watch ?? undefined}
+        minutes={minutes}
+        more={more ?? undefined}
       />
     </>
   );

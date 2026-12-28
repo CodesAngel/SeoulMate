@@ -216,6 +216,57 @@ class Rating(Base):
     )
 
 
+class DramaNote(Base):
+    """A fan's private note about a drama."""
+
+    __tablename__ = "drama_notes"
+    __table_args__ = (
+        CheckConstraint("length(body) BETWEEN 1 AND 1000", name="ck_drama_notes_body_len"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("auth.users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    drama_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("dramas.id", ondelete="CASCADE"), primary_key=True
+    )
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ListShare(Base):
+    """The public link to a fan's list; deleting the row ends it."""
+
+    __tablename__ = "list_shares"
+    __table_args__ = (UniqueConstraint("user_id", name="uq_list_shares_user"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=func.gen_random_uuid(),
+        default=uuid.uuid4,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("auth.users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    show_name: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class UserPreference(Base):
     __tablename__ = "user_preferences"
     __table_args__ = (

@@ -4,6 +4,17 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### New for visitors: quick picks, lists, comparing, a game, notes and badges
+- **Home:** "Continue watching" for signed-in visitors, "Surprise me", "Drama of the day" (the same for everybody), "Airing now" (from the catalog's dates; the row disappears when nothing is on air) and ready-made lists.
+- **Ready-made lists** (`/lists`): a weekend, revenge, new to K-dramas (with a short guide), a good cry, warm and funny. Rules over the catalog in `frontend-web/src/lib/lists-server.ts`; in the sitemap.
+- **Drama page:** share on WhatsApp or copy the link, time to finish at 1, 2 or 4 episodes a day (with the real episode length), more dramas with the lead actor, a private note, and a link to compare.
+- **Compare two dramas** (`/compare`) and **Guess the drama** from its blurred poster (`/play`).
+- **Account:** hours watched and six badges, counted from the list, ratings and reviews.
+- **Share my list:** a public link (`/list/<id>`) to the dramas someone is watching, plans to watch and has watched. Ratings, notes, progress and paused dramas stay private. The link follows the list and stops when its owner stops sharing.
+- **Install as an app:** web manifest, icons and an "Add" button where the browser allows it; on iPhones a short instruction.
+- **Database:** migration `c3f7b1d8e256` adds `drama_notes` and `list_shares`. Only the API can read or write them. New routes in `backend/list_extras.py`. Without the server update, notes, hours, badges and list sharing are left out or say they don't work; the rest of the site is not affected.
+- 3 new unit tests. Search scores unchanged.
+
 ### New look for My list, Taste profile, Community, Watch Together, Wrapped, Account and sign-in
 - **My list:** four tabs (Watching, Plan to watch, Watched, Paused) instead of a board and a grid. One button marks the next episode; ratings and moving a drama are on the page itself. "Completed", "On hold" and "Dropped" are now called Watched, Paused and Stopped everywhere.
 - **Taste profile:** plain words, genre bars, and actors, stories and directors to tap. It suggests watched dramas that have no rating yet. Estimated hours and percentages are gone; the totals are on Account.
