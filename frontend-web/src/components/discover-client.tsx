@@ -95,6 +95,7 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
   const dramas = result.data?.recommendations ?? [];
   const matched = result.data?.matched_drama;
   const intent = result.data?.analysis?.intent?.replaceAll("_", " ");
+  const missedGenres = matched ? undefined : result.data?.no_exact_match?.genres.join(" or ");
   const people = matched ? [] : (result.data?.analysis?.actors ?? []).slice(0, 2);
 
   return (
@@ -202,18 +203,25 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
               <span className="eyebrow">
                 {matched
                   ? `${dramas.length} similar dramas`
-                  : intent
-                    ? `Understood as ${intent}`
-                    : "Your matches"}
+                  : missedGenres
+                    ? "No exact matches"
+                    : intent
+                      ? `Understood as ${intent}`
+                      : "Your matches"}
               </span>
               <h2>
                 {result.isPending
                   ? "Finding the right stories…"
                   : matched
                     ? `Dramas like ${matched.Title}`
-                    : `${dramas.length} dramas to explore`}
+                    : missedGenres
+                      ? "Closest dramas"
+                      : `${dramas.length} dramas to explore`}
               </h2>
-              {!matched && result.data?.query.expanded && (
+              {missedGenres && (
+                <p>Nothing here is tagged {missedGenres}, so these match the rest of your search.</p>
+              )}
+              {!matched && !missedGenres && result.data?.query.expanded && (
                 <p>Expanded with: {result.data.query.expanded}</p>
               )}
               {!result.isPending &&

@@ -51,6 +51,20 @@ def has_debug_value(key: str, expected):
     return check
 
 
+def no_exact_match(expected_genres):
+    """Genres the API says it dropped to find anything; None for an exact search."""
+
+    def check(data: dict):
+        actual = (data.get("no_exact_match") or {}).get("genres")
+        return actual == expected_genres, f"no_exact_match expected {expected_genres}, got {actual}"
+
+    return check
+
+
+def no_results(data: dict):
+    return not titles(data), f"no results expected, got {titles(data)}"
+
+
 def title_absent(title: str):
     def check(data: dict):
         result_titles = titles(data)
@@ -459,6 +473,30 @@ CASES = [
             ("ghost romance", ["Hotel del Luna", "Oh My Ghost", "The Master's Sun"]),
         ]
     ],
+    # Genre words that match nothing fall back to the closest dramas, labelled (issue #4, item 1)
+    SearchCase(
+        name="actor + genre with no exact match shows the actor's dramas",
+        params={"title": "Song Joong Ki thriller", "top_n": 8, "debug": True},
+        checks=[no_exact_match(["Thriller"]), title_in_top("Vincenzo", 3)],
+    ),
+    SearchCase(
+        name="actor + genre with exact matches is not loosened",
+        params={"title": "Song Joong Ki romance", "top_n": 8, "debug": True},
+        checks=[no_exact_match(None), title_in_top("Descendants of the Sun", 3), title_absent("Vincenzo")],
+    ),
+    SearchCase(
+        name="a year filter stays strict when genre words are dropped",
+        params={"title": "Song Joong Ki thriller", "year": 2021, "top_n": 8, "debug": True},
+        checks=[
+            no_exact_match(["Thriller"]),
+            lambda data: (titles(data) == ["Vincenzo"], f"only Vincenzo aired in 2021, got {titles(data)}"),
+        ],
+    ),
+    SearchCase(
+        name="a genre filter the visitor chose is never dropped",
+        params={"title": "Song Joong Ki", "genre": "Thriller", "top_n": 8, "debug": True},
+        checks=[no_exact_match(None), no_results],
+    ),
     SearchCase(
         name="bored vague query uses quality fallback",
         params={"title": "i am bored what should i watch", "top_n": 8, "debug": True},

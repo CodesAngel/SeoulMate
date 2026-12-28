@@ -56,6 +56,8 @@ const recommendationSchema = z.object({
   matched_drama: dramaSchema
     .extend({ match_type: z.enum(["exact", "alias", "close", "loose"]).optional() })
     .optional(),
+  // Set when the genre words matched nothing and the API returned the closest dramas.
+  no_exact_match: z.object({ genres: z.array(z.string()) }).optional(),
   search_id: z.string().optional(),
 }).passthrough();
 const watchStatusSchema = z.enum(["planned", "watching", "completed", "paused", "dropped"]);
