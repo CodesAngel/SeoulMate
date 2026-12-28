@@ -244,6 +244,12 @@ query_analyzer = QueryAnalyzer()
 query_analyzer.set_known_actors(
     member for m in metadata for member in str(m.get("Cast", "") or "").split(",")
 )
+CAST_CREDITS = Counter(
+    member.strip()
+    for m in metadata
+    for member in str(m.get("Cast", "") or "").split(",")
+    if member.strip()
+)
 analytics_tracker = get_tracker()
 print("✓ Query analyzer and analytics tracker initialized.")
 
@@ -541,6 +547,7 @@ def build_canonical_title_map(dramas, aliases):
 
 CANONICAL_EXACT_TITLES, CANONICAL_TITLE_MAP = build_canonical_title_map(metadata, TITLE_ALIASES)
 CANONICAL_LOWER_TITLES = {m["Title"].lower(): m["Title"] for m in metadata}
+query_analyzer.set_stage_names(CAST_CREDITS, [*CANONICAL_LOWER_TITLES, *TITLE_ALIASES])
 
 
 def _watchers(drama) -> float:
@@ -1123,15 +1130,59 @@ def closest_to_limit(candidates, distance, size=40):
     return [d for d in ranked if distance(d) <= cutoff]
 
 
+# An underrated drama: rated well, seen by fewer people than most well-known ones
+# (half the catalog has over 10,000 watchers, a quarter over 28,000).
+UNDERRATED_MIN_RATING = 8.0
+UNDERRATED_MAX_WATCHERS = 30_000
+LATER_SEASON_RE = re.compile(r"\b(?:season|part)\s*(?:[2-9]|\d\d)|\b[2-9]$", re.I)
+
+
+def drama_rating(drama) -> float:
+    try:
+        return float(drama.get("rating_value") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def is_underrated(drama):
+    title = str(drama.get("Title", ""))
+    # "Mouse: The Predator" is an extra edition of Mouse.
+    extra_edition = ":" in title and title.split(":")[0].strip().lower() in CANONICAL_LOWER_TITLES
+    return (
+        drama_rating(drama) >= UNDERRATED_MIN_RATING
+        and _watchers(drama) < UNDERRATED_MAX_WATCHERS
+        # A later season is watched less than the first, not less known.
+        and not LATER_SEASON_RE.search(title)
+        and not extra_edition
+        and not is_special_or_meta_title(drama)
+    )
+
+
+def is_upcoming(drama):
+    """Starts after today, or has no air date in the catalog yet."""
+    return not drama_aired_years(drama) or drama_start_date(drama) > datetime.now().toordinal()
+
+
+def limit_checks(limits, network_titles=frozenset()):
+    """Limit name -> whether a drama meets it, for the limits a search names."""
+    checks = {
+        "years": lambda r: limits.year_distance(drama_aired_years(r)) == 0,
+        "episodes": lambda r: limits.episode_distance(drama_episodes(r)) == 0,
+        "rating": lambda r: limits.rating_fits(drama_rating(r)),
+        "networks": lambda r: limits.network_fits(r.get("Network")) or r["Title"] in network_titles,
+        "underrated": is_underrated,
+        "upcoming": is_upcoming,
+    }
+    return {name: checks[name] for name in limits.labels}
+
+
 def fallback_plan(genres, limits, has_actors):
     """What to leave out of a search that matched nothing, least important first.
 
     Next to an actor the genre goes first ("Song Joong Ki thriller 2021" -> Vincenzo);
     otherwise the genre is the topic, so the year and episode count go before it.
     """
-    limit_parts = [
-        part for part, named in (("years", limits.years), ("episodes", limits.episodes)) if named
-    ]
+    limit_parts = list(limits.labels)
     genre_part = ["genres"] if genres else []
     parts = genre_part + limit_parts if has_actors else limit_parts + genre_part
     plan = [{part} for part in parts]
@@ -1801,6 +1852,8 @@ def catalog_people_named(actors):
         )
         if name is None and actor in ACTOR_ALIASES and " " not in actor:
             name = actor  # one-word stage names (IU) are not in known_actors
+        if name is None and actor in CAST_CREDITS:
+            name = actor
         if name and name not in found:
             found.append(name)
     return found
@@ -1818,6 +1871,14 @@ def actor_cast_position(drama, actor):
         if actor_name_key(member) in names:
             return position
     return None
+
+
+def plays_in(drama, actor):
+    """Whether the actor is in the cast. Part of a longer name only counts when the name
+    has more than one word: "Rain" is not in "Lorraine"."""
+    if actor_cast_position(drama, actor) is not None:
+        return True
+    return " " in actor and actor.lower() in str(drama.get("Cast", "")).lower()
 
 
 def ranked_actor_titles(actor, dramas):
@@ -1919,7 +1980,7 @@ def recommend(
     user_id=None,  # NEW: For analytics tracking
     session_id=None,  # NEW: For session tracking
     personalize=False,  # Only for a signed-in user's own account (set by the endpoint)
-    leave_out=frozenset(),  # Second try: "genres", "years", "episodes" the query named but nothing matched
+    leave_out=frozenset(),  # Second try: "genres" or limits the query named but nothing matched
 ):
     """
     Stage-based pipeline with Phase 1 enhancements:
@@ -2031,7 +2092,15 @@ def recommend(
     # A trope query only becomes a title search when it is exactly a drama's title
     # ("Hidden Identity"); fuzzy guesses like "secret relationship" -> "Secret
     # Relationships" or "reincarnation" -> "Reincarnation Love" lose to the trope.
-    trope_overrides_title = bool(matched_tropes) and title.strip().lower() not in CANONICAL_LOWER_TITLES
+    # A misspelled longer title keeps its drama: "my roomate is a gumiho".
+    trope_overrides_title = (
+        bool(matched_tropes)
+        and title.strip().lower() not in CANONICAL_LOWER_TITLES
+        and not (
+            len(set(re.findall(r"[a-z0-9]+", title.lower())) - trope_words) >= 2
+            and resolve_spelling_typo(title)[0]
+        )
+    )
 
     # Any other MyDramaList tag named in the query ("single mother", "serial killing")
     matched_tags = (
@@ -2070,6 +2139,12 @@ def recommend(
     filtered_metadata = metadata.copy()
     query_genre_filter = []  # genres read from the query that filtered the candidates
 
+    # Networks, ratings, years... named in the query. A year filter the visitor set wins over
+    # the query's.
+    limits = parse_query_limits(title, TITLE_YEARS)
+    if year and limits.years:
+        limits = replace(limits, years=())
+
     # Check for exact title match FIRST - skip filtering if exact match exists
     exact_title_match, title_match_source = (
         (None, None) if trope_overrides_title else resolve_title(title, metadata, fuzzy_threshold=95)
@@ -2087,6 +2162,12 @@ def recommend(
         # Skip to search with exact match prioritized
     else:
         # Apply detected genres as filters if no explicit genre filter provided
+        if limits.only_limits or any(
+            " " not in actor and actor not in ACTOR_ALIASES for actor in entities.get("actors") or []
+        ):
+            # "tvN dramas", "Rain dramas": here "dramas" means any show, not the Drama genre.
+            # Not for ACTOR_ALIASES and full names yet: it lowers real-world Hit@1.
+            entities["genres"] = [g for g in entities.get("genres") or [] if g != "Drama"]
         detected_genres = ranking_genres(entities.get("genres", []), matched_tags, matched_tropes)
         detected_actors = entities.get("actors", [])
         detected_themes = entities.get("themes", [])
@@ -2132,37 +2213,26 @@ def recommend(
         filtered_metadata = [
             r
             for r in filtered_metadata
-            if any(
-                actor.lower() in str(r.get("Cast", "")).lower()
-                or actor_cast_position(r, actor) is not None
-                for actor in detected_actors
-            )
+            if any(plays_in(r, actor) for actor in detected_actors)
         ]
         print(
             f"🎬 Actor filtering applied: {len(filtered_metadata)} dramas with actors {detected_actors}"
         )
 
-    # Years and episode counts named in the query. A year filter the visitor set wins over
-    # the query's; a title ("Reply 1988") or "like X" search names a drama, not a limit.
-    limits = (
-        QueryLimits()
-        if title_resolution_match or is_similar_query
-        else parse_query_limits(title, TITLE_YEARS)
-    )
-    if year and limits.years:
-        limits = replace(limits, years=())
-    if limits.years and "years" not in leave_out:
-        filtered_metadata = [
-            r for r in filtered_metadata if limits.year_distance(drama_aired_years(r)) == 0
-        ]
-    if limits.episodes and "episodes" not in leave_out:
-        filtered_metadata = [
-            r for r in filtered_metadata if limits.episode_distance(drama_episodes(r)) == 0
-        ]
+    # A title ("Reply 1988") or "like X" search names a drama, not a limit.
+    if title_resolution_match or is_similar_query:
+        limits = QueryLimits()
+    # Netflix shows many dramas the catalog lists under their Korean network.
+    network_titles = {
+        canonical_title(pick)
+        for pick in QUERY_COMBO_PRIORS.get("netflix drama", [])
+        if "Netflix" in limits.networks
+    }
+    for name, fits in limit_checks(limits, network_titles).items():
+        if name not in leave_out:
+            filtered_metadata = [r for r in filtered_metadata if fits(r)]
     if limits:
-        debug_info["query_limits"] = [
-            label for label in (limits.years and limits.years_label, limits.episodes_label) if label
-        ]
+        debug_info["query_limits"] = list(limits.labels.values())
 
     # Apply all filters to create a subset
     if genre:
@@ -2299,6 +2369,11 @@ def recommend(
                     "genres": sorted(query_genre_filter) if "genres" in parts else [],
                     "years": limits.years_label if "years" in parts else None,
                     "episodes": limits.episodes_label if "episodes" in parts else None,
+                    "other": [
+                        label
+                        for name, label in limits.labels.items()
+                        if name in parts and name not in {"years", "episodes"}
+                    ],
                 }
                 return closest
 
@@ -2310,6 +2385,8 @@ def recommend(
         filtered_metadata = closest_to_limit(
             filtered_metadata, lambda r: limits.episode_distance(drama_episodes(r))
         )
+    if "rating" in leave_out:
+        filtered_metadata = closest_to_limit(filtered_metadata, lambda r: -drama_rating(r))
 
     # If no results after filtering, return empty
     if not filtered_metadata:
@@ -2791,13 +2868,7 @@ def recommend(
             )
             if not candidate:
                 continue
-            cast_text = str(candidate.get("Cast", "")).lower()
-            actor_match_count = sum(
-                1
-                for actor in detected_actors
-                if actor.lower() in cast_text
-                or actor_cast_position(candidate, actor) is not None
-            )
+            actor_match_count = sum(plays_in(candidate, actor) for actor in detected_actors)
             if actor_match_count:
                 combined_scores[result_title] = score * (1.25 + 0.2 * actor_match_count)
 
@@ -2927,7 +2998,10 @@ def recommend(
             if category in {"release_year", "episode_count"}
             for pick in prior_titles
         ]
-        picks += [d["Title"] for d in sorted(filtered_metadata, key=_watchers, reverse=True)[:40]]
+        # Few viewers is the point of "underrated", so there the rating decides, as it
+        # does when no drama is rated as high as asked.
+        order = drama_rating if limits.underrated or "rating" in leave_out else _watchers
+        picks += [d["Title"] for d in sorted(filtered_metadata, key=order, reverse=True)[:40]]
         add_prior_title_boosts(
             combined_scores,
             filtered_metadata,
@@ -3164,7 +3238,7 @@ def recommend(
     top_results = [dict(result) for result in filtered[:pool_size]]
 
     query_alias = title.lower().strip()
-    canonical_alias_title = TITLE_ALIASES.get(query_alias)
+    canonical_alias_title = None if trope_overrides_title else TITLE_ALIASES.get(query_alias)
     if canonical_alias_title:
         aliased_results = []
         for result in top_results:

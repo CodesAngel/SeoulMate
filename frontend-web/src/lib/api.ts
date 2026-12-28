@@ -62,6 +62,7 @@ const recommendationSchema = z.object({
       genres: z.array(z.string()),
       years: z.string().nullish(),
       episodes: z.string().nullish(),
+      other: z.array(z.string()).optional(),
     })
     .optional(),
   search_id: z.string().optional(),

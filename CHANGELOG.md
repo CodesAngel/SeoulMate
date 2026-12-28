@@ -4,6 +4,13 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Topics, people and limits are no longer read as title words (issue #4, item 4)
+- **People:** one-word stage names from the cast lists are recognised ("Rain", "Rain dramas", "actor Key"), and "D.O.", "Rowoon", "Seohyun" and "Yoona" find the name they are credited under. These names are also everyday words, so they only count when the search is about nothing else ("love in the rain" is not), and a drama's own title wins. A one-word name must match a whole cast entry.
+- **Topics:** "gumiho" shows the nine-tailed fox dramas (Tale of the Nine-Tailed first) instead of dramas like My Girlfriend Is a Gumiho. "BL drama" and "male lead dies" are topics too. A misspelled full title still wins over the topic in it ("my roomate is a gumiho").
+- **Limits:** "rated above 9", "tvN dramas" (and other networks), "underrated"/"hidden gem" (rated 8 or more with under 30,000 watchers) and "upcoming" are followed like years and episode counts (`backend/query_limits.py`). When nothing fits ("rated above 9.5"), the closest are shown under "No exact matches"; `no_exact_match` has a new `other` list for these.
+- "tvN dramas" and "2024 dramas" no longer leave out dramas without the "Drama" genre, such as What's Wrong with Secretary Kim.
+- Real-world Recall@10 0.902 → 0.921, held-out topic P@5 70.0% → 72.4% and R@10 32.4% → 33.6% (all from its one LGBTQ+ search, which "BL" now covers). No score dropped. 15 new regression cases (91) and 27 parser tests.
+
 ### Posters no longer load from top to bottom
 - On a slow connection a poster was drawn line by line. Every poster on the site now shows a moving shimmer until the whole image has arrived, then fades in.
 

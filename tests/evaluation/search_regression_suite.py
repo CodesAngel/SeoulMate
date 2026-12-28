@@ -15,6 +15,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Callable
 
 import requests
@@ -101,6 +102,32 @@ def all_in_genre(genre: str):
         return bool(genres(data)) and all(genre in g for g in genres(data)), f"all {genre}, got {genres(data)}"
 
     return check
+
+
+def all_rated_above(low: float):
+    def check(data: dict):
+        ratings = [float(item.get("rating_value") or 0) for item in data.get("recommendations", [])]
+        return bool(ratings) and min(ratings) > low, f"all rated above {low}, got {ratings}"
+
+    return check
+
+
+def all_on_network(network: str):
+    def check(data: dict):
+        found = [str(item.get("Network", "")) for item in data.get("recommendations", [])]
+        return bool(found) and all(network in name for name in found), f"all on {network}, got {found}"
+
+    return check
+
+
+def none_aired(data: dict):
+    today = date.today()
+    off = []
+    for item in data.get("recommendations", []):
+        start = re.match(r"[A-Z][a-z]{2} \d{1,2}, \d{4}", str(item.get("Release Years", "")))
+        if start and datetime.strptime(start.group(0), "%b %d, %Y").date() <= today:
+            off.append(item.get("Title"))
+    return bool(titles(data)) and not off, f"nothing already aired, off={off}"
 
 
 def no_results(data: dict):
@@ -538,6 +565,44 @@ CASES = [
         name="a genre filter the visitor chose is never dropped",
         params={"title": "Song Joong Ki", "genre": "Thriller", "top_n": 8, "debug": True},
         checks=[no_exact_match(None), no_results],
+    ),
+    # Words that are a topic, a person or a limit, not part of a title (issue #4, item 4)
+    *[
+        SearchCase(
+            name=f"not read as title words: {query!r}",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("resolved_title", None), no_exact_match(None), *checks],
+        )
+        for query, checks in [
+            ("gumiho", [title_in_top("Tale of the Nine-Tailed", 3), title_in_top("My Girlfriend Is a Gumiho", 3)]),
+            ("Rain", [title_in_top("Full House", 3), title_absent("Something in the Rain"), title_absent("Love Rain")]),
+            ("Rain dramas", [title_in_top("Ghost Doctor", 3), title_absent("Something in the Rain")]),
+            ("D.O.", [title_in_top("100 Days My Prince", 1), title_absent("D.P."), title_absent("D-Day")]),
+            ("dramas rated above 9", [all_rated_above(9), title_absent("Room No. 9")]),
+            ("underrated hidden gem", [all_rated_above(7.9), title_absent("Hidden Identity"), title_absent("Secret Garden")]),
+            ("tvN dramas", [all_on_network("tvN"), title_in_top("Crash Landing on You", 5)]),
+            ("tvN romance", [all_on_network("tvN"), all_in_genre("Romance")]),
+            ("BL drama", [title_in_top("Semantic Error", 1), title_absent("The King of Dramas")]),
+            ("upcoming dramas", [none_aired, title_absent("Dramaworld")]),
+            ("dramas where the male lead dies", [title_in_top("Mr. Sunshine", 3), title_absent("The King of Dramas")]),
+        ]
+    ],
+    *[
+        SearchCase(
+            name=f"title with a topic or name word {query!r} stays a title",
+            params={"title": query, "top_n": 8, "debug": True},
+            checks=[has_debug_value("resolved_title", expected)],
+        )
+        for query, expected in [
+            ("my girlfriend is a gumiho", "My Girlfriend Is a Gumiho"),
+            ("my roomate is a gumiho", "My Roommate Is a Gumiho"),
+            ("something in the rain", "Something in the Rain"),
+        ]
+    ],
+    SearchCase(
+        name="a rating nothing reaches shows the best rated, labelled",
+        params={"title": "dramas rated above 9.5", "top_n": 8, "debug": True},
+        checks=[closest_for(other=["rated above 9.5"]), title_in_top("When Life Gives You Tangerines", 1)],
     ),
     # Years, decades and episode counts in the search are limits (issue #4, items 3 and 11)
     *[

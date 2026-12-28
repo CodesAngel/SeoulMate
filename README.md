@@ -123,9 +123,9 @@ On a **held-out set** of 52 searches that no ranking rule was tuned on (expected
 
 | Held-out | P@5 | R@10 | Hit@1 |
 | --- | ---: | ---: | ---: |
-| Topics (42) | 70.0% | 32.4% | 73.8% |
+| Topics (42) | 72.4% | 33.6% | 76.2% |
 | Actors (10) | 92.0% | 96.9% | 100% |
-| All (52) | 74.2% | 44.8% | 78.8% |
+| All (52) | 76.2% | 45.7% | 80.8% |
 
 Trope searches reach P@5 64.4% and R@10 75.0%; similar-drama recommendations P@5 36.0% and R@10 49.2%. Ranking changes are tuned on a separate 50-search dev set, never on the held-out set.
 
