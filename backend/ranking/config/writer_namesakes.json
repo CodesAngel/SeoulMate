@@ -1,0 +1,61 @@
+{
+ "_comment": "People who share a name, from the person links on the saved MyDramaList pages. Written by scripts/find_namesakes.py. left_out: dramas of a much less known namesake. after: dramas of one about as well known, listed after the first person's.",
+ "Jung Yoo Kyung": {
+  "after": [
+   "Oh! My Assistant"
+  ]
+ },
+ "Kim Eun Hee": {
+  "after": [
+   "A Bona Fide Killer",
+   "Ghost Doctor",
+   "Live Up to Your Name",
+   "My Fair Lady",
+   "Prime Minister and I",
+   "Queen's Classroom",
+   "Summer Scent",
+   "Sweet 18",
+   "The Golden Spoon",
+   "The Snow Queen",
+   "When It's at Night",
+   "Winter Sonata"
+  ]
+ },
+ "Kim Ki Ho": {
+  "left_out": [
+   "Fashion King"
+  ]
+ },
+ "Kim Mi Suk": {
+  "after": [
+   "Kim Soo Ro"
+  ]
+ },
+ "Kim Min Seok": {
+  "after": [
+   "The Lover"
+  ]
+ },
+ "Kim Sae Bom": {
+  "after": [
+   "Love Alarm"
+  ]
+ },
+ "Lee Yoon Jung": {
+  "left_out": [
+   "SF8: Joan's Galaxy"
+  ]
+ },
+ "Park Eun Young": {
+  "after": [
+   "I Have Not Done My Best Yet",
+   "The Third Charm",
+   "Vivid Romance"
+  ]
+ },
+ "Park Hye Ryun": {
+  "left_out": [
+   "Gangnam Scandal"
+  ]
+ }
+}

@@ -134,6 +134,17 @@ def none_still_airing(data: dict):
     return bool(titles(data)) and not off, f"all have ended, off={off}"
 
 
+def writers_are(*names):
+    def check(data: dict):
+        off = [
+            item.get("Title") for item in data.get("recommendations", [])
+            if not set(names) & {w.strip() for w in str(item.get("screenwriters", "")).split(",")}
+        ]
+        return bool(titles(data)) and not off, f"all written by {names}, off={off}"
+
+    return check
+
+
 def none_aired(data: dict):
     today = date.today()
     off = []
@@ -850,6 +861,21 @@ CASES = [
             ("completed romance dramas", [all_in_genre("Romance"), none_still_airing]),
             ("time travel romance 2022", [all_aired_in(2022, 2022), title_in_top("Again My Life", 4)]),
             ("revenge thriller 2023", [all_aired_in(2023, 2023), all_in_genre("Thriller")]),
+        ]
+    ],
+    # Searches by writer
+    *[
+        SearchCase(name=f"writer {query!r}", params={"title": query, "top_n": 4, "debug": True}, checks=checks)
+        for query, checks in [
+            ("dramas by Kim Eun Sook", [writers_are("Kim Eun Sook"), title_in_top("Guardian: The Lonely and Great God", 1)]),
+            ("Kim Eun Sook romance", [writers_are("Kim Eun Sook"), all_in_genre("Romance")]),
+            ("who wrote Signal", [writers_are("Kim Eun Hee"), title_absent("Ghost Doctor"), title_in_top("Kingdom", 4)]),
+            ("same writer as My Mister", [writers_are("Park Hae Young"), title_in_top("My Liberation Notes", 4)]),
+            ("Hong sisters", [writers_are("Hong Jeong Eun", "Hong Mi Ran"), title_in_top("Hotel del Luna", 4)]),
+            ("Park Ji Eun dramas", [writers_are("Park Ji Eun"), title_in_top("Crash Landing on You", 1)]),
+            ("김은숙 작가 드라마", [writers_are("Kim Eun Sook")]),
+            ("dramas by Lee Min Ho", [has_debug_value("writers", []), title_in_top("The Heirs", 4)]),
+            ("romance with a writer", [has_debug_value("writers", []), all_in_genre("Romance")]),
         ]
     ],
     SearchCase(

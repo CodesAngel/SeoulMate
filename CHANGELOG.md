@@ -4,6 +4,13 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Search by writer
+- "dramas by Kim Eun Sook", "written by ...", "writer of Goblin", "who wrote Signal", "same writer as My Mister", "Hong sisters" and "김은숙 작가" list that writer's dramas, most watched first. A genre, topic or year next to the name counts too ("Kim Eun Sook revenge": The Glory first; "Kim Eun Hee 2023": Revenant).
+- **Shared names:** "Kim Eun Hee" is two people. The one who wrote Signal and Kingdom is no longer mixed with the one who wrote Winter Sonata and Ghost Doctor, in this search and in "same writer" matching. `scripts/find_namesakes.py` now writes `writer_namesakes.json` as well (9 names).
+- A name that is better known as an actor's stays an actor search unless the search says "writer" ("Kim Ji Soo"). "Park Ji Eun" is the writer of Crash Landing on You, not the actor with one credit. "dramas by" now works for directors with another word in the search too.
+- The API returns the names in `analysis.writers`.
+- All scores unchanged. 9 new regression cases (174), 16 audit searches (224; the first run got 13 of the 16 right) and 13 unit tests.
+
 ### Same writer, webtoon origins and the search follow-ups (issue #4, items 17 and 18)
 - **Same writer (17):** "dramas like My Mister" now includes My Liberation Notes. The dataset lists writers for 1,559 of 2,160 dramas, but they never reached the search; `backend/catalog_facts.py` attaches them. Up to two dramas by the same writer get a place in the first eight. A bigger bonus alone was tried and lowered similar-drama P@5 (36% to 29%). The API's `screenwriters` filter, which could never match, works too. Other seasons still come first, as the franchise test asks.
 - **Origins (18):** "webtoon based drama", "thriller based on a webtoon", "web novel adaptation" and "based on a true story" show only those, and "not based on a webtoon" leaves them out. Origins come from the tags and from the note in the description, which finds 224 webtoon dramas instead of 130. "GL" works like "BL".

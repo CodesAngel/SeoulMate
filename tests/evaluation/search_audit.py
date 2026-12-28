@@ -34,6 +34,7 @@ C = lambda *n: ("cast " + str(n), lambda R, x: all(set(n) & set(cast(d)) for d i
 NW = lambda n: ("on " + n, lambda R, x: all(n.lower() in str(d["Network"]).lower() for d in R))
 RT = lambda v: (f"rated>={v}", lambda R, x: all(float(d["rating_value"] or 0) >= v for d in R))
 DR = lambda n: ("directed " + n, lambda R, x: all(n in d["Director"] for d in R))
+WR = lambda n: ("written " + n, lambda R, x: all(n in str(d.get("screenwriters")) for d in R))
 IN = lambda *t, k=5: (f"top{k} has {t}", lambda R, x: all(any(i == d["Title"] for d in R[:k]) for i in t))
 ANY = lambda *t, k=5: (f"top{k} any {t}", lambda R, x: any(d["Title"] in t for d in R[:k]))
 OUT = lambda *t: (f"without {t}", lambda R, x: not {d["Title"] for d in R} & set(t))
@@ -261,6 +262,22 @@ A = [
     (17, "dramas like Another Miss Oh", [ANY("My Mister", "My Liberation Notes", k=8)]),
     (17, "similar to The Glory", [ANY("Mr. Sunshine", "The Heirs", "Descendants of the Sun", "Secret Garden", GOB, k=8)]),
     (17, "like Vincenzo", [ANY("Good Manager", "The Fiery Priest", k=8)]),
+    (17, "thrillers by Kim Eun Hee", [WR("Kim Eun Hee"), G("Thriller")]),
+    (17, "Lee Woo Jung comedy", [WR("Lee Woo Jung"), G("Comedy")]),
+    (17, "Kim Eun Sook 2016", [WR("Kim Eun Sook"), Y(2016, 2016)]),
+    (17, "Kim Eun Sook without fantasy", [WR("Kim Eun Sook"), NG("Fantasy")]),
+    (17, "Noh Hee Kyung", [WR("Noh Hee Kyung")]),
+    (17, "written by Park Jae Bum", [WR("Park Jae Bum"), IN("Vincenzo")]),
+    (17, "screenwriter of Crash Landing on You", [WR("Park Ji Eun")]),
+    (17, "other dramas by the writer of The Glory", [WR("Kim Eun Sook")]),
+    (17, "writer Kim Soon Ok", [WR("Kim Soon Ok")]),
+    (17, "who wrote Itaewon Class", [("one writer", lambda R, x: bool(x["analysis"]["writers"]))]),
+    (17, "Kim Eun Sook revenge", [WR("Kim Eun Sook"), IN("The Glory", k=1)]),
+    (17, "drama about a screenwriter", [("no writer", lambda R, x: not x["analysis"]["writers"])]),
+    (17, "drama where she wrote letters", [("no writer", lambda R, x: not x["analysis"]["writers"])]),
+    (17, "dramas by Kim Won Suk", [DR("Kim Won Suk")]),
+    (17, "Kim Tae Hee", [C("Kim Tae Hee")]),
+    (17, "노희경 작가", [WR("Noh Hee Kyung")]),
     (18, "adapted from a webtoon", [OR("webtoon"), EX]),
     (18, "webtoon adaptations with romance", [OR("webtoon"), G("Romance")]),
     (18, "k-dramas made from web novels", [OR("web novel")]),

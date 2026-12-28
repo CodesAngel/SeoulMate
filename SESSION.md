@@ -5,10 +5,9 @@ Last updated 2026-12-28.
 
 ## Start here
 
-1. **Merge pull request #27, then update the Azure server** (steps below). It finishes items 17 and 18 of
-   issue #4 and the search follow-ups. No new packages or migrations. The writers come from
-   `training/faiss_index/dataset.csv`, or `data/final/kdrama_dataset.csv` when that is missing.
-2. Test live: `search_regression_suite.py` should pass 165/165 and `search_audit.py` 208/208.
+1. **Merge the pull request for search by writer, then update the Azure server** (steps below). PR #27 (items 17 and
+   18 of issue #4, and the search follow-ups) is merged but not live either. No new packages or migrations.
+2. Test live: `search_regression_suite.py` should pass 174/174 and `search_audit.py` 224/224.
 3. Tick items 17 and 18 on issue #4. Items 1 to 16 are done, live and ticked.
 
 To update the Azure server after a merge, one at a time:
@@ -47,8 +46,8 @@ run at the same time.
 | 9, 10, 12 to 16 | Done and live (PR #25) |
 
 Known limits of the PR #27 fixes:
-- 601 dramas have no writer in the dataset, so they never count as "same writer".
-- `actor_namesakes.json` is a snapshot: run `scripts/find_namesakes.py` after a catalog release (it needs the
+- 601 dramas have no writer in the dataset, so they never count as "same writer" and a writer search misses them.
+- `actor_namesakes.json` and `writer_namesakes.json` are snapshots: run `scripts/find_namesakes.py` after a catalog release (it needs the
   scraper's saved pages and `lxml`).
 - When a year has too few dramas on a topic, the rest of the list is other dramas of that year.
 - "Reply 1988 but in a hospital" misses Hospital Playlist, which isn't tagged as set in a hospital.
@@ -59,7 +58,7 @@ Known limits of the PR #27 fixes:
   change (PR #18). The hourly usage alert can't be built, because Hobby has no usage data.
 - #16 (hero poster WebP) is parked until the home page is reported or measured slow.
 
-## Scores now (with PR #27)
+## Scores now (with PR #27 and search by writer)
 
 | Metric | Score |
 |---|---:|
@@ -72,9 +71,9 @@ Known limits of the PR #27 fixes:
 | Tropes P@5 / R@10 | 64.4% / 76.0% |
 | Personalization (taste moved up) | 61.5% |
 | Real-world searches | 52/52, Hit@1 98.1% |
-| Regression suite | 165/165 |
-| Search audit (`search_audit.py`) | 208/208; 84% on wordings never tuned for (blind round of 43) |
-| pytest | 221 passed |
+| Regression suite | 174/174 |
+| Search audit (`search_audit.py`) | 224/224; 84% on wordings never tuned for (blind round of 43) |
+| pytest | 234 passed |
 
 Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 
@@ -154,7 +153,7 @@ The "SeoulMate" cloud environment can reach the live API over HTTPS, but not log
 
 ## Next steps (after "Start here")
 
-1. A search by writer ("dramas by Kim Eun Sook"), now that the writers are attached.
+1. Link a writer's name on the site to a page of their dramas, as for actors and directors (`analysis.writers` has the name).
 2. Weakest scores: held-out R@10 (34.5%) and similar dramas (36% / 49%). Both likely need a
    better-trained search model, which is best done on a GPU.
 3. Reranker: only revisit with better training data. Version 2's combinations didn't help.

@@ -1,5 +1,5 @@
 {
- "_comment": "Actors who share a name, from the person links on the saved MyDramaList pages. Written by scripts/find_namesakes.py. left_out: dramas of a much less known namesake. after: dramas of one about as well known, listed after the first person's.",
+ "_comment": "People who share a name, from the person links on the saved MyDramaList pages. Written by scripts/find_namesakes.py. left_out: dramas of a much less known namesake. after: dramas of one about as well known, listed after the first person's.",
  "Cho Yi Hyun": {
   "left_out": [
    "109 Strange Things"

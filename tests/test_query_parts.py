@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
-from query_parts import DirectorFinder, lead_job, plain_twist, seen_title, split_exclusions, twist_splits
+from query_parts import WRITER_CUE, WRITER_OF, DirectorFinder, lead_job, plain_twist, seen_title, split_exclusions, twist_splits
 
 
 @pytest.mark.parametrize(
@@ -69,6 +69,38 @@ def test_plain_twist(twist, words):
 def test_directors(query, found):
     finder = DirectorFinder({"Shin Won Ho", "Kim Won Suk"}, ["Shin Won Ho", "Lee Min Ho"])
     assert finder.find(query, {"dramas"}) == found
+
+
+@pytest.mark.parametrize(
+    "query, found",
+    [
+        ("dramas by kim eun sook", ("Kim Eun Sook", "dramas")),
+        ("romance written by Kim Eun Sook", ("Kim Eun Sook", "romance")),
+        ("screenwriter Kim Eun-Sook", ("Kim Eun Sook", "")),
+        ("Kim Eun Sook 2016", ("Kim Eun Sook", "2016")),
+        ("Kim Eun Sook horror", ("Kim Eun Sook", "horror")),
+        # Far better known for writing than the actor of that name
+        ("Park Ji Eun dramas", ("Park Ji Eun", "dramas")),
+        # Better known for acting, unless the search says "writer"
+        ("Kim Ji Soo", (None, "Kim Ji Soo")),
+        ("dramas by Kim Ji Soo", (None, "dramas by Kim Ji Soo")),
+        ("writer Kim Ji Soo", ("Kim Ji Soo", "")),
+        ("romance with a writer", (None, "romance with a writer")),
+    ],
+)
+def test_writers(query, found):
+    writers = {"Kim Eun Sook": 12, "Park Ji Eun": 6, "Kim Ji Soo": 5}
+    actors = {"Park Ji Eun": 1, "Kim Ji Soo": 10}
+    finder = DirectorFinder(writers, actors, cue=WRITER_CUE, names_stand_alone=True)
+    assert finder.find(query, {"dramas"}) == found
+
+
+@pytest.mark.parametrize(
+    "query, title",
+    [("writer of Goblin", "Goblin"), ("who wrote Signal?", "Signal"), ("same writer as My Mister", "My Mister")],
+)
+def test_writer_of(query, title):
+    assert WRITER_OF.search(query).group("title") == title
 
 
 TITLES = {"goblin": "Goblin", "signal": "Signal", "crash landing on you": "Crash Landing on You"}

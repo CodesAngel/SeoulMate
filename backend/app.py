@@ -37,9 +37,13 @@ from query_limits import FILLER, QueryLimits, parse_query_limits
 from query_parts import (
     ALL_OF,
     DIRECTOR_OF,
+    WRITER_CUE,
+    WRITER_NICKNAMES,
+    WRITER_OF,
     MOOD_GROUPS,
     MOODS,
     SERIES,
+    DIRECTOR_CUE,
     DirectorFinder,
     lead_job,
     plain_twist,
@@ -1669,8 +1673,8 @@ def compare_length(twist, seed):
 
 
 DIRECTORS = DirectorFinder(
-    {name.strip() for m in metadata for name in str(m.get("Director", "") or "").split(",") if name.strip()},
-    [*CAST_CREDITS, *ACTOR_ALIASES],
+    Counter(name for m in metadata for name in split_names(m.get("Director"))),
+    CAST_CREDITS + Counter(list(ACTOR_ALIASES)),
 )
 
 
@@ -1681,6 +1685,7 @@ KOREAN = KoreanSearch(
         name.strip() for m in metadata for name in str(m.get("Director", "") or "").split(",") if name.strip()
     ),
     _watchers,
+    Counter(name for m in metadata for name in split_names(m.get("screenwriters"))),
 )
 
 
@@ -1695,6 +1700,42 @@ def director_of(query: str):
 
 def directed_by(drama, name):
     return name in [person.strip() for person in str(drama.get("Director", "") or "").split(",")]
+
+
+WRITER_CREDITS = Counter(name for m in metadata for name in split_names(m.get("screenwriters")))
+DIRECTOR_CREDITS = Counter(name for m in metadata for name in split_names(m.get("Director")))
+WRITERS = DirectorFinder(WRITER_CREDITS, CAST_CREDITS, cue=WRITER_CUE, names_stand_alone=True)
+
+
+def find_writers(query: str, director=None):
+    """(writer_ids, rest of the query) for "dramas by Kim Eun Sook", "writer of Goblin" or
+    "Hong sisters"; ((), query) when the search names no writer, or `director` fits better."""
+    asked = WRITER_OF.search(query)
+    title = exact_title(asked.group("title")) if asked else None
+    if title:
+        return tuple(sorted(SIM_WRITERS.get(title, ()))), ""
+    if exact_title(query):
+        return (), query
+    for nickname, names in WRITER_NICKNAMES.items():
+        if re.search(nickname, query, re.I):
+            rest = re.sub(WRITER_CUE, " ", re.sub(nickname, " ", query.lower()))
+            return names, " ".join(w for w in rest.split() if w not in {"by", "from", "of"})
+    name, rest = WRITERS.find(query, FILLER)
+    if not name:
+        return (), query
+    if director and not re.search(WRITER_CUE, query, re.I):
+        # Names are compared by sound: Kim Won Suk directs, Kim Won Seok writes. The one
+        # spelled as typed, then the one with more dramas.
+        spelled = [actor_name_key(person) in actor_name_key(query) for person in (director, name)]
+        if spelled[0] > spelled[1] or (
+            spelled[0] == spelled[1] and DIRECTOR_CREDITS[director] >= WRITER_CREDITS[name]
+        ):
+            return (), query
+    return (name,), rest
+
+
+def written_by(drama, writers) -> bool:
+    return bool(SIM_WRITERS.get(drama["Title"], set()) & set(writers))
 
 
 PERSONALIZATION_POOL_FACTOR = 2
@@ -1755,7 +1796,20 @@ SIM_SEMANTIC_WEIGHT = 1.0
 SIM_POPULARITY_WEIGHT = 1.5
 SIM_RATING_WEIGHT = 0.1
 SIM_WRITER_WEIGHT = 0.25
-SIM_WRITERS = {m["Title"]: set(split_names(m.get("screenwriters"))) for m in metadata}
+WRITER_NAMESAKES = load_ranking_config("writer_namesakes.json")
+
+
+def writer_ids(drama) -> set:
+    """The drama's writers, with a mark on the less known of two who share a name: Kim Eun
+    Hee wrote Signal, "Kim Eun Hee#2" Winter Sonata (see scripts/find_namesakes.py)."""
+    ids = set()
+    for name in split_names(drama.get("screenwriters")):
+        other = WRITER_NAMESAKES.get(name, {})
+        ids.add(f"{name}#2" if drama["Title"] in [*other.get("left_out", ()), *other.get("after", ())] else name)
+    return ids
+
+
+SIM_WRITERS = {m["Title"]: writer_ids(m) for m in metadata}
 
 
 def rating_lift(drama):
@@ -2369,6 +2423,12 @@ def recommend(
         named_director = director_of(title)
         if named_director:
             topic = ""
+    named_writers = ()
+    if not extracted_similar_to and not re.search(DIRECTOR_CUE, title, re.I):
+        named_writers, rest = find_writers(title, named_director)
+        if named_writers:
+            named_director, topic = None, rest
+    named_maker = named_director or named_writers
     topic = twist or topic
     exclusions = None
     wanted, excluded_phrases = split_exclusions(topic)
@@ -2499,6 +2559,7 @@ def recommend(
     debug_info["excluded_genres"] = excluded_genres
     debug_info["excluded_themes"] = [phrase for phrase, _ in excluded_phrases] if exclusions else []
     debug_info["director"] = named_director
+    debug_info["writers"] = list(named_writers)
     debug_info["twist"] = twist
     debug_info["excluded_emotions"] = excluded_emotions
 
@@ -2530,10 +2591,10 @@ def recommend(
     # Check for exact title match FIRST - skip filtering if exact match exists
     exact_title_match, title_match_source = (
         (None, None)
-        if trope_overrides_title or exclusions or named_director
+        if trope_overrides_title or exclusions or named_maker
         else resolve_title(title, metadata, fuzzy_threshold=95)
     )
-    if not exact_title_match and not (exclusions or named_director) and not trope_overrides_title and not entities.get("actors"):
+    if not exact_title_match and not (exclusions or named_maker) and not trope_overrides_title and not entities.get("actors"):
         exact_title_match, title_match_source = resolve_spelling_typo(title)
     title_resolution_match = exact_title_match
     if title_resolution_match:
@@ -2546,7 +2607,7 @@ def recommend(
         # Skip to search with exact match prioritized
     else:
         # Apply detected genres as filters if no explicit genre filter provided
-        if limits.only_limits or named_director or exclusions or entities.get("actors"):
+        if limits.only_limits or named_maker or exclusions or entities.get("actors"):
             # "tvN dramas", "IU drama": here "drama" means any show, not the Drama genre.
             entities["genres"] = [g for g in entities.get("genres") or [] if g != "Drama"]
         detected_genres = ranking_genres(entities.get("genres", []), matched_tags, matched_tropes)
@@ -2700,6 +2761,8 @@ def recommend(
         filtered_metadata = [r for r in filtered_metadata if not has_excluded(r, exclusions)]
     if named_director:
         filtered_metadata = [r for r in filtered_metadata if directed_by(r, named_director)]
+    if named_writers:
+        filtered_metadata = [r for r in filtered_metadata if written_by(r, named_writers)]
     if twist and "twist" not in leave_out:
         seed = next(m for m in metadata if m["Title"] == similar_to)
         length_fits = compare_length(twist, seed)
@@ -2747,7 +2810,7 @@ def recommend(
     # dramas is a Thriller. Search again without that part of the query and say so.
     # Filters the visitor set and things they excluded stay strict.
     if not filtered_metadata and not leave_out:
-        plan = fallback_plan(query_genre_filter, limits, bool(detected_actors or named_director))
+        plan = fallback_plan(query_genre_filter, limits, bool(detected_actors or named_maker))
         if twist:
             plan = [{"twist"}, {"twist", *limits.labels}]
         for parts in plan:
@@ -3381,7 +3444,7 @@ def recommend(
     # after the curated picks for that year or length ("2024 drama").
     # The same goes for what is left after leaving things out ("romance without amnesia").
     only_exclusions = bool(exclusions) and set(re.findall(r"[a-z]+", topic)) <= FILLER
-    if limits.only_limits or named_director or only_exclusions or (
+    if limits.only_limits or named_maker or only_exclusions or (
         limits
         and genre_filter_active
         and not (matched_tags or matched_tropes or detected_actors)
@@ -3525,7 +3588,10 @@ def recommend(
             lambda d, options=SAME_WORLD.get(g, (g,)): any(drama_matches_detected_genre(d, o) for o in options)
             for g in genres_named
         ]
-    elif limits and topic_titles:
+    elif named_maker and genres_named and not topic_titles:
+        required += [lambda d, g=g: drama_matches_detected_genre(d, g) for g in genres_named]
+    elif (limits or named_maker) and topic_titles:
+        # "Kim Eun Sook revenge": The Glory before her romances
         required.append(lambda d: d["Title"] in topic_titles)
         required += [lambda d, g=g: drama_matches_detected_genre(d, g) for g in genres_named]
     elif genres_named & MIXERS and genres_named & SUBJECT_GENRES and genres_named <= MIXERS | SUBJECT_GENRES and not matched_tags:
@@ -3570,7 +3636,7 @@ def recommend(
             complete.sort(key=lambda d: (pick_score(d), genres_met(d), _watchers(d)), reverse=True)
         chosen = {d["Title"] for d in complete}
         filtered = complete + [d for d in filtered if d["Title"] not in chosen]
-        if limits and topic_titles and not lead_jobs:
+        if (limits or named_maker) and topic_titles and not lead_jobs:
             # Few dramas of one year are both about time travel and a romance: time travel
             # without the romance comes next, not any romance of that year.
             also = [d for d in filtered_metadata if d["Title"] in topic_titles and d["Title"] not in chosen]
@@ -3962,6 +4028,7 @@ def recommend(
             # Catalog people named in the query; the site links to their pages.
             "actors": catalog_people_named(analysis["entities"].get("actors", [])),
             "directors": [named_director] if named_director else [],
+            "writers": [name.split("#")[0] for name in named_writers],
         },
         "filters": {
             "genre": genre,
