@@ -4,6 +4,13 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Years, decades and episode counts in a search are followed (issue #4, items 3 and 11)
+- "best thriller of 2023", "romcom from the 2000s", "short drama under 10 episodes" and "dramas I can binge in a weekend" (up to 10 episodes) only return dramas that fit. Before, the year or number barely mattered: 2 of the first 8 results for "best thriller of 2023" were from 2023. Ranges, "before/after/since 2020", "50+ episodes" and "16-episode romance" work too (`backend/query_limits.py`).
+- A drama counts for a year when it aired in any part of it, like the year filter. Dramas with an unknown episode count never count as a match. The year filter on the page wins over a year in the search.
+- Years in titles ("Reply 1988", "School 2015") and settings ("set in the 1990s") are not limits.
+- When nothing fits ("melodrama 90s": the catalog starts in 2000), the closest years or lengths are shown under "No exact matches"; `no_exact_match` now also has `years` and `episodes`.
+- All scores unchanged; 13 new regression cases (76) and 35 parser tests.
+
 ### "Song Joong Ki thriller" no longer gives an empty page (issue #4, item 1)
 - When the genre words in a search match nothing together with the rest of it, the API now searches again without them and returns the closest dramas, marked with `no_exact_match: {"genres": [...]}`. The Discover page shows them under "No exact matches".
 - Filters set by the visitor (genre, year, rating) and excluded things ("not scary") stay strict. Searches that already had results are unchanged, and so are all scores. 4 new regression cases.

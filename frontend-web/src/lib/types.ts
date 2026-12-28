@@ -109,8 +109,8 @@ export type UserProfile = {
 };
 
 export type RecommendationResponse = {
-  /** Genre words that matched nothing; the results are the closest dramas without them. */
-  no_exact_match?: { genres: string[] };
+  /** Parts of the search that matched nothing; the results are the closest dramas without them. */
+  no_exact_match?: { genres: string[]; years?: string | null; episodes?: string | null };
   query: { Title: string; expanded?: string };
   analysis?: {
     intent?: string;

@@ -19,7 +19,9 @@ import re
 import random
 import unicodedata
 from collections import Counter, defaultdict
+from dataclasses import replace
 from datetime import datetime
+from itertools import combinations
 from pathlib import Path
 import math
 import sys
@@ -30,6 +32,7 @@ if sys.platform == "win32":
 
 # Import Phase 1 enhancements
 from query_analyzer import ACTOR_ALIASES, QueryAnalyzer, QueryIntent, get_search_strategy
+from query_limits import QueryLimits, parse_query_limits
 from analytics import get_tracker
 
 # Import Phase 2 enhancements
@@ -1092,11 +1095,50 @@ def extract_similar_to_title(query: str, candidates):
     return None, None
 
 
+def drama_aired_years(drama):
+    aired = str(drama.get("Release Years", drama.get("aired", "")) or "")
+    return [int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b", aired)]
+
+
 def drama_aired_in_year(drama, year):
     """True if `year` falls within the drama's aired range, e.g. 'Dec 10, 2019 - Jan 11, 2020'."""
-    aired = str(drama.get("Release Years", drama.get("aired", "")) or "")
-    years = [int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b", aired)]
+    years = drama_aired_years(drama)
     return bool(years) and min(years) <= year <= max(years)
+
+
+# "reply 1988", "school 2015": in a search these years are part of a title.
+TITLE_YEARS = frozenset(
+    pair
+    for drama in metadata
+    for pair in re.findall(r"[^\W\d_]+ (?:19|20)\d{2}\b", str(drama.get("Title", "")).lower())
+)
+
+
+def closest_to_limit(candidates, distance, size=40):
+    """The candidates nearest to a year or episode limit nothing met exactly."""
+    ranked = sorted(candidates, key=distance)
+    if len(ranked) <= size:
+        return ranked
+    cutoff = distance(ranked[size - 1])
+    return [d for d in ranked if distance(d) <= cutoff]
+
+
+def fallback_plan(genres, limits, has_actors):
+    """What to leave out of a search that matched nothing, least important first.
+
+    Next to an actor the genre goes first ("Song Joong Ki thriller 2021" -> Vincenzo);
+    otherwise the genre is the topic, so the year and episode count go before it.
+    """
+    limit_parts = [
+        part for part, named in (("years", limits.years), ("episodes", limits.episodes)) if named
+    ]
+    genre_part = ["genres"] if genres else []
+    parts = genre_part + limit_parts if has_actors else limit_parts + genre_part
+    plan = [{part} for part in parts]
+    plan += [set(pair) for pair in combinations(parts, 2)]
+    if len(parts) > 2:
+        plan.append(set(parts))
+    return plan
 
 
 def split_metadata_terms(value):
@@ -1877,7 +1919,7 @@ def recommend(
     user_id=None,  # NEW: For analytics tracking
     session_id=None,  # NEW: For session tracking
     personalize=False,  # Only for a signed-in user's own account (set by the endpoint)
-    drop_query_genres=False,  # Second try, when the genre words in the query left nothing
+    leave_out=frozenset(),  # Second try: "genres", "years", "episodes" the query named but nothing matched
 ):
     """
     Stage-based pipeline with Phase 1 enhancements:
@@ -2049,7 +2091,7 @@ def recommend(
         detected_actors = entities.get("actors", [])
         detected_themes = entities.get("themes", [])
 
-        if drop_query_genres:
+        if "genres" in leave_out:
             print(f"🎯 Genre filtering dropped, nothing matched {detected_genres}")
         elif detected_genres and not genre and not detected_themes and not is_similar_query:
             query_genre_filter = detected_genres
@@ -2077,7 +2119,7 @@ def recommend(
     filter_genres = ranking_genres(detected_genres, matched_tags, matched_tropes)
     genre_filter_active = (
         not title_resolution_match
-        and not drop_query_genres
+        and "genres" not in leave_out
         and any(g.lower() != "drama" for g in filter_genres)
         and not genre
         and not entities.get("themes")
@@ -2099,6 +2141,28 @@ def recommend(
         print(
             f"🎬 Actor filtering applied: {len(filtered_metadata)} dramas with actors {detected_actors}"
         )
+
+    # Years and episode counts named in the query. A year filter the visitor set wins over
+    # the query's; a title ("Reply 1988") or "like X" search names a drama, not a limit.
+    limits = (
+        QueryLimits()
+        if title_resolution_match or is_similar_query
+        else parse_query_limits(title, TITLE_YEARS)
+    )
+    if year and limits.years:
+        limits = replace(limits, years=())
+    if limits.years and "years" not in leave_out:
+        filtered_metadata = [
+            r for r in filtered_metadata if limits.year_distance(drama_aired_years(r)) == 0
+        ]
+    if limits.episodes and "episodes" not in leave_out:
+        filtered_metadata = [
+            r for r in filtered_metadata if limits.episode_distance(drama_episodes(r)) == 0
+        ]
+    if limits:
+        debug_info["query_limits"] = [
+            label for label in (limits.years and limits.years_label, limits.episodes_label) if label
+        ]
 
     # Apply all filters to create a subset
     if genre:
@@ -2225,13 +2289,27 @@ def recommend(
         ]
 
     # Nothing left: "Song Joong Ki thriller" has no exact match because none of his
-    # dramas is a Thriller. Search again without the genre words and say so. Filters the
-    # visitor set and things they excluded stay strict.
-    if not filtered_metadata and query_genre_filter:
-        closest = recommend(**{**call_args, "drop_query_genres": True})
-        if closest["recommendations"]:
-            closest["no_exact_match"] = {"genres": sorted(query_genre_filter)}
-        return closest
+    # dramas is a Thriller. Search again without that part of the query and say so.
+    # Filters the visitor set and things they excluded stay strict.
+    if not filtered_metadata and not leave_out:
+        for parts in fallback_plan(query_genre_filter, limits, bool(detected_actors)):
+            closest = recommend(**{**call_args, "leave_out": frozenset(parts)})
+            if closest["recommendations"]:
+                closest["no_exact_match"] = {
+                    "genres": sorted(query_genre_filter) if "genres" in parts else [],
+                    "years": limits.years_label if "years" in parts else None,
+                    "episodes": limits.episodes_label if "episodes" in parts else None,
+                }
+                return closest
+
+    if "years" in leave_out:
+        filtered_metadata = closest_to_limit(
+            filtered_metadata, lambda r: limits.year_distance(drama_aired_years(r))
+        )
+    if "episodes" in leave_out:
+        filtered_metadata = closest_to_limit(
+            filtered_metadata, lambda r: limits.episode_distance(drama_episodes(r))
+        )
 
     # If no results after filtering, return empty
     if not filtered_metadata:
@@ -2389,6 +2467,9 @@ def recommend(
         len(filtered_metadata) + 20,
         max(top_n * 20, 200) if title_similarity_mode else max(top_n * 5, 50),
     )
+    if limits:
+        # The few dramas of one year may all sit far down the full catalog's ranking.
+        search_k = len(metadata)
     D_all, I_all = index.search(query_emb, search_k)
 
     # Filter FAISS results to only include filtered_metadata indices
@@ -2749,6 +2830,9 @@ def recommend(
         (category, term, prior_titles)
         for category, term, prior_titles in matched_extra_priors
         if not any(excluded in term for excluded in excluded_emotions)
+        # The curated "2022" list spans all topics: "time travel 2022" already keeps
+        # 2022 dramas only, and there the topic decides the order.
+        and not (category in {"release_year", "episode_count"} and limits and not limits.only_limits)
     ]
     for category, term, prior_titles in active_extra_priors:
         extra_boost = PRIOR_WEIGHTS.get(f"{category}_prior", 1.45)
@@ -2828,6 +2912,29 @@ def recommend(
             print(
                 f"Generated index boosts applied to {generated_boosted_count} retrieved results"
             )
+
+    # "best thriller of 2023" names a genre and a limit but no story: the curated genre
+    # lists cover every year, so rank the dramas inside the limit by how many watched them,
+    # after the curated picks for that year or length ("2024 drama").
+    if limits.only_limits or (
+        limits
+        and genre_filter_active
+        and not (matched_tags or matched_tropes or detected_actors)
+    ):
+        picks = [
+            pick
+            for category, _, prior_titles in active_extra_priors
+            if category in {"release_year", "episode_count"}
+            for pick in prior_titles
+        ]
+        picks += [d["Title"] for d in sorted(filtered_metadata, key=_watchers, reverse=True)[:40]]
+        add_prior_title_boosts(
+            combined_scores,
+            filtered_metadata,
+            list(dict.fromkeys(picks)),
+            boost=3.0,
+            decay=0.05,
+        )
 
     if generic_quality_query:
         add_prior_title_boosts(
