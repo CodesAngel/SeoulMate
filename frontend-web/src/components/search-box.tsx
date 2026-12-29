@@ -90,8 +90,11 @@ export function SearchBox({
           setFound(next);
           setActive(-1);
         })
-        // Suggestions are an extra: without them the search still works.
-        .catch(() => undefined);
+        // Suggestions are an extra: without them (offline, or too many requests) the search still works.
+        // The old ones go, because they belong to what was typed before.
+        .catch(() => {
+          if (!controller.signal.aborted) setFound(EMPTY);
+        });
     }, TYPING_PAUSE);
     return () => {
       clearTimeout(timer);

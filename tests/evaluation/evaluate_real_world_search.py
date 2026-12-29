@@ -23,6 +23,8 @@ if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8")
 
 BASE_URL = os.environ.get("SEOULMATE_API_URL", "http://127.0.0.1:8001")
+# Skips the API's limit of 60 searches a minute. Without the variable, requests leaves the header out.
+HEADERS = {"X-SeoulMate-Key": os.environ.get("SEOULMATE_TRUSTED_KEY")}
 DATASET_PATH = Path(__file__).with_name("real_world_queries.json")
 TOP_N = int(os.environ.get("SEOULMATE_EVAL_TOP_N", "10"))
 
@@ -43,6 +45,7 @@ def fetch(query: str) -> dict[str, Any]:
     response = requests.get(
         f"{BASE_URL}/recommend",
         params={"title": query, "top_n": TOP_N, "debug": True},
+        headers=HEADERS,
         timeout=45,
     )
     response.raise_for_status()

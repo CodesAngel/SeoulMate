@@ -12,7 +12,7 @@ import { DramaGridSkeleton } from "@/components/drama-grid-skeleton";
 import { SearchBox } from "@/components/search-box";
 import { TopMatchCard } from "@/components/top-match-card";
 import { VibeMatrix } from "@/components/vibe-matrix";
-import { searchDramas } from "@/lib/api";
+import { limitMessage, searchDramas } from "@/lib/api";
 import { dramaHref, dramaKey } from "@/lib/drama";
 import { personPath } from "@/lib/people";
 import type { Drama } from "@/lib/types";
@@ -213,7 +213,7 @@ export function DiscoverClient({ initialResults = [] }: { initialResults?: Drama
                 {extra > 0 && longer.isFetching ? "Loading…" : "Show more dramas"}
               </button>
             )}
-            {longer.isError && <p role="alert">More dramas could not be loaded. Please try again.</p>}
+            {longer.isError && <p role="alert">{limitMessage(longer.error, "More dramas could not be loaded. Please try again.")}</p>}
             </>
           ) : (
             <div className="empty-state">

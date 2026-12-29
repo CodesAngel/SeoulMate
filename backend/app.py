@@ -8,6 +8,7 @@ import pickle
 import faiss
 import numpy as np
 from sentence_transformers import SentenceTransformer, CrossEncoder
+from dotenv import load_dotenv
 from rapidfuzz import process, fuzz
 from rapidfuzz.distance import OSA
 from functools import lru_cache
@@ -32,6 +33,8 @@ if sys.platform == "win32":
 
 from request_log import setup_logging
 
+# backend/.env also holds the SEOULMATE_* settings; a variable that is already set wins.
+load_dotenv(Path(__file__).with_name(".env"))
 setup_logging()  # before the other imports, so their first lines are JSON too
 logger = logging.getLogger("seoulmate.app")
 

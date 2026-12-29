@@ -16,15 +16,25 @@ def percentile(values: list[float], percent: float) -> float:
     return ordered[rank - 1]
 
 
+def route_key(entry: dict) -> str:
+    """The name to count a request line by: "GET /recommend", or "(limited) search" when it was refused."""
+    if entry.get("limit"):
+        return f"(limited) {entry['limit']}"
+    return f"{entry['method']} {entry['route']}"
+
+
 def summarize(samples: list[tuple[float, int]]) -> dict:
-    """Counts and percentiles for (milliseconds, status) pairs."""
-    times = [ms for ms, _ in samples]
+    """Counts and percentiles for (milliseconds, status) pairs.
+
+    Refused requests (429) are only in "limited": they take no time and would make a route look fast.
+    """
+    times = [ms for ms, status in samples if status != 429]
     return {
         "count": len(times),
-        "p50_ms": percentile(times, 50),
-        "p95_ms": percentile(times, 95),
-        "p99_ms": percentile(times, 99),
-        "max_ms": max(times),
+        "p50_ms": percentile(times, 50) if times else None,
+        "p95_ms": percentile(times, 95) if times else None,
+        "p99_ms": percentile(times, 99) if times else None,
+        "max_ms": max(times, default=None),
         "errors": sum(status >= 500 for _, status in samples),
         "limited": sum(status == 429 for _, status in samples),
     }

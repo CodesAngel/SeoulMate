@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/api";
+import { API_URL, serverHeaders } from "@/lib/api";
 import { isWrappedYear, type MyWrappedResponse } from "@/lib/wrapped";
 import { wrappedCardImage } from "@/lib/wrapped-card";
 
@@ -18,7 +18,7 @@ export async function GET(
   }
 
   const response = await fetch(`${API_URL}/me/wrapped?year=${year}`, {
-    headers: { Authorization: authorization },
+    headers: { ...serverHeaders(), Authorization: authorization },
     cache: "no-store",
   });
   if (!response.ok) return new Response("Could not load Wrapped", { status: response.status });

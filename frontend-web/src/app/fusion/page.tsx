@@ -8,7 +8,7 @@ import { useApp } from "@/components/app-provider";
 import { DramaCard } from "@/components/drama-card";
 import { DramaGridSkeleton } from "@/components/drama-grid-skeleton";
 import { DramaPicker } from "@/components/drama-picker";
-import { searchDramas } from "@/lib/api";
+import { limitMessage, searchDramas } from "@/lib/api";
 import { dramaKey } from "@/lib/drama";
 import type { Drama, RatingEntry } from "@/lib/types";
 
@@ -168,7 +168,8 @@ function Together() {
           <DramaGridSkeleton count={8} />
         ) : results.isError ? (
           <div className="error-banner" role="alert">
-            The dramas didn’t load. <button type="button" onClick={() => results.refetch()}>Try again</button>
+            {limitMessage(results.error, "The dramas didn’t load.")}{" "}
+            <button type="button" onClick={() => results.refetch()}>Try again</button>
           </div>
         ) : dramas.length === 0 ? (
           <p className="screen-note">Nothing found. Try another kind of friend.</p>

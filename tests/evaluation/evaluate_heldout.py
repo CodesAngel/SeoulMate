@@ -29,6 +29,8 @@ if sys.platform == "win32":
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 BASE_URL = os.environ.get("SEOULMATE_API_URL", "http://127.0.0.1:8001")
+# Skips the API's limit of 60 searches a minute. Without the variable, requests leaves the header out.
+HEADERS = {"X-SeoulMate-Key": os.environ.get("SEOULMATE_TRUSTED_KEY")}
 # SEOULMATE_EVAL_CASES points at another file in the same format (dev_queries.json is
 # the set ranking changes are tuned on; this held-out file never is).
 CASES_PATH = Path(os.environ.get("SEOULMATE_EVAL_CASES") or Path(__file__).with_name("heldout_queries.json"))
@@ -78,7 +80,7 @@ def evaluate_case(case, dramas_by_title, dramas):
     )
     target = {d["title"].lower() for d in pool[:10]}
     response = requests.get(
-        f"{BASE_URL}/recommend", params={"title": case["query"], "top_n": 10}, timeout=120
+        f"{BASE_URL}/recommend", params={"title": case["query"], "top_n": 10}, headers=HEADERS, timeout=120
     )
     response.raise_for_status()
     titles = [r.get("Title", "") for r in response.json().get("recommendations", [])]
