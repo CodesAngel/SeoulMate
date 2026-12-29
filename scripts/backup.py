@@ -643,11 +643,12 @@ END $$;
     if plain:
         steps += [
             ("the account keys", auth.sql([line for line, text in rules
-                                           if not text.startswith(("TRIGGER ", "INDEX "))])),
+                                           if not text.startswith(("TRIGGER ", "INDEX ", "COMMENT "))])),
             # Supabase adds indexes of its own, some with extensions that a plain server may not
-            # have. No data depends on them here, so one that fails is skipped.
+            # have. No data depends on them here, so one that fails is skipped. Comments wait for them:
+            # Supabase describes some of its indexes.
             ("the account indexes", b"\\set ON_ERROR_STOP 0\n\\set ON_ERROR_ROLLBACK on\n"
-             + auth.sql([line for line, text in rules if text.startswith("INDEX ")])
+             + auth.sql([line for line, text in rules if text.startswith(("INDEX ", "COMMENT "))])
              + b"\n\\set ON_ERROR_ROLLBACK off\n\\set ON_ERROR_STOP 1\n"),
         ]
     steps += [
