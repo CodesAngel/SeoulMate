@@ -5,41 +5,49 @@ Last updated 2026-12-29.
 
 ## Start here
 
-The ten production changes below are built on branch `claude/hopeful-bell-4qm2x6`, but not merged or live.
-Everything before them is merged and live, up to PR #37: the website on Vercel and the Azure server, with the live database at
-migration `c3f7b1d8e256`. Tested live on 2026-12-28: `search_regression_suite.py` 180/180 and `search_audit.py` 224/224.
-No pull request is open.
+Everything is merged and live, up to PR #41 (2026-12-29): the website on Vercel and the Azure server (commit `9ee5f55`), with the
+live database at migration `e4b9c2a7d615`. Tested live on 2026-12-29: `search_regression_suite.py` 180/180,
+`search_audit.py` 224/224, and API monitor green.
 
 1. **Check signed in on the live site.** Only tested with sample data so far: mark an episode, rate a drama, write and
-   change a post, a private note, hours and badges on Account, share a list and stop sharing it, install as an app.
+   change a post, a private note, hours and badges on Account, share a list and stop sharing it, install as an app. New: report
+   a post, then hide and restore it on `/community/moderation`.
 2. **Check on live pages**, because the TMDB key is only on Vercel: "Where to watch" on a drama page, and the birthday on
    an actor page (IU: 16 May 1993). Scripts get 429 from Vercel's security check, so this needs a real browser.
-3. **Next work: #30** (security), starting with the package updates. Then #29 (fan recommendations for "dramas like X").
+3. **Watch the response times** of signed-in requests. The first few after the update took 2 to 5 seconds (`/me/watchlist` and
+   `/me/ratings`, only three requests each). See `scripts/latency_report.py`.
+4. **Next work: #30** (security), starting with the package updates; its request limits and moderation are live. Then #29 (fan
+   recommendations for "dramas like X").
 
-### Production list: apply in this order
+### Production list: all ten live since 2026-12-29
 
-Plan each one first, then build it after approval. Tick it here when it is live.
+Plan: `docs/plans/PRODUCTION_PLAN.md`. Daily use: `docs/deployment/OPERATIONS.md`.
 
-All ten are planned (`docs/plans/PRODUCTION_PLAN.md`), built and tested on the branch (2026-12-29). Next: "Going live the
-first time" in `docs/deployment/OPERATIONS.md`. Never run yet: the workflows Backup and API monitor, the `integration` job in
-Tests, and anything against PostgreSQL 17 or the real server.
+- **Backups** run every day at 20:41 UTC. The first run failed its own restore check: Supabase has comments on two indexes of its
+  login tables, and the restore ran them before the indexes existed. Fixed in PR #41, and the test covers it now. The next run
+  was green: 2.5 MB, 51,270 rows, and the restored copy matched.
+- **Checked on the live API:** answers are compressed (gzip), 60 searches pass and the next ones get a 429, and the trusted key
+  skips that limit. It is set on the server, in GitHub and in Vercel.
+- **Not tried live:** `--rollback`, a slow or unreachable database, and restoring a backup into a new Supabase project.
+- **Limits per account:** 10 posts an hour, 30 comments and 100 likes in 10 minutes. **Per visitor:** 60 searches a minute and 300 other
+  requests. Look at the refused requests in `scripts/latency_report.py` after some weeks before changing them.
 
 Known and left: somebody who deleted their account but still has a valid sign-in gets a server error when posting or
 saving (401 would be right), and half an emoji in a note gives a server error. Both are older than these changes.
 
 Do now:
-- [ ] 1. Automated backups
-- [ ] 2. Rate limiting
-- [ ] 3. Compression
-- [ ] 4. Database timeouts
+- [x] 1. Automated backups
+- [x] 2. Rate limiting
+- [x] 3. Compression
+- [x] 4. Database timeouts
 
 Do next:
-- [ ] 5. P95 latency monitoring
-- [ ] 6. Structured logging
-- [ ] 7. Integration tests
-- [ ] 8. Server code rollback
-- [ ] 9. Moderator role
-- [ ] 10. Page transitions
+- [x] 5. P95 latency monitoring
+- [x] 6. Structured logging
+- [x] 7. Integration tests
+- [x] 8. Server code rollback
+- [x] 9. Moderator role
+- [x] 10. Page transitions
 
 ### Updating the server
 
@@ -50,6 +58,9 @@ Then run both suites above with
 `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com` and `SEOULMATE_TRUSTED_KEY` set to the server's key;
 without the key they run into the search limit. They only read, and can
 run at the same time.
+
+On 2026-12-29 three suite runs from a home PC broke off on lost connections, while the server's log showed no failed requests. When
+that happens, run the suite on the server itself with `SEOULMATE_API_URL=http://127.0.0.1:8001`.
 
 ## The website (new in PRs #31 to #36)
 
