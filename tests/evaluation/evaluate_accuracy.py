@@ -34,11 +34,14 @@ from collections import defaultdict
 # API endpoint. Override when testing a separate backend instance:
 #   $env:SEOULMATE_API_URL='http://127.0.0.1:8002'
 BASE_URL = os.environ.get("SEOULMATE_API_URL", "http://localhost:8001")
+# Skips the API's limit of 60 searches a minute. Without the variable, requests leaves the header out.
+HEADERS = {"X-SeoulMate-Key": os.environ.get("SEOULMATE_TRUSTED_KEY")}
 TIMEOUT = float(os.environ.get("SEOULMATE_EVAL_TIMEOUT", "120"))
 
 
 def http_get(url, **kwargs):
     kwargs.setdefault("timeout", TIMEOUT)
+    kwargs.setdefault("headers", HEADERS)
     return requests.get(url, **kwargs)
 
 # ======================================================

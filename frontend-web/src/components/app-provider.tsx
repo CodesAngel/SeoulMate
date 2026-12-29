@@ -15,6 +15,7 @@ import { useAuth } from "@/components/auth-provider";
 import { SaveSheet } from "@/components/save-sheet";
 import { dramaHref } from "@/lib/drama";
 import {
+  ApiError,
   getMyRatings,
   getMyWatchlist,
   logInteraction,
@@ -88,7 +89,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         defaultOptions: {
           queries: {
             staleTime: 1000 * 60 * 5,
-            retry: 1,
+            // Once, but not after a refusal (4xx): asking again gives the same answer, and more requests
+            // are the last thing a 429 needs. 408 is our own timeout in lib/api.ts.
+            retry: (failures, error) =>
+              failures < 1 && !(error instanceof ApiError && error.status < 500 && error.status !== 408),
             refetchOnWindowFocus: false,
           },
         },

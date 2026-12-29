@@ -13,7 +13,7 @@ import { CommunityTrendingSection } from "@/components/community-trending-sectio
 import { CommunityFromSection } from "@/components/community-from-section";
 import { AiringNow, ContinueWatching, ListTiles, QuickPicks } from "@/components/home-extras";
 import { SearchBox } from "@/components/search-box";
-import { searchDramas } from "@/lib/api";
+import { limitMessage, searchDramas } from "@/lib/api";
 import { MOOD_LINKS, QUICK_PROMPTS } from "@/lib/constants";
 import { dailySlice, libraryKeys, localDayNumber, personalShare } from "@/lib/daily-picks";
 import { dramaHref, dramaKey } from "@/lib/drama";
@@ -248,7 +248,7 @@ export function HomePage({
             </noscript>
           )}
           {picksLoading ? <DramaGridSkeleton count={HOME_PICK_COUNT} className="home-picks-row" /> : picks.length === 0 ? (
-            <div className="error-banner" role="alert">The recommendation service is unavailable. <button type="button" onClick={() => { void personalQuery.refetch(); router.refresh(); }}>Try again</button></div>
+            <div className="error-banner" role="alert">{limitMessage(personalQuery.error, "The recommendation service is unavailable.")} <button type="button" onClick={() => { void personalQuery.refetch(); router.refresh(); }}>Try again</button></div>
           ) : (
             <div className="drama-grid home-picks-row">
               {picks.map((drama, index) => <DramaCard key={dramaKey(drama)} drama={drama} position={index + 1} />)}

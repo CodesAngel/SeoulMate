@@ -9,7 +9,7 @@ import { useAuth } from "@/components/auth-provider";
 import { DramaPicker } from "@/components/drama-picker";
 import { PosterImage } from "@/components/poster-image";
 import { RateSheet } from "@/components/rate-sheet";
-import { getProfile, resetProfile } from "@/lib/api";
+import { getProfile, limitMessage, resetProfile } from "@/lib/api";
 import { dramaKey } from "@/lib/drama";
 import type { Drama, WatchlistEntry } from "@/lib/types";
 import { defaultWrappedYear, WRAPPED_FIRST_YEAR } from "@/lib/wrapped";
@@ -163,7 +163,7 @@ export default function ProfilePage() {
               <span>
                 <strong>{reset.isPending ? "Clearing…" : "Start my taste again"}</strong>
                 <small role="status">
-                  {reset.isError ? "That didn’t work. Please try again." : reset.isSuccess ? "Done. Your taste starts fresh." : "Clears what SeoulMate learned"}
+                  {reset.isError ? limitMessage(reset.error, "That didn’t work. Please try again.") : reset.isSuccess ? "Done. Your taste starts fresh." : "Clears what SeoulMate learned"}
                 </small>
               </span>
               <ChevronRight size={20} aria-hidden="true" />

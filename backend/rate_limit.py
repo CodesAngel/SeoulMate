@@ -1,7 +1,7 @@
 """Request limits, per visitor (address) and per account.
 
 Counts are kept in memory: the API is one process, and a restart may forget them.
-Off until enable() is called, which backend/server.py does for the real API.
+Off until LIMITER.enabled is set, which backend/server.py does for the real API.
 """
 
 import hmac
@@ -89,7 +89,7 @@ LIMITER = RateLimiter()
 
 
 def too_many(wait: int) -> str:
-    when = f"{wait} seconds" if wait < 90 else f"{math.ceil(wait / 60)} minutes"
+    when = f"{wait} second{'s' * (wait > 1)}" if wait < 90 else f"{math.ceil(wait / 60)} minutes"
     return f"That was a lot at once. Please try again in {when}."
 
 
@@ -144,7 +144,10 @@ class RateLimitMiddleware:
         if who is None:
             if not self._warned:
                 self._warned = True
-                log.warning("visitor limits are off: Nginx does not pass on the visitor's address (X-Forwarded-For)")
+                log.warning(
+                    "a request without a visitor's address was not limited: normal for a check on the server itself, "
+                    "but Nginx must pass on the address of visitors (X-Forwarded-For)"
+                )
             return await self.app(scope, receive, send)
 
         if scope["path"] in SEARCH_PATHS:

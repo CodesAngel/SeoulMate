@@ -139,6 +139,20 @@ export class ApiError extends Error {
   }
 }
 
+/** What to show when a request failed: the API's own words for "too many requests", otherwise the page's text. */
+export function limitMessage(error: unknown, text: string) {
+  return error instanceof ApiError && error.status === 429 ? error.message : text;
+}
+
+/**
+ * The website's own servers make requests for many visitors from a few addresses, so the API must not
+ * limit them as one visitor. The variable has no NEXT_PUBLIC_ in its name: the browser never gets it.
+ */
+export function serverHeaders(): Record<string, string> {
+  const key = typeof window === "undefined" ? process.env.SEOULMATE_TRUSTED_KEY : undefined;
+  return key ? { "X-SeoulMate-Key": key } : {};
+}
+
 async function apiRequest<T>(
   path: string,
   init?: RequestInit,
@@ -161,6 +175,7 @@ async function apiRequest<T>(
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
+        ...serverHeaders(),
         ...init?.headers,
       },
     });

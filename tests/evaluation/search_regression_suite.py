@@ -24,6 +24,8 @@ if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8")
 
 BASE_URL = os.environ.get("SEOULMATE_API_URL", "http://127.0.0.1:8001")
+# Skips the API's limit of 60 searches a minute. Without the variable, requests leaves the header out.
+HEADERS = {"X-SeoulMate-Key": os.environ.get("SEOULMATE_TRUSTED_KEY")}
 
 
 @dataclass
@@ -967,7 +969,7 @@ SIMILARITY_STABILITY_SEEDS = [
 
 
 def fetch(params: dict) -> dict:
-    response = requests.get(f"{BASE_URL}/recommend", params=params, timeout=25)
+    response = requests.get(f"{BASE_URL}/recommend", params=params, headers=HEADERS, timeout=25)
     response.raise_for_status()
     return response.json()
 
