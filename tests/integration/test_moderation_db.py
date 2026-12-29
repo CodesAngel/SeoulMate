@@ -294,9 +294,13 @@ def test_reporting_at_the_same_moment_keeps_one_report(api):
 
 
 def test_account_limits(api):
+    from rate_limit import ACCOUNT_LIMITS, LIMITER
+
+    LIMITER.clear()  # the tests before this one count for the same visitor address
+    most = {action: limit.count for action, limit in ACCOUNT_LIMITS.items()}
     client = api.client
     author, busy = api.new_user("Mina"), api.auth(api.new_user("Busy"))
-    posts = [write_post(api.database_url, author, f"Post {number}") for number in range(21)]
+    posts = [write_post(api.database_url, author, f"Post {number}") for number in range(most["report"] + 1)]
     first = f"/community/posts/{posts[0]}"
 
     def refused(answer) -> bool:
@@ -306,23 +310,23 @@ def test_account_limits(api):
 
     draft = {"title": "Title", "body": "Body", "post_type": "discussion"}
     # Invalid tries don't use up the limit.
-    for _ in range(6):
+    for _ in range(most["post"] + 1):
         assert client.post("/community/posts", headers=busy, json={**draft, "drama_id": 987654321}).status_code == 404
-    mine = [client.post("/community/posts", headers=busy, json=draft) for _ in range(5)]
+    mine = [client.post("/community/posts", headers=busy, json=draft) for _ in range(most["post"])]
     assert {answer.status_code for answer in mine} == {201}
     assert refused(client.post("/community/posts", headers=busy, json=draft))
 
-    comments = [client.post(f"{first}/comments", headers=busy, json={"body": "Hi"}) for _ in range(20)]
+    comments = [client.post(f"{first}/comments", headers=busy, json={"body": "Hi"}) for _ in range(most["comment"])]
     assert {answer.status_code for answer in comments} == {201}
     assert refused(client.post(f"{first}/comments", headers=busy, json={"body": "Hi"}))
 
     for _ in range(3):  # their own post: refused before it counts
         assert client.post(f"/community/posts/{mine[0].json()['id']}/report", headers=busy, json={"reason": "spam"}).status_code == 400
-    for post in posts[:20]:
+    for post in posts[:-1]:
         assert client.post(f"/community/posts/{post}/report", headers=busy, json={"reason": "spam"}).status_code == 200
-    assert refused(client.post(f"/community/posts/{posts[20]}/report", headers=busy, json={"reason": "spam"}))
+    assert refused(client.post(f"/community/posts/{posts[-1]}/report", headers=busy, json={"reason": "spam"}))
 
-    for _ in range(30):  # like and unlike both count
+    for _ in range(most["like"] // 2):  # like and unlike both count
         assert client.put(f"{first}/like", headers=busy).status_code == 200
         assert client.delete(f"{first}/like", headers=busy).status_code == 200
     assert refused(client.put(f"{first}/like", headers=busy))

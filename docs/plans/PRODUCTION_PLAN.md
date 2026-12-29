@@ -27,7 +27,7 @@ Measured on the live API before starting (2026-12-29):
 ### 2. Rate limiting
 - In the API, not in Nginx: an Nginx refusal has no CORS headers, so the browser would show a network error.
 - Per visitor: 60 searches a minute, 50 suggestions per 10 seconds, 300 other requests a minute.
-- Per account: 5 posts an hour, 20 comments, 60 likes per 10 minutes, 20 reports an hour.
+- Per account: 10 posts an hour, 30 comments, 100 likes per 10 minutes, 20 reports an hour.
 - A trusted key (`SEOULMATE_TRUSTED_KEY`) skips the visitor limits: for the test suites and Vercel's own servers.
 - If Nginx doesn't pass on the visitor's address, everyone would look like one visitor. The visitor limits then switch
   themselves off and log a warning, rather than block the whole site.

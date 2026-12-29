@@ -86,9 +86,9 @@ many pages at once could make Vercel's servers hit the visitor limit.
 | Visitor (address) | Searches | 60 a minute |
 | Visitor | Suggestions while typing | 50 in 10 seconds |
 | Visitor | Everything else | 300 a minute |
-| Account | Posts | 5 an hour |
-| Account | Comments | 20 in 10 minutes |
-| Account | Likes | 60 in 10 minutes |
+| Account | Posts | 10 an hour |
+| Account | Comments | 30 in 10 minutes |
+| Account | Likes | 100 in 10 minutes |
 | Account | Reports | 20 an hour |
 
 The numbers are at the top of `backend/rate_limit.py`. To switch all limits off without a code change, put

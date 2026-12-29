@@ -41,9 +41,9 @@ UNLIMITED_PATHS = {"/"}
 
 # What one account may do.
 ACCOUNT_LIMITS = {
-    "post": Limit(5, 3600),
-    "comment": Limit(20, 600),
-    "like": Limit(60, 600),
+    "post": Limit(10, 3600),
+    "comment": Limit(30, 600),
+    "like": Limit(100, 600),
     "report": Limit(20, 3600),
 }
 

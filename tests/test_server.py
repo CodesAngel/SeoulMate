@@ -22,7 +22,7 @@ import rate_limit
 import server
 from auth import AuthenticatedUser
 from latency import LATENCY, LatencyWindow, percentile, summarize
-from rate_limit import LIMITER, SEARCH, SUGGEST, Limit, RateLimiter, count_action, too_many, visitor
+from rate_limit import ACCOUNT_LIMITS, LIMITER, SEARCH, SUGGEST, Limit, RateLimiter, count_action, too_many, visitor
 from request_log import JsonFormatter, setup_logging
 
 SITE = "https://seoulmate.example"
@@ -261,7 +261,7 @@ def test_limits_can_be_switched_off(monkeypatch):
     off = TestClient(api, client=VISITOR)
     assert {off.get("/suggest").status_code for _ in range(SUGGEST.count + 5)} == {404}
     user = AuthenticatedUser(id=uuid.uuid4(), role="authenticated")
-    for _ in range(10):
+    for _ in range(ACCOUNT_LIMITS["post"].count + 1):
         count_action("post", user)
 
 
@@ -275,7 +275,8 @@ def test_actions_are_counted_per_account(app, clock):
         return {}
 
     client = TestClient(app, client=VISITOR)
-    assert [client.post("/community/posts").status_code for _ in range(6)] == [200] * 5 + [429]
+    most = ACCOUNT_LIMITS["post"].count
+    assert [client.post("/community/posts").status_code for _ in range(most + 1)] == [200] * most + [429]
     clock.now += 600
     refused = client.post("/community/posts")
     assert refused.headers["retry-after"] == "3000"
