@@ -52,5 +52,9 @@ class LatencyWindow:
         found = {route: summarize(samples) for route, samples in recent.items() if samples}
         return dict(sorted(found.items(), key=lambda item: -item[1]["count"]))
 
+    def clear(self) -> None:
+        with self._lock:
+            self._samples.clear()
+
 
 LATENCY = LatencyWindow()

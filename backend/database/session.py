@@ -32,6 +32,7 @@ def use_api_timeouts(url: str | None = None) -> None:
     engine = create_engine(
         url or settings.database_url,
         **POOL,
+        hide_parameters=True,  # errors are logged: keep posts, notes and emails out of them
         pool_timeout=API_POOL_WAIT_SECONDS,
         connect_args={"connect_timeout": API_CONNECT_SECONDS},
     )
