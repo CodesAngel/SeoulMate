@@ -3,6 +3,7 @@ import { Inter, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/app-provider";
 import { MobileNav } from "@/components/mobile-nav";
+import { PageTransition } from "@/components/page-transition";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { AuthProvider } from "@/components/auth-provider";
@@ -62,7 +63,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <AuthProvider>
           <AppProvider>
             <SiteHeader />
-            <main id="main-content">{children}</main>
+            <main id="main-content"><PageTransition>{children}</PageTransition></main>
             <SiteFooter />
             <MobileNav />
           </AppProvider>
