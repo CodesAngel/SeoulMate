@@ -15,6 +15,26 @@ Nothing waits for a server update, and no pull request is open.
    an actor page (IU: 16 May 1993). Scripts get 429 from Vercel's security check, so this needs a real browser.
 3. **Next work: #30** (security), starting with the package updates. Then #29 (fan recommendations for "dramas like X").
 
+### Production list: apply in this order
+
+Plan each one first, then build it after approval. Tick it here when it is live.
+
+Do now:
+- [ ] 1. Automated backups
+- [ ] 2. Rate limiting
+- [ ] 3. Compression
+- [ ] 4. Database timeouts
+
+Do next:
+- [ ] 5. P95 latency monitoring
+- [ ] 6. Structured logging
+- [ ] 7. Integration tests
+- [ ] 8. Server code rollback
+- [ ] 9. Moderator role
+- [ ] 10. Page transitions
+
+### Updating the server
+
 To update the Azure server after a merge, one at a time:
 - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
   look at them first, don't force)
