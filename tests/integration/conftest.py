@@ -96,13 +96,32 @@ class Api:
             )
         return user_id
 
-    def auth(self, user_id: str, **claims) -> dict[str, str]:
-        """Headers with a signed access token. Extra claims replace the normal ones."""
+    def sql(self, query: str, values=()) -> list[tuple]:
+        """Run one statement as the database owner, outside the API."""
+        with psycopg.connect(self.database_url) as connection:
+            cursor = connection.execute(query, values)
+            return cursor.fetchall() if cursor.description else []
+
+    def new_drama(self, title: str, episodes: int | None = 16, genres=(), duration: str = "1 hr.") -> int:
+        """Add a catalog drama; genres are created when needed."""
+        key = uuid.uuid4().hex
+        [(drama_id,)] = self.sql(
+            """INSERT INTO dramas (source_key, catalog_index, slug, title, image_id, episodes, duration)
+               SELECT %s, coalesce(max(catalog_index), 0) + 1, %s, %s, %s, %s, %s FROM dramas RETURNING id""",
+            (key, key, title, key, episodes, duration),
+        )
+        for name in genres:
+            self.sql("INSERT INTO genres (name) VALUES (%s) ON CONFLICT DO NOTHING", (name,))
+            self.sql("INSERT INTO drama_genres SELECT %s, id FROM genres WHERE name = %s", (drama_id, name))
+        return drama_id
+
+    def auth(self, user_id: str, key=None, **claims) -> dict[str, str]:
+        """Headers with a signed access token. Extra claims replace the normal ones; `key` signs it with another key."""
         payload = {
             "sub": user_id, "role": "authenticated", "aud": "authenticated",
             "iss": self._issuer, "exp": int(time.time()) + 600, **claims,
         }
-        return {"Authorization": f"Bearer {jwt.encode(payload, self._key, algorithm='ES256')}"}
+        return {"Authorization": f"Bearer {jwt.encode(payload, key or self._key, algorithm='ES256')}"}
 
 
 @pytest.fixture(scope="module")

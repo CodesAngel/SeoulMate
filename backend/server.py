@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DataError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from database import session as database
@@ -46,6 +46,15 @@ def database_unavailable(_request: Request, error: Exception) -> JSONResponse:
     )
 
 
+def unusable_value(_request: Request, error: Exception) -> JSONResponse:
+    """A value PostgreSQL can't hold, such as a NUL character or a number beyond 64 bits."""
+    # Only the kind of error: its message can repeat the value.
+    log.warning("unusable value", extra={"error": type(getattr(error, "orig", error)).__name__})
+    return JSONResponse(
+        {"detail": "Something in this request can't be used. Please check it and try again."}, status_code=422
+    )
+
+
 def set_up_server(app: FastAPI, origins: list[str]) -> None:
     # The last one added runs first: log > CORS > gzip > limits > the app.
     # Limits sit inside CORS, or the browser could not read the 429.
@@ -63,6 +72,7 @@ def set_up_server(app: FastAPI, origins: list[str]) -> None:
     app.add_middleware(RequestLogMiddleware)
     app.add_exception_handler(OperationalError, database_unavailable)
     app.add_exception_handler(PoolTimeoutError, database_unavailable)
+    app.add_exception_handler(DataError, unusable_value)
 
     commit = current_commit()
 
