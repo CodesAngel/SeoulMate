@@ -338,7 +338,7 @@ export function AccountPanel({
         <details className="menu-danger">
           <summary><strong>Delete my account</strong><ChevronRight size={20} aria-hidden="true" /></summary>
           <div className="screen-form">
-            <p>This removes your account, list, ratings, taste, photo, posts and comments for good.</p>
+            <p>This removes your account, list, ratings, taste, photo, posts and comments for good. Encrypted backups are deleted within four weeks.</p>
             <label><span>Type DELETE to confirm</span><input className="text-input" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" /></label>
             <div className="form-actions">
               <button className="outline-button" type="button" onClick={deleteAccount} disabled={deletePending}>{deletePending ? "Deleting…" : "Delete my account"}</button>
