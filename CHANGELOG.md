@@ -4,10 +4,10 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
-### Ten production changes (built, not live yet)
+### Ten production changes (merged in PR #39; the server part waits for the server update)
 Plan and engineering review: `docs/plans/PRODUCTION_PLAN.md`. Going live and daily use: `docs/deployment/OPERATIONS.md`.
 - **Backups:** every day the database, accounts, avatars and taste profiles are saved in one encrypted file in a private Hugging Face dataset. Each run restores its own file into an empty PostgreSQL and compares it before uploading (`scripts/backup.py`, `docs/deployment/BACKUPS.md`).
-- **Request limits:** per visitor for searches (60 a minute), suggestions and everything else; per account for posts, comments, likes and reports. The website shows when to try again.
+- **Request limits:** per visitor for searches (60 a minute), suggestions and everything else; per account for posts (10 an hour), comments (30) and likes (100 in 10 minutes), and reports. The website shows when to try again.
 - **Compression:** the average search answer went from 41,148 to 12,085 bytes.
 - **Database timeouts:** a slow or unreachable database gives a clear message within seconds instead of a request that hangs.
 - **Logs:** one JSON line per request, without search text, addresses or account ids. Response times (P50, P95, P99) per route, and an hourly check that emails when the API is down or slow.

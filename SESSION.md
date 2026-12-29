@@ -5,24 +5,38 @@ Last updated 2026-12-29.
 
 ## Start here
 
-The ten production changes below are built on branch `claude/hopeful-bell-4qm2x6`, but not merged or live.
-Everything before them is merged and live, up to PR #37: the website on Vercel and the Azure server, with the live database at
-migration `c3f7b1d8e256`. Tested live on 2026-12-28: `search_regression_suite.py` 180/180 and `search_audit.py` 224/224.
+**The server waits for an update.** The ten production changes are merged (PR #39, 2026-12-29) and the website is live with them,
+but the Azure server still runs the code from before, with the live database at migration `c3f7b1d8e256` (the update brings
+`e4b9c2a7d615`). Until then the Report button fails, and the request limits, compression, timeouts and new logs are not active.
+Before that, the last live test was on 2026-12-28: `search_regression_suite.py` 180/180 and `search_audit.py` 224/224.
 No pull request is open.
 
-1. **Check signed in on the live site.** Only tested with sample data so far: mark an episode, rate a drama, write and
+1. **Finish going live**, in this order ("Going live the first time" in `docs/deployment/OPERATIONS.md` has the commands):
+   - [ ] Trusted key made, and saved on the server, in GitHub and in Vercel
+   - [ ] Backup secrets added in GitHub ("Setup" in `docs/deployment/BACKUPS.md`). Until then the daily Backup run fails
+   - [ ] First Backup run is green, and its Hugging Face dataset is private
+   - [ ] Server updated with `--migrate`; `/health` answers `"status":"ok"`
+   - [ ] Nginx passes on the visitor's address (`X-Forwarded-For`); without it nobody is limited
+   - [ ] First moderator added
+   - [ ] API monitor run by hand: green, without "Visitor limits are off"
+   - [ ] Both search suites run against the live API
+2. **Check signed in on the live site.** Only tested with sample data so far: mark an episode, rate a drama, write and
    change a post, a private note, hours and badges on Account, share a list and stop sharing it, install as an app.
-2. **Check on live pages**, because the TMDB key is only on Vercel: "Where to watch" on a drama page, and the birthday on
+3. **Check on live pages**, because the TMDB key is only on Vercel: "Where to watch" on a drama page, and the birthday on
    an actor page (IU: 16 May 1993). Scripts get 429 from Vercel's security check, so this needs a real browser.
-3. **Next work: #30** (security), starting with the package updates. Then #29 (fan recommendations for "dramas like X").
+4. **Next work: #30** (security), starting with the package updates; its request limits and moderation are built. Then #29 (fan recommendations for "dramas like X").
 
 ### Production list: apply in this order
 
 Plan each one first, then build it after approval. Tick it here when it is live.
 
-All ten are planned (`docs/plans/PRODUCTION_PLAN.md`), built and tested on the branch (2026-12-29). Next: "Going live the
-first time" in `docs/deployment/OPERATIONS.md`. Never run yet: the workflows Backup and API monitor, the `integration` job in
-Tests, and anything against PostgreSQL 17 or the real server.
+All ten are planned (`docs/plans/PRODUCTION_PLAN.md`), built, tested and merged. 7 and 10 are live; the others wait for the
+steps under "Start here". The integration tests, with a full backup and restore, pass on PostgreSQL 17 in GitHub. Never run
+yet: the workflows Backup and API monitor, the deploy script on the real server, and the upload to Hugging Face.
+
+Request limits per account: 10 posts an hour, 30 comments and 100 likes in 10 minutes. Per visitor: 60 searches a minute and 300
+other requests. Doubling those two was considered and left: one address could then take most of the small server. Look at
+the refused requests ("429s" in `scripts/latency_report.py`) after some weeks and decide from real numbers.
 
 Known and left: somebody who deleted their account but still has a valid sign-in gets a server error when posting or
 saving (401 would be right), and half an emoji in a note gives a server error. Both are older than these changes.
@@ -36,10 +50,10 @@ Do now:
 Do next:
 - [ ] 5. P95 latency monitoring
 - [ ] 6. Structured logging
-- [ ] 7. Integration tests
+- [x] 7. Integration tests
 - [ ] 8. Server code rollback
 - [ ] 9. Moderator role
-- [ ] 10. Page transitions
+- [x] 10. Page transitions
 
 ### Updating the server
 
