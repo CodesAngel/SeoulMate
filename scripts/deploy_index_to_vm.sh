@@ -15,7 +15,8 @@ ssh_opts=(-i "$VM_SSH_KEY_FILE" -o BatchMode=yes -o ConnectTimeout=30)
 ssh "${ssh_opts[@]}" "$target" "rm -rf $remote/faiss_index.incoming && mkdir $remote/faiss_index.incoming"
 scp -q "${ssh_opts[@]}" training/faiss_index/* "$target:$remote/faiss_index.incoming/"
 # Swap folders, then restart; the previous index stays in faiss_index.before-deploy.
-ssh "${ssh_opts[@]}" "$target" "cd $remote \
+# deploy_server.sh takes the same lock, so a code update and a catalog release never overlap.
+ssh "${ssh_opts[@]}" "$target" "exec 9>~/.seoulmate-deploy.lock && flock -w 900 9 && cd $remote \
   && rm -rf faiss_index.before-deploy \
   && mv faiss_index faiss_index.before-deploy \
   && mv faiss_index.incoming faiss_index \
