@@ -4,15 +4,19 @@ import type {
   WatchStats,
   AccountProfileResponse,
   CommunityComment,
+  CommunityKind,
   CommunityPost,
   CommunityPostsResponse,
   CreateCommentPayload,
   CreatePostPayload,
   Drama,
+  ModerationItem,
+  ModerationQueue,
   PostType,
   ProfileResponse,
   RatingEntry,
   RecommendationResponse,
+  ReportPayload,
   SearchFilters,
   Suggestions,
   TrendingCommunityPost,
@@ -633,6 +637,38 @@ export let mockCommunityPosts: CommunityPost[] = [
       year: "2022",
     },
   },
+  {
+    id: "post-9",
+    post_type: "discussion",
+    title: "CHEAP fan meeting tickets, message me!!!",
+    body: "Front row seats for every fan meeting this year, half price. Pay first, tickets later. Write to me on the other app, I never read messages here.",
+    rating: null,
+    contains_spoilers: false,
+    created_at: new Date(Date.now() - 2 * 86400000).toISOString(),
+    updated_at: new Date(Date.now() - 2 * 86400000).toISOString(),
+    like_count: 0,
+    comment_count: 0,
+    author: { user_id: "user-tickets", display_name: "vip_ticket_shop", avatar_url: null },
+    drama: null,
+    is_hidden: true,
+    hidden_reason: "Selling tickets is not allowed here.",
+  },
+  {
+    id: "post-10",
+    post_type: "discussion",
+    title: "The ending of My Mister, told in one sentence",
+    body: "They meet again by chance and both of them have found their peace.",
+    rating: null,
+    contains_spoilers: false,
+    created_at: new Date(Date.now() - 7 * 86400000).toISOString(),
+    updated_at: new Date(Date.now() - 7 * 86400000).toISOString(),
+    like_count: 3,
+    comment_count: 0,
+    author: { user_id: MOCK_USER_ID, display_name: MOCK_USER_NAME, avatar_url: null },
+    drama: null,
+    is_hidden: true,
+    hidden_reason: "This gives the ending away without a spoiler warning.",
+  },
 ];
 
 export const mockCommunityComments: Record<string, CommunityComment[]> = {
@@ -718,7 +754,7 @@ export async function mockGetCommunityPosts(
   const drama_id = filters?.drama_id;
   const sort = filters?.sort || "trending";
 
-  let filtered = [...mockCommunityPosts];
+  let filtered = mockCommunityPosts.filter((p) => !p.is_hidden);
 
   if (post_type) {
     filtered = filtered.filter((p) => p.post_type === post_type);
@@ -765,7 +801,7 @@ export async function mockGetCommunityPosts(
 export async function mockGetCommunityTrending(signal?: AbortSignal): Promise<TrendingCommunityPost[]> {
   await delay(signal);
   // Exactly 4 items for the homepage trending strip
-  return mockCommunityPosts.slice(0, 4).map((p) => ({
+  return mockCommunityPosts.filter((p) => !p.is_hidden).slice(0, 4).map((p) => ({
     id: p.id,
     title: p.title,
     short_title: p.title.length > 45 ? `${p.title.slice(0, 45)}…` : p.title,
@@ -783,7 +819,7 @@ export async function mockGetCommunityTrending(signal?: AbortSignal): Promise<Tr
 export async function mockGetHomepageCommunity(signal?: AbortSignal): Promise<CommunityPost[]> {
   await delay(signal);
   // Return the 3 homepage community discussion cards matching the mockup
-  return [mockCommunityPosts[3], mockCommunityPosts[1], mockCommunityPosts[0]].map((p) => ({
+  return [mockCommunityPosts[3], mockCommunityPosts[1], mockCommunityPosts[0]].filter((p) => !p.is_hidden).map((p) => ({
     ...p,
     is_liked_by_me: mockUserLikes.has(p.id),
   }));
@@ -792,7 +828,8 @@ export async function mockGetHomepageCommunity(signal?: AbortSignal): Promise<Co
 export async function mockGetCommunityPost(postId: string, userId?: string, signal?: AbortSignal): Promise<CommunityPost> {
   await delay(signal);
   const post = mockCommunityPosts.find((p) => p.id === postId);
-  if (!post) throw new Error("Community post not found");
+  // The mock user is a moderator; a signed-out visitor doesn't get hidden posts.
+  if (!post || (post.is_hidden && !userId)) throw new Error("Community post not found");
   return {
     ...post,
     is_liked_by_me: mockUserLikes.has(post.id),
@@ -885,7 +922,7 @@ export async function mockDeleteCommunityPost(postId: string, userId: string): P
 
 export async function mockGetCommunityComments(postId: string, userId?: string, signal?: AbortSignal): Promise<CommunityComment[]> {
   await delay(signal);
-  const list = mockCommunityComments[postId] || [];
+  const list = (mockCommunityComments[postId] || []).filter((c) => userId || !c.is_hidden);
   return list.map((c) => ({
     ...c,
     is_author: Boolean(userId && c.author.user_id === userId),
@@ -978,6 +1015,75 @@ export async function mockUnlikeCommunityPost(postId: string): Promise<{ success
   return { success: true, liked: false, like_count: post.like_count };
 }
 
+// The mock user is a moderator, so /community/moderation works without an API.
+type MockReport = ReportPayload & { kind: CommunityKind; id: string; created_at: string };
+const newMockReport = (kind: CommunityKind, id: string, payload: ReportPayload, hoursAgo = 0): MockReport => ({
+  kind,
+  id,
+  ...payload,
+  created_at: new Date(Date.now() - hoursAgo * 3600000).toISOString(),
+});
+let mockReports: MockReport[] = [
+  newMockReport("comments", "comment-102", { reason: "abuse", details: "Making fun of people who liked the ending." }, 5),
+  newMockReport("comments", "comment-102", { reason: "other", details: null }, 3),
+  newMockReport("posts", "post-7", { reason: "spam", details: "Posted the same question three times this week." }, 20),
+];
+
+const mockItem = (kind: CommunityKind, id: string) =>
+  kind === "posts"
+    ? mockCommunityPosts.find((p) => p.id === id)
+    : Object.values(mockCommunityComments).flat().find((c) => c.id === id);
+
+export async function mockReport(kind: CommunityKind, id: string, payload: ReportPayload): Promise<void> {
+  await delay();
+  if (mockItem(kind, id)) mockReports.push(newMockReport(kind, id, payload));
+}
+
+function mockModerationItem(kind: CommunityKind, id: string): ModerationItem | null {
+  const item = mockItem(kind, id);
+  if (!item) return null;
+  const postId = "post_id" in item ? item.post_id : item.id;
+  const reports = mockReports.filter((report) => report.kind === kind && report.id === id);
+  return {
+    kind,
+    id,
+    post_id: postId,
+    title: mockCommunityPosts.find((p) => p.id === postId)?.title ?? "",
+    body: item.body,
+    contains_spoilers: item.contains_spoilers,
+    created_at: item.created_at,
+    author: item.author,
+    report_count: reports.length,
+    reports: reports.map(({ reason, details, created_at }) => ({ reason, details, created_at })),
+    hidden_at: item.is_hidden ? item.updated_at : null,
+    hidden_reason: item.hidden_reason ?? null,
+  };
+}
+
+export async function mockModerationQueue(signal?: AbortSignal): Promise<ModerationQueue> {
+  await delay(signal);
+  const all = [
+    ...mockCommunityPosts.map((p) => mockModerationItem("posts", p.id)),
+    ...Object.values(mockCommunityComments).flat().map((c) => mockModerationItem("comments", c.id)),
+  ].filter((item) => item !== null);
+  return {
+    open: all.filter((item) => item.report_count > 0).sort((a, b) => b.report_count - a.report_count),
+    hidden: all.filter((item) => item.hidden_at),
+  };
+}
+
+export async function mockDismissReports(kind: CommunityKind, id: string): Promise<void> {
+  await delay();
+  mockReports = mockReports.filter((report) => report.kind !== kind || report.id !== id);
+}
+
+export async function mockSetHidden(kind: CommunityKind, id: string, hidden: boolean, reason: string | null): Promise<void> {
+  await mockDismissReports(kind, id);
+  const item = mockItem(kind, id);
+  if (!item) throw new Error("It no longer exists");
+  item.is_hidden = hidden;
+  item.hidden_reason = hidden ? reason : null;
+}
 
 export function mockWrapped(year: number): MyWrappedResponse {
   const posters = MOCK_DRAMAS.slice(0, 4).map((drama) => ({

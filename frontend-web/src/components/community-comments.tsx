@@ -11,6 +11,7 @@ import {
   deleteCommunityComment,
   updateCommunityComment,
 } from "@/lib/api";
+import { HiddenNote, ModerationActions } from "@/components/community-moderation";
 import { SpoilerContent } from "@/components/spoiler-content";
 
 interface CommunityCommentsProps {
@@ -18,6 +19,8 @@ interface CommunityCommentsProps {
   comments: CommunityComment[];
   onRefresh: () => void;
   isLoading?: boolean;
+  /** The post is hidden, so nobody can add a comment. */
+  locked?: boolean;
 }
 
 function formatRelativeTime(dateStr: string): string {
@@ -42,6 +45,7 @@ export function CommunityComments({
   comments,
   onRefresh,
   isLoading = false,
+  locked = false,
 }: CommunityCommentsProps) {
   const { user, getAccessToken } = useAuth();
   const router = useRouter();
@@ -148,7 +152,7 @@ export function CommunityComments({
       </div>
 
       {/* Comment Composer */}
-      {user ? (
+      {locked ? null : user ? (
         <form className="comment-composer-form" onSubmit={handleCreate}>
           <label htmlFor="new-comment-textarea" className="composer-label">
             Share your thoughts (spoiler-safe)
@@ -217,7 +221,7 @@ export function CommunityComments({
         <div className="empty-state comments-empty">
           <MessageSquare size={32} style={{ margin: "0 auto 8px", opacity: 0.6 }} />
           <h3>No comments yet</h3>
-          <p>Be the first to share your thoughts on this discussion.</p>
+          {!locked && <p>Be the first to share your thoughts on this discussion.</p>}
         </div>
       ) : (
         <div className="comments-stream-list">
@@ -259,15 +263,17 @@ export function CommunityComments({
 
                   {isSelf && !isBeingEdited && (
                     <div className="comment-author-actions">
-                      <button
-                        type="button"
-                        className="comment-action-btn"
-                        onClick={() => startEdit(comment)}
-                        aria-label="Edit comment"
-                      >
-                        <Edit3 size={13} />
-                        <span>Edit</span>
-                      </button>
+                      {!comment.is_hidden && (
+                        <button
+                          type="button"
+                          className="comment-action-btn"
+                          onClick={() => startEdit(comment)}
+                          aria-label="Edit comment"
+                        >
+                          <Edit3 size={13} />
+                          <span>Edit</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="comment-action-btn delete"
@@ -279,7 +285,18 @@ export function CommunityComments({
                       </button>
                     </div>
                   )}
+                  {!isSelf && (
+                    <div className="comment-author-actions">
+                      <ModerationActions
+                        kind="comments"
+                        id={comment.id}
+                        isAuthor={false}
+                        isHidden={Boolean(comment.is_hidden)}
+                      />
+                    </div>
+                  )}
                 </div>
+                {comment.is_hidden && <HiddenNote isAuthor={Boolean(isSelf)} reason={comment.hidden_reason} />}
 
                 {/* Inline Delete Confirmation */}
                 {isConfirmingDelete && (

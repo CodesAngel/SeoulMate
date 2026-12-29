@@ -23,6 +23,7 @@ export default function robots(): MetadataRoute.Robots {
           "/auth/",
           "/community/new",
           "/community/edit/",
+          "/community/moderation",
         ],
       },
     ],
