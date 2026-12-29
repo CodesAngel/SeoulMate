@@ -28,7 +28,7 @@ run at the same time.
 
 ## The website (new in PRs #31 to #36)
 
-- **Look:** every page has the new design. Shared styles for the newer pages are in `src/styles/screens.css` (paths here
+- **Look:** the pages have the new design; the drama, actor and single-post pages kept their layout and only got additions. Shared styles for the newer pages are in `src/styles/screens.css` (paths here
   are in `frontend-web/`); phone rules are in `phone.css`.
 - **Search:** suggestions while typing (`/suggest`), filters in the page address, "Show more", "Where to watch".
 - **Home:** Continue watching, Surprise me, Drama of the day, Airing now, ready-made lists (`home-extras.tsx`).
@@ -41,7 +41,8 @@ run at the same time.
 
 Known limits:
 - The "Drama of the day" and the game use about 150 well-known dramas (`getHomeDiscoveryServer`).
-- "Coming soon" and "Top 10 this week" were left out: the catalog has no release dates, and there are too few visitors.
+- "Coming soon" and "Top 10 this week" were left out: the catalog has no future release dates, and a weekly top
+  10 needs enough active visitors to mean something.
 - Home is about a third longer than before. If that is too long, move "Ready-made lists" to Discover.
 
 Please check: the "male lead dies" and sad-ending lists in `backend/ranking/config/ending_priors.json` were written by hand.
