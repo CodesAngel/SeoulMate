@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Edit3, MessageCircle, MoreHorizontal, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Edit3, EyeOff, Flag, MessageCircle, MoreHorizontal, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { dramaPath } from "@/lib/drama";
 import type { CommunityPost } from "@/lib/types";
+import { HideSheet, ReportSheet, useIsModerator, useReport } from "@/components/community-moderation";
 import { ReactionButton } from "@/components/reaction-button";
 import { PosterImage } from "@/components/poster-image";
 
@@ -15,7 +16,7 @@ interface CommunityPostCardProps {
 
 const ago = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"} ago`;
 
-function formatRelativeTime(dateStr: string): string {
+export function formatRelativeTime(dateStr: string): string {
   try {
     const diffMs = Date.now() - new Date(dateStr).getTime();
     const diffSec = Math.floor(diffMs / 1000);
@@ -37,6 +38,32 @@ export function CommunityPostCard({ post, onDelete }: CommunityPostCardProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showSpoiler, setShowSpoiler] = useState(false);
+  const [hiding, setHiding] = useState(false);
+  const isModerator = useIsModerator();
+  const { reporting, openReport, closeReport } = useReport();
+  const menu = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+
+  // A click or the Tab key outside the menu closes it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && !menu.current?.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, [menuOpen]);
+
+  function choose(action: () => void) {
+    // The menu item disappears, so the dialog gives the focus back to the button.
+    menuButton.current?.focus();
+    setMenuOpen(false);
+    action();
+  }
 
   const exactTime = new Date(post.created_at).toLocaleString(undefined, {
     dateStyle: "medium",
@@ -78,44 +105,65 @@ export function CommunityPostCard({ post, onDelete }: CommunityPostCardProps) {
           <time dateTime={post.created_at} title={exactTime}>{formatRelativeTime(post.created_at)}</time>
           {typeLabel && ` · ${typeLabel}`}
         </p>
-        {post.is_author && (
-          <div className="post-owner-menu-container">
-            <button
-              type="button"
-              className="icon-button post-menu-btn"
-              onClick={() => setMenuOpen(!menuOpen)}
-              aria-label="Author actions"
-              aria-expanded={menuOpen}
-            >
-              <MoreHorizontal size={17} />
-            </button>
-            {menuOpen && (
-              <div className="post-menu-dropdown" role="menu">
-                <Link
-                  href={`/community/edit/${post.id}`}
-                  className="post-menu-item"
-                  role="menuitem"
-                >
-                  <Edit3 size={14} />
-                  <span>Edit post</span>
-                </Link>
-                <button
-                  type="button"
-                  className="post-menu-item delete"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setConfirmDelete(true);
-                  }}
-                  role="menuitem"
-                >
-                  <Trash2 size={14} />
-                  <span>Delete post</span>
+        <div
+          ref={menu}
+          className="post-owner-menu-container"
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && menuOpen) choose(() => {});
+          }}
+        >
+          <button
+            ref={menuButton}
+            type="button"
+            className="icon-button post-menu-btn"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label="Post options"
+            aria-expanded={menuOpen}
+          >
+            <MoreHorizontal size={17} />
+          </button>
+          {menuOpen && !post.is_author && (
+            <div className="post-menu-dropdown" role="menu">
+              <button type="button" className="post-menu-item" role="menuitem" onClick={() => choose(openReport)}>
+                <Flag size={14} />
+                <span>Report post</span>
+              </button>
+              {isModerator && (
+                <button type="button" className="post-menu-item" role="menuitem" onClick={() => choose(() => setHiding(true))}>
+                  <EyeOff size={14} />
+                  <span>Hide post</span>
                 </button>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+          {menuOpen && post.is_author && (
+            <div className="post-menu-dropdown" role="menu">
+              <Link
+                href={`/community/edit/${post.id}`}
+                className="post-menu-item"
+                role="menuitem"
+              >
+                <Edit3 size={14} />
+                <span>Edit post</span>
+              </Link>
+              <button
+                type="button"
+                className="post-menu-item delete"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setConfirmDelete(true);
+                }}
+                role="menuitem"
+              >
+                <Trash2 size={14} />
+                <span>Delete post</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
+      {reporting && <ReportSheet kind="posts" id={post.id} onClose={closeReport} />}
+      {hiding && <HideSheet kind="posts" id={post.id} onClose={() => setHiding(false)} />}
 
       {/* Delete Confirmation Modal / Inline warning */}
       {confirmDelete && (

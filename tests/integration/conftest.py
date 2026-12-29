@@ -135,6 +135,7 @@ def api(database_url):
     from database.settings import get_database_settings
     from latency import LATENCY
     from list_extras import router as list_extras_router
+    from moderation import router as moderation_router
     from rate_limit import LIMITER
     from server import set_up_server
     from user_library import router as library_router
@@ -153,7 +154,7 @@ def api(database_url):
 
     app = FastAPI()
     set_up_server(app, ["http://localhost:3000"])
-    for router in (library_router, community_router, wrapped_router, list_extras_router):
+    for router in (library_router, community_router, moderation_router, wrapped_router, list_extras_router):
         app.include_router(router)
     LIMITER.clear()
     issuer = f"{get_database_settings().supabase_url.rstrip('/')}/auth/v1"

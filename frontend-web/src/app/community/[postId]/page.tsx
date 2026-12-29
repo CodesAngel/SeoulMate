@@ -18,6 +18,7 @@ import { useAuth } from "@/components/auth-provider";
 import { deleteCommunityPost, getCommunityComments, getCommunityPost } from "@/lib/api";
 import { dramaPath } from "@/lib/drama";
 import { CommunityComments } from "@/components/community-comments";
+import { HiddenNote, ModerationActions } from "@/components/community-moderation";
 import { PosterImage } from "@/components/poster-image";
 import { ReactionButton } from "@/components/reaction-button";
 import { SpoilerContent } from "@/components/spoiler-content";
@@ -201,14 +202,16 @@ export default function PostDetailPage({
 
             {isAuthor && (
               <div className="detail-author-controls">
-                <Link
-                  href={`/community/edit/${post.id}`}
-                  className="ghost-button edit-post-btn"
-                  title="Edit this post"
-                >
-                  <Edit3 size={14} />
-                  <span>Edit</span>
-                </Link>
+                {!post.is_hidden && (
+                  <Link
+                    href={`/community/edit/${post.id}`}
+                    className="ghost-button edit-post-btn"
+                    title="Edit this post"
+                  >
+                    <Edit3 size={14} />
+                    <span>Edit</span>
+                  </Link>
+                )}
                 <button
                   type="button"
                   className="danger-button delete-post-btn"
@@ -222,6 +225,8 @@ export default function PostDetailPage({
             )}
           </div>
         </div>
+
+        {post.is_hidden && <HiddenNote isAuthor={Boolean(isAuthor)} reason={post.hidden_reason} />}
 
         {/* Delete Confirmation Alert */}
         {confirmDelete && (
@@ -298,17 +303,27 @@ export default function PostDetailPage({
 
         {/* Action bar */}
         <div className="detail-action-bar">
-          <ReactionButton
-            postId={post.id}
-            initialLiked={Boolean(post.is_liked_by_me)}
-            initialCount={post.like_count}
-            size={18}
-          />
+          {!post.is_hidden && (
+            <ReactionButton
+              postId={post.id}
+              initialLiked={Boolean(post.is_liked_by_me)}
+              initialCount={post.like_count}
+              size={18}
+            />
+          )}
 
           <a href="#comments" className="feed-comment-link detail-comment-count">
             <MessageSquare size={17} />
             <span>{post.comment_count} comments</span>
           </a>
+          <div className="detail-moderation">
+            <ModerationActions
+              kind="posts"
+              id={post.id}
+              isAuthor={Boolean(isAuthor)}
+              isHidden={Boolean(post.is_hidden)}
+            />
+          </div>
         </div>
       </article>
 
@@ -317,6 +332,7 @@ export default function PostDetailPage({
         postId={post.id}
         comments={commentsQuery.data || []}
         isLoading={commentsQuery.isLoading}
+        locked={post.is_hidden}
         onRefresh={() => {
           postQuery.refetch();
           commentsQuery.refetch();

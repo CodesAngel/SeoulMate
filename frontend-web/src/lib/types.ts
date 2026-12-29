@@ -209,6 +209,9 @@ export type CommunityPost = {
   drama: CommunityDrama | null;
   is_liked_by_me?: boolean;
   is_author?: boolean;
+  /** Hidden by a moderator: only the author and moderators still get it. */
+  is_hidden?: boolean;
+  hidden_reason?: string | null;
 };
 
 export type CommunityComment = {
@@ -220,6 +223,8 @@ export type CommunityComment = {
   updated_at: string;
   author: CommunityAuthor;
   is_author?: boolean;
+  is_hidden?: boolean;
+  hidden_reason?: string | null;
 };
 
 export type TrendingCommunityPost = {
@@ -270,6 +275,28 @@ export type UpdateCommentPayload = {
   body?: string;
   contains_spoilers?: boolean;
 };
+
+export type CommunityKind = "posts" | "comments";
+export type ReportReason = "spam" | "abuse" | "spoiler" | "other";
+export type ReportPayload = { reason: ReportReason; details: string | null };
+
+/** A post or comment on the moderation page. Reports never say who sent them. */
+export type ModerationItem = {
+  kind: CommunityKind;
+  id: string;
+  post_id: string;
+  /** For a comment: the title of the post it is under. */
+  title: string;
+  body: string;
+  contains_spoilers: boolean;
+  created_at: string;
+  author: CommunityAuthor;
+  report_count: number;
+  reports: (ReportPayload & { created_at: string })[];
+  hidden_at: string | null;
+  hidden_reason: string | null;
+};
+export type ModerationQueue = { open: ModerationItem[]; hidden: ModerationItem[] };
 
 
 /** Counts behind "hours watched" and the badges. */

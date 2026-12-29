@@ -344,6 +344,12 @@ class CommunityPost(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+    # Set while a moderator hides it. The reason is shown to the author.
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    hidden_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL")
+    )
+    hidden_reason: Mapped[str | None] = mapped_column(String(200))
 
     author: Mapped["Profile"] = relationship("Profile", lazy="joined", foreign_keys=[user_id])
     drama: Mapped["Drama | None"] = relationship("Drama", lazy="joined", foreign_keys=[drama_id])
@@ -397,6 +403,12 @@ class CommunityComment(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+    # Set while a moderator hides it. The reason is shown to the author.
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    hidden_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL")
+    )
+    hidden_reason: Mapped[str | None] = mapped_column(String(200))
 
     post: Mapped["CommunityPost"] = relationship("CommunityPost", back_populates="comments")
     author: Mapped["Profile"] = relationship("Profile", lazy="joined", foreign_keys=[user_id])
