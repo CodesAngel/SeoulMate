@@ -71,6 +71,38 @@ Measured on the live API before starting (2026-12-29):
 - A short cross-fade between pages, with the header staying still. Off for people who prefer reduced motion, and simply
   absent in browsers without support.
 
+## Engineering review
+
+Done on 2026-12-29, after the first draft and before most of the building. Verdict: the plan is sound for one small server, a free
+database and a small team. Nothing in it needs a new paid service. These are the weak points found, and what changed.
+
+| Change | Weak point | Decision |
+|---|---|---|
+| 1. Backups | Deleting a file on Hugging Face keeps it in the Git history, so old copies would pile up | The history is squashed and the old files are deleted for good |
+| 1. Backups | An account that is deleted stays in old copies | At most 4 weeks, then the copy is gone. Say so in the docs |
+| 1. Backups | A backup nobody has restored is a guess | Every run restores its own copy and compares row counts |
+| 2. Limits | Counts are in memory: they reset on a restart and only work with one API process | Fine today (one process). With a second process, move them to a shared store such as Redis |
+| 2. Limits | Mobile networks put many people behind one address | Visitor limits sit far above one person's use. `SEOULMATE_RATE_LIMITS=0` turns all limits off without a code change |
+| 4. Timeouts | A setting made on a pooled connection can reach the next user of it, such as the catalog import | The scripts and migrations set their own limits explicitly |
+| 4, 6. Logs | Database errors repeat the SQL with its values, so notes and emails could reach the log | Values are hidden in the API's database errors |
+| 5. P95 | With few visitors, P95 is just the slowest one or two requests, and would raise false alarms | An alert needs at least 20 requests in the hour |
+| 8. Deploy | Every restart is one to two minutes offline while the search model loads. Two copies side by side would avoid it, but they don't fit in 2 GB | Accept it. Check everything that can be checked before the restart, not after |
+| 8. Deploy | A catalog release also restarts the API, and could collide with a deploy | Both take the same lock |
+| 9. Moderators | The new code needs the new columns, so a restart before the migration breaks the community pages | The deploy script refuses to go on. The migration only adds, so the previous code still runs on it |
+| All | Ten changes live in one step: if something breaks, it is hard to see which one did it | Built together, released in four steps (below) |
+
+Not solved by this plan: one server and one region (an Azure outage takes search down), and up to 24 hours of data lost if the
+database has to be restored. Both are reasonable for a free project; both cost money to fix.
+
+### Release in four steps
+
+1. **Safety net:** backups, integration tests, deploy script. Nothing changes for visitors.
+2. **Server:** logging, latency, compression, timeouts, limits. No migration.
+3. **Moderators:** the migration, then the code, then the website.
+4. **Look:** page transitions. Website only.
+
+The branch can be merged in one go. The steps are about the order of the checks after going live, and step 3 needs `--migrate`.
+
 ## Going live
 
 See `docs/deployment/OPERATIONS.md` for the exact steps, in order.
