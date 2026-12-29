@@ -1,47 +1,58 @@
-# Session notes: search accuracy and search faults
+# Session notes: search, website and what is next
 
 Where the December 2026 work stopped, so the next session can start from here.
-Last updated 2026-12-28.
+Last updated 2026-12-29.
 
 ## Start here
 
-1. PRs #12 to #36 are merged and live: the website on Vercel and the Azure server, with migration `c3f7b1d8e256`.
-   Tested live on 2026-12-28: `search_regression_suite.py` 180/180 and `search_audit.py` 224/224. Nothing is waiting for a server update.
-2. Check signed in on the live site; these were only tested with sample data: mark an episode, rate a drama, write a post,
-   a private note, hours and badges on Account, share a list and stop sharing it.
-3. Check on live pages, because the TMDB key is on Vercel: "Where to watch" on a drama page and birthdays on actor pages.
-   Vercel's security check answers scripts with 429, so this needs a real browser.
-4. Issue #4: all 18 items are done and live.
-5. Open plans: #30 (security, package updates first) and #29 (fan recommendations for "like X").
+Everything is merged and live, up to PR #37: the website on Vercel and the Azure server, with the live database at
+migration `c3f7b1d8e256`. Tested live on 2026-12-28: `search_regression_suite.py` 180/180 and `search_audit.py` 224/224.
+Nothing waits for a server update, and no pull request is open.
+
+1. **Check signed in on the live site.** Only tested with sample data so far: mark an episode, rate a drama, write and
+   change a post, a private note, hours and badges on Account, share a list and stop sharing it, install as an app.
+2. **Check on live pages**, because the TMDB key is only on Vercel: "Where to watch" on a drama page, and the birthday on
+   an actor page (IU: 16 May 1993). Scripts get 429 from Vercel's security check, so this needs a real browser.
+3. **Next work: #30** (security), starting with the package updates. Then #29 (fan recommendations for "dramas like X").
 
 To update the Azure server after a merge, one at a time:
 - `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
   look at them first, don't force)
 - only when the merge has a new migration: `.venv/bin/python -m alembic upgrade head`
-- `sudo systemctl restart seoulmate-api` (up after about a minute)
+- `sudo systemctl restart seoulmate-api` (up after one to two minutes)
 - `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
 
 Then run both suites above with
 `SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com`. They only read, and can
 run at the same time.
 
-## State
+## The website (new in PRs #31 to #36)
 
-- PRs #12 to #15 and #18 to #25 are merged, plus two poster fixes. `main` was at `05d02ea` after #25, and its
-  tests pass. No pull request was open then.
-- The live database is at migration `c3f7b1d8e256`.
-- Not confirmed yet: saving and rating a drama on the live site while signed in (that migration
-  locks those tables to the API), and the "No exact matches" label and the new link to a
-  director's page in a browser.
-- Please check: the "male lead dies" and sad-ending lists in `backend/ranking/config/ending_priors.json`
-  were written by hand.
+- **Look:** the pages have the new design; the drama, actor and single-post pages kept their layout and only got additions. Shared styles for the newer pages are in `src/styles/screens.css` (paths here
+  are in `frontend-web/`); phone rules are in `phone.css`.
+- **Search:** suggestions while typing (`/suggest`), filters in the page address, "Show more", "Where to watch".
+- **Home:** Continue watching, Surprise me, Drama of the day, Airing now, ready-made lists (`home-extras.tsx`).
+- **Lists** (`/lists`): rules over the catalog in `src/lib/lists-server.ts`. "Airing now" goes by the catalog's dates, so
+  the row empties without a catalog update.
+- **Drama page:** WhatsApp and copy link, time to finish, more with the lead actor, private note (`drama-extras.tsx`).
+- **Also:** `/compare`, `/play` (10 posters, then a score), `/list/<id>` (a shared list), birthdays and "Actors like X".
+- **Account:** hours and badges come from `/me/watch-stats`. Notes and shared lists are in `backend/list_extras.py`.
+- **Preview without a server:** build with `NEXT_PUBLIC_DATA_MODE=mock`; everything works on sample data, signed in.
 
-### Issue #4 (18 search faults)
+Known limits:
+- The "Drama of the day" and the game use about 150 well-known dramas (`getHomeDiscoveryServer`).
+- "Coming soon" and "Top 10 this week" were left out: the catalog has no future release dates, and a weekly top
+  10 needs enough active visitors to mean something.
+- Home is about a third longer than before. If that is too long, move "Ready-made lists" to Discover.
+
+Please check: the "male lead dies" and sad-ending lists in `backend/ranking/config/ending_priors.json` were written by hand.
+
+## Issue #4 (18 search faults): closed, all done and live
 
 | Item | Status |
 |---|---|
 | 1. Genre words that match nothing gave an empty page | Done and live (PR #19) |
-| 2. One actor under two spellings | Done |
+| 2. One actor under two spellings | Done and live |
 | 3 and 11. Years, decades and episode counts | Done and live (PR #20) |
 | 17. Seasons crowding "like X", same writer | Done and live (PR #27). Other seasons still come first on purpose |
 | 4. Words mistaken for titles | Done and live (PR #22) |
@@ -57,13 +68,13 @@ Known limits of the PR #27 fixes:
 - When a year has too few dramas on a topic, the rest of the list is other dramas of that year.
 - "Reply 1988 but in a hospital" misses Hospital Playlist, which isn't tagged as set in a hospital.
 
-### Other issues
+## Other issues
 
 - #17 (Vercel limits) is closed: `frontend-web/vercel.json` skips builds when the website didn't
   change (PR #18). The hourly usage alert can't be built, because Hobby has no usage data.
 - #16 (hero poster WebP) is parked until the home page is reported or measured slow.
 
-## Scores now (with PR #27 and search by writer)
+## Scores now (unchanged since search by writer, PR #28)
 
 | Metric | Score |
 |---|---:|
@@ -78,11 +89,11 @@ Known limits of the PR #27 fixes:
 | Real-world searches | 52/52, Hit@1 98.1% |
 | Regression suite | 180/180 |
 | Search audit (`search_audit.py`) | 224/224; 84% on wordings never tuned for (blind round of 43) |
-| pytest | 238 passed |
+| pytest | 246 passed |
 
 Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 
-## What changed (on by default)
+## How search works now (on by default)
 
 - `recommend()` first works out what a search means: Korean is rewritten in English
   (`backend/korean.py`), then directors, things to leave out and the "but ..." of "like X but ..." are
@@ -92,7 +103,7 @@ Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 - Years, decades and episode counts in a search are limits (`backend/query_limits.py`). When
   nothing fits, `recommend()` leaves out part of the query and returns the closest dramas with
   `no_exact_match` (`fallback_plan` in `backend/app.py`); Discover labels them.
-
+- Writers: `backend/catalog_facts.py`. Similar actors: `backend/similar_people.py`.
 - Honest evaluation: failures count as misses, a real personalization test
   (`tests/evaluation/evaluate_personalization.py`), and a 50-search dev set
   (`tests/evaluation/dev_queries.json`).
@@ -154,12 +165,16 @@ The local setup was in a temporary folder and is gone. To rebuild it:
    `evaluate_personalization.py`, `evaluate_accuracy.py` reports a higher overall score (86.59%).
    Python 3.13 has no torch 2.13 CPU build here; 2.16 gave the same scores.
 
-The "SeoulMate" cloud environment can reach the live API over HTTPS, but not log in to the server.
+The "SeoulMate" cloud environment can reach the live API over HTTPS, but not log in to the server. It may also reach
+`api.themoviedb.org`, but the TMDB key saved there is refused (401): it needs the long "API Read Access Token".
+Migrations can be tried on a throwaway PostgreSQL 16 there (`/usr/lib/postgresql/16/bin`, `initdb -E UTF8`), with a stub
+`auth` and `storage` schema.
 
 ## Next steps (after "Start here")
 
 1. "romance" alone is read as the 2002 drama Romance and shows "Dramas like Romance".
-2. Weakest scores: held-out R@10 (34.5%) and similar dramas (36% / 49%). Both likely need a
+2. On a computer, the "Tonight's match" title on the home page runs over the poster.
+3. Weakest scores: held-out R@10 (34.5%) and similar dramas (36% / 49%). Both likely need a
    better-trained search model, which is best done on a GPU.
-3. Reranker: only revisit with better training data. Version 2's combinations didn't help.
-4. Similar dramas has only 15 test seeds; adding more would make its tuning more reliable.
+4. Reranker: only revisit with better training data. Version 2's combinations didn't help.
+5. Similar dramas has only 15 test seeds; adding more would make its tuning more reliable.
