@@ -23,8 +23,6 @@ KNOWN_DIFFERENCES = {
 }
 # Alembic doesn't compare CHECK rules. This one is in the database only; the API checks the same.
 KNOWN_CHECKS = {"ck_watchlist_items_episodes_watched"}
-# Models that came before their migration. They count as soon as the table exists.
-MAY_BE_MISSING = {"moderators", "community_reports"}
 
 SCHEMA = {
     "columns": """SELECT table_name, column_name, data_type, is_nullable, column_default
@@ -64,16 +62,13 @@ def connection(database_url):
 
 
 @pytest.fixture
-def models(connection):
-    """The tables of the models, without auth.users (Supabase's) and those that wait for their migration."""
+def models():
+    """The tables of the models, without auth.users (Supabase's)."""
     from database import models as _models  # noqa: F401  fills Base.metadata
     from database.base import Base
 
-    existing = set(inspect(connection).get_table_names())
     return Base.metadata, {
-        name: table
-        for name, table in Base.metadata.tables.items()
-        if table.schema is None and (name in existing or name not in MAY_BE_MISSING)
+        name: table for name, table in Base.metadata.tables.items() if table.schema is None
     }
 
 
@@ -92,13 +87,10 @@ def describe(change) -> tuple[str, str]:
 
 
 def test_the_models_match_the_database(connection, models):
-    metadata, ours = models
+    metadata, _ours = models
 
     def include(item, name, kind, _reflected, _compare_to):
-        if kind != "table":
-            return True
-        # A table that only the database has must show up, so only skip the ones known to wait.
-        return not item.info.get("skip_autogenerate") and (name in ours or name not in MAY_BE_MISSING)
+        return kind != "table" or not item.info.get("skip_autogenerate")
 
     context = MigrationContext.configure(connection, opts={"compare_type": True, "include_object": include})
     found = {describe(change) for change in compare_metadata(context, metadata)}

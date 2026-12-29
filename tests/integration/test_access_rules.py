@@ -36,8 +36,6 @@ READ = {
     "community_reports": ("none", "none"),
     "alembic_version": ("none", "none"),
 }
-# Added by a later migration; from then on the lines above count.
-MAY_BE_MISSING = {"moderators", "community_reports"}
 OWNER_COLUMN = {"profiles": "id", "community_reports": "reporter_id"}
 
 # A row in every table, so that "sees nothing" means refused and not empty.
@@ -147,7 +145,7 @@ def test_every_public_table_has_an_expectation(tables):
         "close it in the migration (ENABLE ROW LEVEL SECURITY; REVOKE ALL ... FROM anon, authenticated) "
         "and add it to READ in this file, and to MEMBER_ROWS if members own its rows."
     )
-    gone = set(READ) - set(tables) - MAY_BE_MISSING
+    gone = set(READ) - set(tables)
     assert not gone, f"in READ, but not in the database: {sorted(gone)}"
 
 
@@ -158,10 +156,7 @@ def test_every_public_table_has_row_level_security(tables):
 
 @pytest.mark.parametrize("table", READ)
 @pytest.mark.parametrize("role", ["anon", "authenticated"])
-def test_reading(database, tables, members, role, table):
-    if table not in tables:
-        assert table in MAY_BE_MISSING
-        return
+def test_reading(database, members, role, table):
     me, other = members
     expected = READ[table][role == "authenticated"]
     has_owner = table in MEMBER_ROWS or table == "profiles"
@@ -181,9 +176,6 @@ def test_reading(database, tables, members, role, table):
 @pytest.mark.parametrize("table", READ)
 @pytest.mark.parametrize("role", ["anon", "authenticated"])
 def test_nobody_can_write(database, tables, members, role, table):
-    if table not in tables:
-        assert table in MAY_BE_MISSING
-        return
     [column] = database.execute(
         "SELECT attname FROM pg_attribute WHERE attrelid = %s::regclass AND attnum = 1", (table,)
     ).fetchone()
