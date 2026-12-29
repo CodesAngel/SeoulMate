@@ -283,3 +283,83 @@ def test_actions_are_counted_per_account(app, clock):
     count_action("comment", mina)  # each action has its own count
     current = juno
     assert client.post("/community/posts").status_code == 200, "same address, other account"
+
+
+# Logging
+
+
+def requests_in(lines):
+    return [line for line in lines if line["logger"] == "seoulmate.request"]
+
+
+def test_the_request_line_names_the_route_and_nothing_private(client, log_lines):
+    answer = client.get(f"/community/posts/{SECRET_TEXT}?q=goblin", headers={"Authorization": "Bearer abc.def"})
+    [line] = requests_in(log_lines())
+    assert (line["method"], line["route"], line["status"]) == ("GET", "/community/posts/{post_id}", 200)
+    assert line["ms"] >= 0
+    assert line["request_id"] == answer.headers["x-request-id"]
+    text = json.dumps(line)
+    for private in (SECRET_TEXT, "private", "goblin", "abc.def", VISITOR[0]):
+        assert private not in text
+
+
+def test_a_request_id_can_be_sent_along(client):
+    assert client.get("/suggest", headers={"X-Request-ID": "from-the-site-1"}).headers["x-request-id"] == "from-the-site-1"
+    for bad in ("short", "x" * 65, 'has "quotes" in it'):
+        made = client.get("/suggest", headers={"X-Request-ID": bad}).headers["x-request-id"]
+        assert made != bad and len(made) == 16
+
+
+def test_a_crash_is_logged_with_its_request(client, log_lines):
+    assert client.get("/broken").status_code == 500
+    crash, line = log_lines()
+    assert "a bug" in crash["error"] and crash["request_id"] == line["request_id"]
+    assert (line["route"], line["status"], line["level"]) == ("/broken", 500, "warning")
+
+
+def test_unknown_paths_and_methods_are_not_kept(client, log_lines):
+    client.get("/wp-admin/setup.php")
+    client.request("INVENTED", "/suggest")
+    lines = requests_in(log_lines())
+    assert [(line["method"], line["route"]) for line in lines] == [("GET", "(no route)"), ("OTHER", "/suggest")]
+
+
+def test_a_refused_request_is_logged_as_limited(client, clock, log_lines):
+    for _ in range(SUGGEST.count + 1):
+        client.get("/suggest")
+    *_, refused = requests_in(log_lines())
+    assert (refused["route"], refused["limit"], refused["status"]) == ("(limited)", "suggest", 429)
+
+
+def test_a_log_line_is_one_line_of_json():
+    record = logging.makeLogRecord({"name": "x", "levelname": "INFO", "msg": "two\nlines %s", "args": ("도깨비",)})
+    record.color_message = "\x1b[1mthe same\x1b[0m"
+    line = JsonFormatter().format(record)
+    assert "\n" not in line and "도깨비" in line
+    assert set(json.loads(line)) == {"ts", "level", "logger", "msg"}
+
+
+def test_the_real_setup_is_quiet_about_searches(monkeypatch, capsys):
+    root = logging.getLogger()
+    names = ("", "seoulmate", "httpx", "sentence_transformers", "uvicorn", "uvicorn.error", "uvicorn.access")
+    before = [(logging.getLogger(n), logging.getLogger(n).level, logging.getLogger(n).disabled) for n in names]
+    handlers = root.handlers[:]
+    monkeypatch.delenv("SEOULMATE_LOG_LEVEL", raising=False)
+    monkeypatch.delenv("SEOULMATE_LOG_FORMAT", raising=False)
+    try:
+        setup_logging()
+        logging.getLogger("seoulmate.app").debug("Expanded Query: goblin")
+        logging.getLogger("uvicorn.access").info("GET /recommend?title=goblin")
+        logging.getLogger("uvicorn.error").info("Application startup complete.")
+        [line] = capsys.readouterr().err.splitlines()
+        assert json.loads(line)["msg"] == "Application startup complete."
+        # sentence-transformers draws a progress bar per search when its logger is at INFO.
+        assert logging.getLogger("sentence_transformers").getEffectiveLevel() == logging.WARNING
+        monkeypatch.setenv("SEOULMATE_LOG_LEVEL", "debug")
+        setup_logging()
+        assert logging.getLogger("seoulmate.app").isEnabledFor(logging.DEBUG)
+    finally:
+        root.handlers[:] = handlers
+        for logger, level, disabled in before:
+            logger.setLevel(level)
+            logger.disabled = disabled

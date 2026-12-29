@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from starlette.responses import JSONResponse
 
 from auth import AuthenticatedUser
+from request_log import LIMITED
 
 log = logging.getLogger("seoulmate.limits")
 
@@ -158,6 +159,7 @@ class RateLimitMiddleware:
             group, limit = "other", OTHER
         wait = self.limiter.hit((group, who), limit)
         if wait:
+            scope[LIMITED] = group
             response = JSONResponse(
                 {"detail": too_many(wait)}, status_code=429, headers={"Retry-After": str(wait)}
             )

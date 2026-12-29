@@ -14,14 +14,18 @@ import uuid
 from contextvars import ContextVar
 from datetime import datetime, timezone
 
-from latency import LATENCY
+from latency import LATENCY, route_key
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 access_log = logging.getLogger("seoulmate.request")
+LIMITED = "seoulmate.limited"  # rate_limit.py puts the limit's name here when it refuses a request
 
 # A caller may send its own id (letters, digits, - and _), so both logs show the same one.
 VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
-_STANDARD_FIELDS = set(vars(logging.makeLogRecord({}))) | {"message", "asctime"}
+# uvicorn adds color_message: its own text again, with terminal colours.
+_STANDARD_FIELDS = set(vars(logging.makeLogRecord({}))) | {"message", "asctime", "color_message"}
+# A caller can invent any method; each new one would be kept as a route of its own.
+METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 
 
 class JsonFormatter(logging.Formatter):
@@ -59,6 +63,8 @@ def setup_logging() -> None:
         logging.getLogger(name).propagate = True
     logging.getLogger("uvicorn.access").disabled = True
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    # At INFO it also draws a progress bar for every search that it encodes.
+    logging.getLogger("sentence_transformers").setLevel(logging.WARNING)
 
 
 def route_template(scope) -> str:
@@ -97,13 +103,11 @@ class RequestLogMiddleware:
             raise
         finally:
             ms = round((time.perf_counter() - started) * 1000, 1)
-            route = route_template(scope)
-            method = scope["method"]
+            method = scope["method"] if scope["method"] in METHODS else "OTHER"
+            entry = {"method": method, "route": route_template(scope), "status": status, "ms": ms}
+            if scope.get(LIMITED):  # refused before routing, so there is no route to name
+                entry.update(route="(limited)", limit=scope[LIMITED])
             if method != "OPTIONS":
-                LATENCY.add(f"{method} {route}", ms, status)
-            access_log.log(
-                logging.WARNING if status >= 500 else logging.INFO,
-                "request",
-                extra={"method": method, "route": route, "status": status, "ms": ms},
-            )
+                LATENCY.add(route_key(entry), ms, status)
+            access_log.log(logging.WARNING if status >= 500 else logging.INFO, "request", extra=entry)
             request_id_var.reset(token)

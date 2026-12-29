@@ -16,6 +16,13 @@ def percentile(values: list[float], percent: float) -> float:
     return ordered[rank - 1]
 
 
+def route_key(entry: dict) -> str:
+    """The name to count a request line by: "GET /recommend", or "(limited) search" when it was refused."""
+    if entry.get("limit"):
+        return f"(limited) {entry['limit']}"
+    return f"{entry['method']} {entry['route']}"
+
+
 def summarize(samples: list[tuple[float, int]]) -> dict:
     """Counts and percentiles for (milliseconds, status) pairs."""
     times = [ms for ms, _ in samples]
