@@ -2,6 +2,31 @@
 
 What to do on the server (Azure VM), in GitHub and in Vercel. Backups have their own page: [BACKUPS.md](BACKUPS.md).
 
+## Going live the first time
+
+For the ten changes of 2026-12-29. Do these in order; afterwards only "Update the server" is needed.
+
+1. **Before the merge:** make the trusted key and the backup passphrase, and save them ("The trusted key" below, and
+   "Setup" in [BACKUPS.md](BACKUPS.md)).
+2. **On the server**, see which settings start to count now. Until now, `SEOULMATE_` lines in this file did nothing:
+
+   ```bash
+   grep '^SEOULMATE_' ~/SeoulMate/backend/.env | cut -d= -f1
+   ```
+
+3. **Merge** when all checks are green. Vercel then deploys the website by itself. Until step 5, reporting a post fails.
+4. **Backup:** in GitHub, Actions > Backup > Run workflow. Go on only when it is green.
+5. **Update the server.** The deploy script isn't there yet, so take it from `main` this one time:
+
+   ```bash
+   cd ~/SeoulMate && git fetch origin main && git show origin/main:scripts/deploy_server.sh > /tmp/deploy.sh && bash /tmp/deploy.sh --migrate
+   ```
+
+6. **Check:** run "API monitor" by hand in GitHub Actions. It should be green, without "Visitor limits are off". If that
+   warning shows, see "Request limits".
+7. **Add yourself as moderator** (last section), and open a few pages: search, a drama, the community.
+8. **Run both search suites** against the live API, as `SESSION.md` says, and tick the list there.
+
 ## Update the server
 
 ```bash
@@ -75,8 +100,8 @@ The numbers are at the top of `backend/rate_limit.py`. To switch all limits off 
 grep -rn "X-Forwarded-For" /etc/nginx/sites-enabled/
 ```
 
-It must show `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. If it is missing, the visitor limits stay
-off, and the log says "visitor limits are off". Add the line inside the `location` block that has `proxy_pass`, then:
+It must show `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. If it is missing, nobody is limited,
+and the "API monitor" run warns "Visitor limits are off". Add the line inside the `location` block that has `proxy_pass`, then:
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx

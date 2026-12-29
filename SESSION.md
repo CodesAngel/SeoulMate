@@ -5,9 +5,10 @@ Last updated 2026-12-29.
 
 ## Start here
 
-Everything is merged and live, up to PR #37: the website on Vercel and the Azure server, with the live database at
+The ten production changes below are built on branch `claude/hopeful-bell-4qm2x6`, but not merged or live.
+Everything before them is merged and live, up to PR #37: the website on Vercel and the Azure server, with the live database at
 migration `c3f7b1d8e256`. Tested live on 2026-12-28: `search_regression_suite.py` 180/180 and `search_audit.py` 224/224.
-Nothing waits for a server update, and no pull request is open.
+No pull request is open.
 
 1. **Check signed in on the live site.** Only tested with sample data so far: mark an episode, rate a drama, write and
    change a post, a private note, hours and badges on Account, share a list and stop sharing it, install as an app.
@@ -18,6 +19,13 @@ Nothing waits for a server update, and no pull request is open.
 ### Production list: apply in this order
 
 Plan each one first, then build it after approval. Tick it here when it is live.
+
+All ten are planned (`docs/plans/PRODUCTION_PLAN.md`), built and tested on the branch (2026-12-29). Next: "Going live the
+first time" in `docs/deployment/OPERATIONS.md`. Never run yet: the workflows Backup and API monitor, the `integration` job in
+Tests, and anything against PostgreSQL 17 or the real server.
+
+Known and left: somebody who deleted their account but still has a valid sign-in gets a server error when posting or
+saving (401 would be right), and half an emoji in a note gives a server error. Both are older than these changes.
 
 Do now:
 - [ ] 1. Automated backups
@@ -35,15 +43,12 @@ Do next:
 
 ### Updating the server
 
-To update the Azure server after a merge, one at a time:
-- `cd ~/SeoulMate && git pull && git log --oneline -1` (if it complains about local changes,
-  look at them first, don't force)
-- only when the merge has a new migration: `.venv/bin/python -m alembic upgrade head`
-- `sudo systemctl restart seoulmate-api` (up after one to two minutes)
-- `systemctl status seoulmate-api --no-pager | head -5` (the start time must be just now)
+After a merge: `bash ~/SeoulMate/scripts/deploy_server.sh` on the server (`--migrate` when it asks for it, `--rollback` to
+undo). Details in `docs/deployment/OPERATIONS.md`.
 
 Then run both suites above with
-`SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com`. They only read, and can
+`SEOULMATE_API_URL=https://seoulmate.indiasouthcentral.cloudapp.azure.com` and `SEOULMATE_TRUSTED_KEY` set to the server's key;
+without the key they run into the search limit. They only read, and can
 run at the same time.
 
 ## The website (new in PRs #31 to #36)
@@ -109,7 +114,7 @@ Known limits of the PR #27 fixes:
 | Real-world searches | 52/52, Hit@1 98.1% |
 | Regression suite | 180/180 |
 | Search audit (`search_audit.py`) | 224/224; 84% on wordings never tuned for (blind round of 43) |
-| pytest | 246 passed |
+| pytest | 511 passed: 330, and 181 more with a PostgreSQL (`SEOULMATE_TEST_DATABASE_URL`) |
 
 Full history and everything tried: `tests/reports/search_quality_2026-12-27.md`.
 

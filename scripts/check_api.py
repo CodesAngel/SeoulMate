@@ -16,8 +16,9 @@ API_URL = "https://seoulmate.indiasouthcentral.cloudapp.azure.com"
 MAX_P95_MS = 2000
 MAX_ERROR_SHARE = 0.05
 MIN_REQUESTS = 20  # with fewer, P95 is just the slowest request
-TRIES = 3
-WAIT_SECONDS = 20
+# Together longer than a normal restart, which takes one to two minutes.
+TRIES = 4
+WAIT_SECONDS = 45
 
 
 def fetch(path: str, key: str = "") -> tuple[int, dict]:
