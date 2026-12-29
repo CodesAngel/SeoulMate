@@ -363,3 +363,53 @@ def test_the_real_setup_is_quiet_about_searches(monkeypatch, capsys):
         for logger, level, disabled in before:
             logger.setLevel(level)
             logger.disabled = disabled
+
+
+# Response times
+
+
+def test_percentiles_are_times_that_a_request_had():
+    values = [float(n) for n in range(100, 0, -1)]
+    assert [percentile(values, p) for p in (50, 95, 99)] == [50, 95, 99]
+    assert percentile([7.0], 95) == 7
+    assert percentile([1.0, 900.0], 95) == 900
+
+
+def test_refused_requests_do_not_make_a_route_look_fast():
+    numbers = summarize([(100.0, 200)] * 10 + [(300.0, 503)] * 10 + [(0.1, 429)] * 1000)
+    assert (numbers["count"], numbers["p50_ms"], numbers["p95_ms"]) == (20, 100, 300)
+    assert (numbers["errors"], numbers["limited"]) == (10, 1000)
+    only_refused = summarize([(0.1, 429)])
+    assert (only_refused["count"], only_refused["p95_ms"], only_refused["max_ms"]) == (0, None, None)
+
+
+def test_the_window_forgets(clock):
+    window = LatencyWindow(window=60, clock=clock)
+    window.add("GET /old", 5, 200)
+    window.add("GET /a", 1000, 200)
+    clock.now += 40
+    window.add("GET /a", 10, 200)
+    window.add("GET /a", 20, 200)
+    assert list(window.summary()) == ["GET /a", "GET /old"], "busiest first"
+    clock.now += 30
+    assert list(window.summary()) == ["GET /a"]
+    assert window.summary()["GET /a"]["max_ms"] == 20
+
+
+def test_response_times_need_the_key(client, app, monkeypatch):
+    assert client.get("/ops/latency").status_code == 404
+    monkeypatch.setenv("SEOULMATE_TRUSTED_KEY", "right")
+    assert client.get("/ops/latency", headers={"X-SeoulMate-Key": "wrong"}).json() == {"detail": "Not Found"}
+    for _ in range(SUGGEST.count + 3):
+        client.get("/suggest")
+    client.options("/suggest")
+    key = {"X-SeoulMate-Key": "right"}
+    found = client.get("/ops/latency", headers=key).json()
+    assert found["routes"]["GET /suggest"]["count"] == SUGGEST.count
+    assert found["routes"]["GET /suggest"]["limited"] == 0
+    assert found["routes"]["(limited) suggest"]["limited"] == 3
+    assert not any("OPTIONS" in route for route in found["routes"])
+    assert found["visitor_limits"] is True
+    local = TestClient(app, client=("127.0.0.1", 1))
+    assert local.get("/ops/latency", headers=key).json()["visitor_limits"] is False
+    assert "/ops/latency" not in client.get("/openapi.json").json()["paths"]

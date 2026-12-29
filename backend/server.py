@@ -18,7 +18,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from database import session as database
 from latency import LATENCY, WINDOW_SECONDS
-from rate_limit import LIMITER, RateLimitMiddleware, is_trusted
+from rate_limit import LIMITER, RateLimitMiddleware, is_trusted, visitor
 from request_log import RequestLogMiddleware
 
 log = logging.getLogger("seoulmate.server")
@@ -78,4 +78,6 @@ def set_up_server(app: FastAPI, origins: list[str]) -> None:
         """Response times per route over the last hour. Needs the trusted key."""
         if not is_trusted(dict(request.scope["headers"])):
             raise HTTPException(status_code=404, detail="Not Found")
-        return {"window_seconds": WINDOW_SECONDS, "routes": LATENCY.summary()}
+        # False when called from outside means that Nginx hides who is calling, so nobody is limited.
+        limits_on = LIMITER.enabled and visitor(request.client and request.client.host) is not None
+        return {"window_seconds": WINDOW_SECONDS, "visitor_limits": limits_on, "routes": LATENCY.summary()}
