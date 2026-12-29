@@ -29,7 +29,7 @@ MINA, JUN = str(uuid.uuid4()), str(uuid.uuid4())
 pytestmark = pytest.mark.skipif(not shutil.which("gpg"), reason="needs gpg")
 
 # The account tables with the parts of Supabase's that can trouble a restore: generated columns,
-# partial and expression indexes, a check, row security, and many more columns than the stub.
+# partial and expression indexes, comments on indexes, a check, row security, and many more columns than the stub.
 REAL_AUTH = """
 ALTER TABLE auth.users
     ADD instance_id uuid, ADD aud varchar(255), ADD role varchar(255), ADD encrypted_password varchar(255),
@@ -49,6 +49,8 @@ ALTER TABLE auth.identities
     ADD last_sign_in_at timestamptz,
     ADD CONSTRAINT identities_provider_id_provider_unique UNIQUE (provider_id, provider);
 CREATE INDEX identities_email_idx ON auth.identities (email text_pattern_ops);
+COMMENT ON INDEX auth.users_email_partial_key IS 'Auth: only when is_sso_user is false';
+COMMENT ON INDEX auth.identities_email_idx IS 'Auth: queries on the email column';
 ALTER TABLE auth.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE auth.identities ENABLE ROW LEVEL SECURITY;
 -- Supabase's own function in public, for its own event trigger: not ours to restore.
