@@ -172,7 +172,11 @@ def get_watch_stats(
     reviews = db.scalar(
         select(func.count())
         .select_from(CommunityPost)
-        .where(CommunityPost.user_id == current_user.id, CommunityPost.post_type == "review")
+        .where(
+            CommunityPost.user_id == current_user.id,
+            CommunityPost.post_type == "review",
+            CommunityPost.hidden_at.is_(None),
+        )
     )
     return {
         "hours": round(minutes / 60),

@@ -19,10 +19,12 @@ from database.models import (
     CommunityPost,
     CommunityReaction,
     Drama,
+    Moderator,
     Profile,
 )
 from database.session import get_db
 from database.settings import storage_url
+from rate_limit import count_action
 
 PostType = Literal["discussion", "review", "recommendation"]
 
@@ -116,6 +118,9 @@ class CommunityCommentResponse(BaseModel):
     updated_at: datetime
     author: AuthorSummary
     is_author: bool = False
+    # Only its author and moderators ever get a hidden comment.
+    is_hidden: bool = False
+    hidden_reason: str | None = None
 
 
 class CommunityPostResponse(BaseModel):
@@ -133,6 +138,9 @@ class CommunityPostResponse(BaseModel):
     drama: DramaSummary | None = None
     is_liked_by_me: bool = False
     is_author: bool = False
+    # Only its author and moderators ever get a hidden post.
+    is_hidden: bool = False
+    hidden_reason: str | None = None
 
 
 class CommunityPostsListResponse(BaseModel):
@@ -174,6 +182,47 @@ def calculate_trending_score(likes: int, comments: int, created_at: datetime) ->
 TRENDING_WINDOW_DAYS = 30
 
 
+def is_moderator(db: Session, user: AuthenticatedUser | None) -> bool:
+    """Costs a database round trip: on ordinary requests, ask only when something hidden is involved."""
+    return user is not None and db.get(Moderator, user.id) is not None
+
+
+def visible_post(db: Session, post_id: UUID, user: AuthenticatedUser | None) -> CommunityPost:
+    """The post, or 404. A hidden post exists only for its author and moderators."""
+    post = db.scalar(select(CommunityPost).where(CommunityPost.id == post_id))
+    if post and (
+        post.hidden_at is None or (user and user.id == post.user_id) or is_moderator(db, user)
+    ):
+        return post
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND, detail="Community post not found"
+    )
+
+
+def visible_comment(db: Session, comment_id: UUID, user: AuthenticatedUser) -> CommunityComment:
+    """The comment, or 404. A hidden post hides its comments too, but never someone's own comment."""
+    row = db.execute(
+        select(CommunityComment, CommunityPost.hidden_at, CommunityPost.user_id)
+        .join(CommunityPost, CommunityPost.id == CommunityComment.post_id)
+        .where(CommunityComment.id == comment_id)
+    ).first()
+    if row:
+        comment, post_hidden_at, post_author = row
+        public = comment.hidden_at is None and (post_hidden_at is None or post_author == user.id)
+        if public or comment.user_id == user.id or is_moderator(db, user):
+            return comment
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found")
+
+
+def refuse_hidden(item: CommunityPost | CommunityComment) -> None:
+    """For actions that nobody can do on something hidden."""
+    if item.hidden_at is not None:
+        kind = "post" if isinstance(item, CommunityPost) else "comment"
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=f"This {kind} was hidden by a moderator"
+        )
+
+
 def _engagement_counts(db: Session, post_ids: list[UUID]) -> tuple[dict[UUID, int], dict[UUID, int]]:
     """Like and comment counts per post, in two grouped queries."""
     if not post_ids:
@@ -188,7 +237,7 @@ def _engagement_counts(db: Session, post_ids: list[UUID]) -> tuple[dict[UUID, in
     ).all()
     comments = db.execute(
         select(CommunityComment.post_id, func.count())
-        .where(CommunityComment.post_id.in_(post_ids))
+        .where(CommunityComment.post_id.in_(post_ids), CommunityComment.hidden_at.is_(None))
         .group_by(CommunityComment.post_id)
     ).all()
     return dict(likes), dict(comments)
@@ -263,7 +312,7 @@ def list_community_posts(
     db: Session = Depends(get_db),
 ):
     """List community posts with filtering, search, and deterministic trending / recency sort."""
-    stmt = select(CommunityPost)
+    stmt = select(CommunityPost).where(CommunityPost.hidden_at.is_(None))
 
     if post_type:
         stmt = stmt.where(CommunityPost.post_type == post_type)
@@ -346,7 +395,7 @@ def get_homepage_trending(
     db: Session = Depends(get_db),
 ):
     """Get exactly four top trending community posts for the homepage."""
-    top_four = _trending_page(db, select(CommunityPost), 0, 4)
+    top_four = _trending_page(db, select(CommunityPost).where(CommunityPost.hidden_at.is_(None)), 0, 4)
     if not top_four:
         return []
 
@@ -359,7 +408,7 @@ def get_homepage_trending(
         commenter_rows = db.execute(
             select(CommunityComment.post_id, Profile.avatar_path)
             .join(Profile, Profile.id == CommunityComment.user_id, isouter=True)
-            .where(CommunityComment.post_id.in_(post_ids))
+            .where(CommunityComment.post_id.in_(post_ids), CommunityComment.hidden_at.is_(None))
             .order_by(desc(CommunityComment.created_at))
         ).all()
         for pid, av_path in commenter_rows:
@@ -405,11 +454,7 @@ def get_community_post(
     db: Session = Depends(get_db),
 ):
     """Retrieve full details of a single post."""
-    post = db.scalar(select(CommunityPost).where(CommunityPost.id == post_id))
-    if not post:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Community post not found"
-        )
+    post = visible_post(db, post_id, user)
 
     like_count = (
         db.scalar(
@@ -422,7 +467,12 @@ def get_community_post(
     )
 
     comment_count = (
-        db.scalar(select(func.count()).where(CommunityComment.post_id == post_id)) or 0
+        db.scalar(
+            select(func.count()).where(
+                CommunityComment.post_id == post_id, CommunityComment.hidden_at.is_(None)
+            )
+        )
+        or 0
     )
 
     is_liked = False
@@ -452,6 +502,8 @@ def get_community_post(
         drama=serialize_drama(post.drama),
         is_liked_by_me=is_liked,
         is_author=bool(user and user.id == post.user_id),
+        is_hidden=post.hidden_at is not None,
+        hidden_reason=post.hidden_reason,
     )
 
 
@@ -464,11 +516,22 @@ def list_post_comments(
     db: Session = Depends(get_db),
 ):
     """List all comments for a post, ordered oldest-first."""
-    comments = db.scalars(
-        select(CommunityComment)
+    rows = db.execute(
+        select(CommunityComment, CommunityPost.hidden_at, CommunityPost.user_id)
+        .join(CommunityPost, CommunityPost.id == CommunityComment.post_id)
         .where(CommunityComment.post_id == post_id)
         .order_by(CommunityComment.created_at.asc())
     ).all()
+    if not rows:
+        return []
+    comments = [row[0] for row in rows]
+    _, post_hidden_at, post_author = rows[0]
+    if post_hidden_at or any(c.hidden_at for c in comments):
+        my_id = user.id if user else None
+        if not is_moderator(db, user):
+            if post_hidden_at and post_author != my_id:
+                return []  # the same answer as for a deleted post
+            comments = [c for c in comments if c.hidden_at is None or c.user_id == my_id]
 
     return [
         CommunityCommentResponse(
@@ -480,6 +543,8 @@ def list_post_comments(
             updated_at=c.updated_at,
             author=serialize_author(c.author, c.user_id),
             is_author=bool(user and user.id == c.user_id),
+            is_hidden=c.hidden_at is not None,
+            hidden_reason=c.hidden_reason,
         )
         for c in comments
     ]
@@ -509,6 +574,7 @@ def create_community_post(
                 detail=f"Drama with ID {payload.drama_id} does not exist",
             )
 
+    count_action("post", user)
     post = CommunityPost(
         id=uuid.uuid4(),
         user_id=user.id,
@@ -549,17 +615,14 @@ def update_community_post(
     db: Session = Depends(get_db),
 ):
     """Update a post. Authors only."""
-    post = db.scalar(select(CommunityPost).where(CommunityPost.id == post_id))
-    if not post:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Community post not found"
-        )
+    post = visible_post(db, post_id, user)
 
     if post.user_id != user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You can only edit your own posts",
         )
+    refuse_hidden(post)
 
     if payload.post_type is not None:
         post.post_type = payload.post_type
@@ -593,7 +656,12 @@ def update_community_post(
         or 0
     )
     comment_count = (
-        db.scalar(select(func.count()).where(CommunityComment.post_id == post_id)) or 0
+        db.scalar(
+            select(func.count()).where(
+                CommunityComment.post_id == post_id, CommunityComment.hidden_at.is_(None)
+            )
+        )
+        or 0
     )
     is_liked = bool(
         db.scalar(
@@ -630,11 +698,7 @@ def delete_community_post(
     db: Session = Depends(get_db),
 ):
     """Delete a post. Authors only."""
-    post = db.scalar(select(CommunityPost).where(CommunityPost.id == post_id))
-    if not post:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Community post not found"
-        )
+    post = visible_post(db, post_id, user)
 
     if post.user_id != user.id:
         raise HTTPException(
@@ -659,12 +723,9 @@ def create_comment(
     db: Session = Depends(get_db),
 ):
     """Add a comment to a community post."""
-    post = db.scalar(select(CommunityPost).where(CommunityPost.id == post_id))
-    if not post:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Community post not found"
-        )
+    refuse_hidden(visible_post(db, post_id, user))
 
+    count_action("comment", user)
     comment = CommunityComment(
         id=uuid.uuid4(),
         post_id=post_id,
@@ -698,17 +759,14 @@ def update_comment(
     db: Session = Depends(get_db),
 ):
     """Edit an existing comment. Authors only."""
-    comment = db.scalar(select(CommunityComment).where(CommunityComment.id == comment_id))
-    if not comment:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found"
-        )
+    comment = visible_comment(db, comment_id, user)
 
     if comment.user_id != user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You can only edit your own comments",
         )
+    refuse_hidden(comment)
 
     if payload.body is not None:
         comment.body = payload.body
@@ -739,11 +797,7 @@ def delete_comment(
     db: Session = Depends(get_db),
 ):
     """Delete a comment. Authors only."""
-    comment = db.scalar(select(CommunityComment).where(CommunityComment.id == comment_id))
-    if not comment:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found"
-        )
+    comment = visible_comment(db, comment_id, user)
 
     if comment.user_id != user.id:
         raise HTTPException(
@@ -763,11 +817,8 @@ def like_post(
     db: Session = Depends(get_db),
 ):
     """Like a community post (idempotent)."""
-    post = db.scalar(select(CommunityPost).where(CommunityPost.id == post_id))
-    if not post:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Community post not found"
-        )
+    refuse_hidden(visible_post(db, post_id, user))
+    count_action("like", user)
 
     reaction = db.scalar(
         select(CommunityReaction).where(
@@ -810,11 +861,8 @@ def unlike_post(
     db: Session = Depends(get_db),
 ):
     """Remove like from a community post (idempotent)."""
-    post = db.scalar(select(CommunityPost).where(CommunityPost.id == post_id))
-    if not post:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Community post not found"
-        )
+    refuse_hidden(visible_post(db, post_id, user))
+    count_action("like", user)
 
     reaction = db.scalar(
         select(CommunityReaction).where(
