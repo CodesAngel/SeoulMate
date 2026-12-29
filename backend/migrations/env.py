@@ -2,7 +2,7 @@ from logging.config import fileConfig
 from pathlib import Path
 import sys
 
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 from alembic import context
 
@@ -12,6 +12,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from database.base import Base
 from database import models  # noqa: F401
+from database.session import SCRIPT_LIMITS_SQL
 from database.settings import get_database_settings
 
 # this is the Alembic Config object, which provides
@@ -94,6 +95,7 @@ def run_migrations_online() -> None:
         )
 
         with context.begin_transaction():
+            connection.execute(text(SCRIPT_LIMITS_SQL))
             context.run_migrations()
 
 

@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 import json
+import logging
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
@@ -20,6 +21,8 @@ from database.models import Drama, Profile, Rating, WatchlistItem
 from database.session import get_db
 from database.settings import get_database_settings, storage_url
 
+
+logger = logging.getLogger("seoulmate.library")
 
 WatchStatus = Literal["planned", "watching", "completed", "paused", "dropped"]
 router = APIRouter(prefix="/me", tags=["My library"])
@@ -103,7 +106,7 @@ def _record_taste(user_id, drama: Drama, interaction_type: str, rating: float | 
     try:
         taste_listener(str(user_id), drama.catalog_index, interaction_type, rating)
     except Exception as error:  # personalization must never break the library
-        print(f"Warning: taste profile update failed: {error}")
+        logger.warning(f"taste profile update failed: {error}")
 
 
 def _apply_status(item: WatchlistItem, drama: Drama, new_status: str) -> None:

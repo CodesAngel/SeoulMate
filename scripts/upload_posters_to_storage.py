@@ -30,7 +30,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from database.models import Drama  # noqa: E402
-from database.session import SessionLocal  # noqa: E402
+from database.session import SCRIPT_LIMITS_SQL, SessionLocal  # noqa: E402
 from database.settings import get_database_settings  # noqa: E402
 
 
@@ -320,6 +320,7 @@ def update_and_verify_database(tasks: list[dict[str, Any]], drama_count: int) ->
         for task in original_tasks
     ]
     with SessionLocal.begin() as session:
+        session.execute(text(SCRIPT_LIMITS_SQL))
         session.bulk_update_mappings(Drama, mappings)
 
     with SessionLocal() as session:

@@ -26,7 +26,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 def get_jwks_client() -> PyJWKClient:
     settings = get_database_settings()
     jwks_url = f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
-    return PyJWKClient(jwks_url, cache_keys=True)
+    return PyJWKClient(jwks_url, cache_keys=True, timeout=5)
 
 
 def _unauthorized(detail: str = "Invalid or expired access token") -> HTTPException:
