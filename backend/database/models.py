@@ -344,6 +344,12 @@ class CommunityPost(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+    # Set while a moderator hides it. The reason is shown to the author.
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    hidden_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL")
+    )
+    hidden_reason: Mapped[str | None] = mapped_column(String(200))
 
     author: Mapped["Profile"] = relationship("Profile", lazy="joined", foreign_keys=[user_id])
     drama: Mapped["Drama | None"] = relationship("Drama", lazy="joined", foreign_keys=[drama_id])
@@ -397,9 +403,80 @@ class CommunityComment(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+    # Set while a moderator hides it. The reason is shown to the author.
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    hidden_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL")
+    )
+    hidden_reason: Mapped[str | None] = mapped_column(String(200))
 
     post: Mapped["CommunityPost"] = relationship("CommunityPost", back_populates="comments")
     author: Mapped["Profile"] = relationship("Profile", lazy="joined", foreign_keys=[user_id])
+
+
+class Moderator(Base):
+    """Who may hide community content. Rows are added on the server only (scripts/set_moderator.py)."""
+
+    __tablename__ = "moderators"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("profiles.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class CommunityReport(Base):
+    """One member's report of one post or one comment."""
+
+    __tablename__ = "community_reports"
+    __table_args__ = (
+        CheckConstraint(
+            "(post_id IS NULL) <> (comment_id IS NULL)", name="ck_community_reports_one_target"
+        ),
+        CheckConstraint(
+            "reason IN ('spam', 'abuse', 'spoiler', 'other')", name="ck_community_reports_reason"
+        ),
+        CheckConstraint(
+            "status IN ('open', 'resolved', 'dismissed')", name="ck_community_reports_status"
+        ),
+        CheckConstraint("length(details) <= 500", name="ck_community_reports_details_len"),
+        UniqueConstraint("reporter_id", "post_id", name="uq_community_reports_post"),
+        UniqueConstraint("reporter_id", "comment_id", name="uq_community_reports_comment"),
+        Index("ix_community_reports_status_created", "status", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=func.gen_random_uuid(),
+        default=uuid.uuid4,
+    )
+    reporter_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    post_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("community_posts.id", ondelete="CASCADE"), index=True
+    )
+    comment_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("community_comments.id", ondelete="CASCADE"), index=True
+    )
+    reason: Mapped[str] = mapped_column(String(20), nullable=False)
+    details: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="open", default="open")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL")
+    )
 
 
 class CommunityReaction(Base):

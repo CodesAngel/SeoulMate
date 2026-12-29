@@ -4,6 +4,20 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Ten production changes (built, not live yet)
+Plan and engineering review: `docs/plans/PRODUCTION_PLAN.md`. Going live and daily use: `docs/deployment/OPERATIONS.md`.
+- **Backups:** every day the database, accounts, avatars and taste profiles are saved in one encrypted file in a private Hugging Face dataset. Each run restores its own file into an empty PostgreSQL and compares it before uploading (`scripts/backup.py`, `docs/deployment/BACKUPS.md`).
+- **Request limits:** per visitor for searches (60 a minute), suggestions and everything else; per account for posts, comments, likes and reports. The website shows when to try again.
+- **Compression:** the average search answer went from 41,148 to 12,085 bytes.
+- **Database timeouts:** a slow or unreachable database gives a clear message within seconds instead of a request that hangs.
+- **Logs:** one JSON line per request, without search text, addresses or account ids. Response times (P50, P95, P99) per route, and an hourly check that emails when the API is down or slow.
+- **Integration tests** on a real PostgreSQL: migrations, access rules, signed tokens, the API, backup and restore. They found two bugs, both fixed: Alembic's own table was not closed to Supabase's public API, and a NUL character or a far too large number gave a server error.
+- **Deploy script:** `scripts/deploy_server.sh` updates, checks and restarts the API, and goes back to the previous version by itself when a check fails. `--rollback` undoes an update.
+- **Moderators:** a Report button on posts and comments, and a page for moderators to hide, restore or dismiss. Migration `e4b9c2a7d615`. Moderators are added on the server with `scripts/set_moderator.py`.
+- **Pages fade** into each other; the header stays still. Off for people who prefer reduced motion.
+- Settings named `SEOULMATE_*` in `backend/.env` now work; before, they only counted as real environment variables.
+- 511 tests pass (246 before). Search is unchanged: 0 differences in 710 requests, regression suite 180/180, audit 224/224.
+
 ### Guess the drama has an end
 - A game is 10 posters, with "3 of 10" and a progress bar. Then the score, with balloons from 7 of 10 and confetti for a perfect 10; they fly by once and are left out when someone turned animations off.
 - The dramas they missed, "Play again" and sharing the score on WhatsApp are on the same screen. A low score links to the list for new viewers. The best score stays in the browser. A skipped poster counts as missed.

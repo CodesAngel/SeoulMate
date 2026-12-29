@@ -4,10 +4,11 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, PenLine, Search, X } from "lucide-react";
+import { ArrowRight, PenLine, Search, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { deleteCommunityPost, getCommunityPosts } from "@/lib/api";
 import type { CommunityPostsResponse, PostType } from "@/lib/types";
+import { useIsModerator } from "@/components/community-moderation";
 import { CommunityPostCard } from "@/components/community-post-card";
 import { CommunitySkeleton } from "@/components/community-skeleton";
 
@@ -25,6 +26,7 @@ export function CommunityClient({ initialPosts }: { initialPosts?: CommunityPost
   const initialDrama = searchParams.get("drama_id") || "";
 
   const { user, getAccessToken } = useAuth();
+  const isModerator = useIsModerator();
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
@@ -98,9 +100,16 @@ export function CommunityClient({ initialPosts }: { initialPosts?: CommunityPost
     <div className="shell screen feed-screen">
       <div className="screen-head">
         <h1>Community</h1>
-        <Link href="/community/new" className="primary-button screen-button">
-          <PenLine size={18} aria-hidden="true" /> Write
-        </Link>
+        <div className="head-actions">
+          {isModerator && (
+            <Link href="/community/moderation" className="outline-button">
+              <ShieldCheck size={18} aria-hidden="true" /> <span>Moderation</span>
+            </Link>
+          )}
+          <Link href="/community/new" className="primary-button screen-button">
+            <PenLine size={18} aria-hidden="true" /> Write
+          </Link>
+        </div>
       </div>
 
       <form className="search-field feed-search" role="search" onSubmit={handleSearchSubmit}>

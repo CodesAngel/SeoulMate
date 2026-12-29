@@ -16,7 +16,7 @@ A small Linux VM on Azure (India region). **Live since 2026-10-31** at `https://
 
 Chosen over Hugging Face Spaces, whose free tier no longer runs Docker Spaces (PRO required since 2026).
 
-- **Code**: a clone of the GitHub repo in `~/SeoulMate` on the VM (update with `git pull`).
+- **Code**: a clone of the GitHub repo in `~/SeoulMate` on the VM (update with `scripts/deploy_server.sh`, see [OPERATIONS.md](OPERATIONS.md)).
 - **Python**: `.venv` with only the backend's packages, pinned in `backend/requirements-server.txt` (PyTorch 2.13.0 CPU from the PyTorch CPU index, then `pip install -r backend/requirements-server.txt`).
 - **Search files**, not in Git, streamed from the PC with `tar | ssh` (1.2 GB, 2 minutes; checksums verified):
   - `training/models/sbert-finetuned-full` (1.1 GB) and `training/models/cross-enc-excellent` (88 MB)
@@ -30,7 +30,7 @@ Chosen over Hugging Face Spaces, whose free tier no longer runs Docker Spaces (P
 Common commands:
 
 ```bash
-sudo systemctl restart seoulmate-api        # after git pull or new index files
+sudo systemctl restart seoulmate-api        # after new index files or a change in backend/.env
 journalctl -u seoulmate-api -f              # follow the log
 sudo certbot certificates                   # certificate expiry
 ```

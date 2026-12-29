@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert
 
 
@@ -39,7 +39,7 @@ from database.models import (  # noqa: E402
     Keyword,
     Person,
 )
-from database.session import SessionLocal  # noqa: E402
+from database.session import SCRIPT_LIMITS_SQL, SessionLocal  # noqa: E402
 
 
 DEFAULT_CSV = PROJECT_DIR / "data" / "final" / "kdrama_dataset.csv"
@@ -224,6 +224,7 @@ def import_catalog(
     person_names = sorted({name for items in credits.values() for name, _ in items})
 
     with SessionLocal.begin() as session:
+        session.execute(text(SCRIPT_LIMITS_SQL))
         for batch in chunked(dramas, 500):
             statement = insert(Drama).values(batch)
             excluded = statement.excluded

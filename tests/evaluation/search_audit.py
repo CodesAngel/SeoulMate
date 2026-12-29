@@ -15,6 +15,8 @@ import requests
 from concurrent.futures import ThreadPoolExecutor as T
 
 B = os.environ.get("SEOULMATE_API_URL", "http://127.0.0.1:8001") + "/recommend"
+# Skips the API's limit of 60 searches a minute. Without the variable, requests leaves the header out.
+HEADERS = {"X-SeoulMate-Key": os.environ.get("SEOULMATE_TRUSTED_KEY")}
 YEAR = date.today().year
 
 
@@ -313,7 +315,7 @@ A = [
 
 def run(a):
     i, q, ch = a
-    x = requests.get(B, params={"title": q, "top_n": 8, "debug": True}, timeout=60).json()
+    x = requests.get(B, params={"title": q, "top_n": 8, "debug": True}, headers=HEADERS, timeout=60).json()
     R = x.get("recommendations", [])
     bad = [] if R else ["NO RESULTS"]
     for n, f in ch:

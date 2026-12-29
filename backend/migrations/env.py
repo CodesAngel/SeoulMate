@@ -2,7 +2,7 @@ from logging.config import fileConfig
 from pathlib import Path
 import sys
 
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 from alembic import context
 
@@ -12,6 +12,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from database.base import Base
 from database import models  # noqa: F401
+from database.session import SCRIPT_LIMITS_SQL
 from database.settings import get_database_settings
 
 # this is the Alembic Config object, which provides
@@ -39,6 +40,16 @@ def include_object(object_, name, type_, reflected, compare_to):
     if type_ == "table" and object_.info.get("skip_autogenerate", False):
         return False
     return True
+
+
+def close_version_table(ctx, **_):
+    """Supabase opens every new table in public to its own API, and no migration creates Alembic's table.
+
+    Runs inside the transaction of each migration, so `alembic current` and `check` change nothing.
+    """
+    ctx.connection.execute(text("ALTER TABLE public.alembic_version ENABLE ROW LEVEL SECURITY"))
+    ctx.connection.execute(text("REVOKE ALL ON TABLE public.alembic_version FROM anon, authenticated"))
+
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -91,9 +102,11 @@ def run_migrations_online() -> None:
             target_metadata=target_metadata,
             compare_type=True,
             include_object=include_object,
+            on_version_apply=close_version_table,
         )
 
         with context.begin_transaction():
+            connection.execute(text(SCRIPT_LIMITS_SQL))
             context.run_migrations()
 
 

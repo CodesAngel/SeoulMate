@@ -29,6 +29,8 @@ docs/
 | Document | Purpose |
 | --- | --- |
 | [Deployment architecture](deployment/DEPLOYMENT_ARCHITECTURE.md) | Live since 2026-10-31: website on Vercel, API on an Azure VM, data on hosted Supabase; setup, commands and the developer PC's role |
+| [Operations](deployment/OPERATIONS.md) | Update the server and undo it, request limits, logs, response times, moderators |
+| [Backups](deployment/BACKUPS.md) | What is saved every day, how to set it up, and how to restore it |
 
 ## Plans
 

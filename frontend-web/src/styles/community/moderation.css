@@ -1,0 +1,40 @@
+/* REPORTS AND MODERATION: components/community-moderation.tsx, moderation-client.tsx */
+.sheet-form { display: grid; gap: 16px; padding: 0 12px 6px; }
+.sheet-form > p { margin: 0; line-height: 1.5; color: var(--ink-soft); }
+.sheet-form > .form-error { color: #B3261E; }
+[data-theme="dark"] .sheet-form > .form-error { color: #FF9A92; }
+.sheet-form fieldset { margin: 0; padding: 0; border: 0; }
+.sheet-form legend { padding: 0 0 4px; font-weight: 600; }
+.sheet-form fieldset label { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.sheet-form input[type="radio"] { flex: none; width: 20px; height: 20px; accent-color: #C63C6D; }
+.sheet-form .primary-button { min-height: 50px; font-weight: 600; }
+.moderated-note { display: flex; gap: 10px; margin: 14px 0; padding: 12px 14px; border-radius: 14px; background: var(--c-orchid-light); color: var(--c-mulberry); font-size: .95rem; line-height: 1.5; }
+.moderated-note svg { flex: none; margin-top: 2px; }
+.moderated-note p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.moderated-note strong { font-weight: 600; }
+.moderated-note span { display: block; }
+.comment-item-card .moderated-note { margin: 0; }
+.detail-action-bar { flex-wrap: wrap; row-gap: 4px; }
+.detail-moderation { display: flex; align-items: center; gap: 4px 8px; margin-left: auto; }
+.detail-moderation .comment-action-btn { min-height: 44px; font-size: .88rem; color: var(--c-ink-soft); }
+.post-menu-item { white-space: nowrap; }
+[data-theme="dark"] .comment-action-btn:not(.delete) { color: var(--c-ink-soft); }
+.head-actions { display: flex; gap: 8px; }
+.moderation-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; color: var(--c-berry); }
+.moderation-feed:focus { outline: 0; }
+.feed-main .moderation-on { font: 600 1rem/1.4 var(--font-sans); }
+.moderation-text { margin: 6px 0 0; line-height: 1.5; color: var(--ink-soft); overflow-wrap: anywhere; }
+.report-list { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--c-mist); }
+.report-list h3 { margin: 0 0 6px; font-size: .95rem; font-weight: 600; }
+.report-list ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: .95rem; color: var(--ink-soft); }
+.report-list li strong { font-weight: 600; color: var(--ink); }
+.report-list li p { margin: 2px 0 0; line-height: 1.5; overflow-wrap: anywhere; }
+.moderation-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; }
+@media (max-width: 780px) {
+  .comment-item-header { flex-wrap: wrap; gap: 0 8px; }
+  .comment-action-btn { min-height: 44px; font-size: .84rem; }
+  .post-menu-item { min-height: 44px; font-size: .9rem; }
+  /* Next to the page title there is only room for the icon. */
+  .head-actions .outline-button { width: 44px; padding: 0; }
+  .head-actions .outline-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

@@ -1,0 +1,19 @@
+/* The header and the phone menu stay still while the page under them fades. */
+.site-header { view-transition-name: site-header; }
+.mobile-nav { view-transition-name: mobile-nav; }
+::view-transition-group(site-header), ::view-transition-group(mobile-nav) { animation: none; z-index: 1; }
+::view-transition-old(site-header), ::view-transition-old(mobile-nav) { display: none; }
+::view-transition-new(site-header), ::view-transition-new(mobile-nav) { animation: none; }
+
+/* Out quickly, in a little slower: under a quarter of a second together. */
+::view-transition-old(.page) { animation: page-fade 80ms ease-out both reverse; }
+::view-transition-new(.page) { animation: page-fade 150ms ease-in 60ms both; }
+@keyframes page-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Clicks during the fade reach the new page. */
+::view-transition { pointer-events: none; }
+
+/* The "*" in reduced-motion.css doesn't reach these. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

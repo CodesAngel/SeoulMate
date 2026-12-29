@@ -1,0 +1,37 @@
+# Checks every hour that the live API answers, and that its answers are fast enough.
+# A failed run sends an email to the owner. The limits are at the top of scripts/check_api.py.
+name: API monitor
+
+on:
+  schedule:
+    # Off the hour because GitHub delays or drops more runs scheduled at :00.
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the API
+        env:
+          SEOULMATE_TRUSTED_KEY: ${{ secrets.SEOULMATE_TRUSTED_KEY }}
+        run: python3 scripts/check_api.py
+
+  # GitHub disables scheduled workflows after 60 days without repository
+  # activity. Re-enabling this workflow through the API resets that timer.
+  keep-enabled:
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep this schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/api-monitor.yml/enable"

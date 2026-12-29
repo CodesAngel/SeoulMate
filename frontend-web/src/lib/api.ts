@@ -10,11 +10,14 @@ import type {
   WatchStatus,
   AccountProfileResponse,
   CommunityComment,
+  CommunityKind,
   CommunityPost,
   CommunityPostsResponse,
   CreateCommentPayload,
   CreatePostPayload,
+  ModerationQueue,
   PostType,
+  ReportPayload,
   TrendingCommunityPost,
   UpdateCommentPayload,
   UpdatePostPayload,
@@ -139,6 +142,20 @@ export class ApiError extends Error {
   }
 }
 
+/** What to show when a request failed: the API's own words for "too many requests", otherwise the page's text. */
+export function limitMessage(error: unknown, text: string) {
+  return error instanceof ApiError && error.status === 429 ? error.message : text;
+}
+
+/**
+ * The website's own servers make requests for many visitors from a few addresses, so the API must not
+ * limit them as one visitor. The variable has no NEXT_PUBLIC_ in its name: the browser never gets it.
+ */
+export function serverHeaders(): Record<string, string> {
+  const key = typeof window === "undefined" ? process.env.SEOULMATE_TRUSTED_KEY : undefined;
+  return key ? { "X-SeoulMate-Key": key } : {};
+}
+
 async function apiRequest<T>(
   path: string,
   init?: RequestInit,
@@ -161,6 +178,7 @@ async function apiRequest<T>(
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
+        ...serverHeaders(),
         ...init?.headers,
       },
     });
@@ -507,7 +525,7 @@ export async function getCommunityPosts(
   signal?: AbortSignal,
   cacheInit?: RequestInit,
 ): Promise<CommunityPostsResponse> {
-  if (IS_MOCK_MODE) return mock.mockGetCommunityPosts(filters, undefined, signal);
+  if (IS_MOCK_MODE) return mock.mockGetCommunityPosts(filters, accessToken ? mock.MOCK_USER_ID : undefined, signal);
   const params = new URLSearchParams();
   if (filters?.page) params.set("page", String(filters.page));
   if (filters?.limit) params.set("limit", String(filters.limit));
@@ -562,7 +580,7 @@ export async function getCommunityComments(
   accessToken?: string | null,
   signal?: AbortSignal,
 ): Promise<CommunityComment[]> {
-  if (IS_MOCK_MODE) return mock.mockGetCommunityComments(postId, undefined, signal);
+  if (IS_MOCK_MODE) return mock.mockGetCommunityComments(postId, accessToken ? mock.MOCK_USER_ID : undefined, signal);
   const headers = accessToken ? bearerHeaders(accessToken) : undefined;
   return apiRequest<CommunityComment[]>(`/community/posts/${encodeURIComponent(postId)}/comments`, {
     headers,
@@ -669,6 +687,58 @@ export async function unlikeCommunityPost(
       headers: bearerHeaders(accessToken),
     },
   );
+}
+
+
+// ==========================================
+// REPORTS AND MODERATION
+// ==========================================
+
+export async function reportCommunityItem(kind: CommunityKind, id: string, payload: ReportPayload, accessToken: string) {
+  if (IS_MOCK_MODE) return mock.mockReport(kind, id, payload);
+  await apiRequest(`/community/${kind}/${encodeURIComponent(id)}/report`, {
+    method: "POST",
+    headers: bearerHeaders(accessToken),
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getIsModerator(accessToken: string, signal?: AbortSignal): Promise<boolean> {
+  if (IS_MOCK_MODE) return true;
+  const answer = await apiRequest<{ is_moderator: boolean }>("/community/moderation/me", {
+    headers: bearerHeaders(accessToken),
+    signal,
+  });
+  return answer.is_moderator;
+}
+
+export async function getModerationQueue(accessToken: string, signal?: AbortSignal): Promise<ModerationQueue> {
+  if (IS_MOCK_MODE) return mock.mockModerationQueue(signal);
+  return apiRequest<ModerationQueue>("/community/moderation/queue", { headers: bearerHeaders(accessToken), signal });
+}
+
+/** Hides a post or comment, which also closes its reports, or puts it back. */
+export async function setCommunityItemHidden(
+  kind: CommunityKind,
+  id: string,
+  hidden: boolean,
+  reason: string | null,
+  accessToken: string,
+) {
+  if (IS_MOCK_MODE) return mock.mockSetHidden(kind, id, hidden, reason);
+  await apiRequest(`/community/moderation/${kind}/${encodeURIComponent(id)}/hidden`, {
+    method: "PUT",
+    headers: bearerHeaders(accessToken),
+    body: JSON.stringify({ hidden, reason }),
+  });
+}
+
+export async function dismissCommunityReports(kind: CommunityKind, id: string, accessToken: string) {
+  if (IS_MOCK_MODE) return mock.mockDismissReports(kind, id);
+  await apiRequest(`/community/moderation/${kind}/${encodeURIComponent(id)}/dismiss`, {
+    method: "POST",
+    headers: bearerHeaders(accessToken),
+  });
 }
 
 

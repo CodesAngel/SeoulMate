@@ -1,13 +1,14 @@
 from fastapi import Depends, FastAPI, Query, HTTPException, status
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from typing import Literal, Optional
+import logging
 import os
 import pickle
 import faiss
 import numpy as np
 from sentence_transformers import SentenceTransformer, CrossEncoder
+from dotenv import load_dotenv
 from rapidfuzz import process, fuzz
 from rapidfuzz.distance import OSA
 from functools import lru_cache
@@ -29,6 +30,13 @@ import sys
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
+
+from request_log import setup_logging
+
+# backend/.env also holds the SEOULMATE_* settings; a variable that is already set wins.
+load_dotenv(Path(__file__).with_name(".env"))
+setup_logging()  # before the other imports, so their first lines are JSON too
+logger = logging.getLogger("seoulmate.app")
 
 # Import Phase 1 enhancements
 from query_analyzer import ACTOR_ALIASES, STAGE_NAME_FILLER, QueryAnalyzer, QueryIntent, get_search_strategy
@@ -62,14 +70,16 @@ from model_paths import folder_name, index_model_name, select_bi_encoder, select
 from rerank_text import reranker_document
 from similar_people import SimilarActors
 from suggest import Suggester
-from database.session import SessionLocal
+from database.session import SessionLocal, use_api_timeouts
 from database.settings import get_database_settings, storage_url
 from auth import AuthenticatedUser, optional_user, require_user
 import user_library
 from user_library import router as user_library_router
 from community import community_router
+from moderation import router as moderation_router
 from wrapped import router as wrapped_router
 from list_extras import router as list_extras_router
+from server import set_up_server
 
 # ======================================================
 # CONFIGURATION
@@ -97,6 +107,7 @@ app = FastAPI(
     description="Intelligent K-Drama recommendations with AI-powered query understanding and user analytics",
 )
 
+use_api_timeouts()
 database_settings = get_database_settings()
 frontend_origins = {
     database_settings.frontend_url.rstrip("/"),
@@ -104,13 +115,7 @@ frontend_origins = {
     "http://127.0.0.1:3000",
 }
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=sorted(frontend_origins),
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+set_up_server(app, sorted(frontend_origins))
 app.include_router(user_library_router)
 
 
@@ -128,13 +133,14 @@ def record_library_taste(user_id, catalog_index, interaction_type, rating=None):
 
 user_library.taste_listener = record_library_taste
 app.include_router(community_router)
+app.include_router(moderation_router)
 app.include_router(wrapped_router)
 app.include_router(list_extras_router)
 
 # ======================================================
 # STAGE 1 — LOAD MODELS & INDEXES
 # ======================================================
-print("Stage 1: Loading models and FAISS index...")
+logger.info("Stage 1: Loading models and FAISS index...")
 
 # The bi-encoder must be the model that built the FAISS index, and a newly trained
 # model is only used once chosen on purpose: see backend/model_paths.py for the order
@@ -152,16 +158,16 @@ CROSS_ENCODER_MODEL = (
 
 if selected_bi_encoder:
     model_path = str(selected_bi_encoder)
-    print(f"Loading fine-tuned bi-encoder from: {model_path} ({bi_encoder_reason})")
+    logger.info(f"Loading fine-tuned bi-encoder from: {model_path} ({bi_encoder_reason})")
     model = SentenceTransformer(model_path)
 else:
     model_path = MODEL_NAME
-    print(f"No fine-tuned model found, using pretrained: {MODEL_NAME}")
+    logger.info(f"No fine-tuned model found, using pretrained: {MODEL_NAME}")
     model = SentenceTransformer(MODEL_NAME, cache_folder=MODEL_DIR)
 
 index_built_with = index_model_name(INDEX_DIR)
 if index_built_with and index_built_with != folder_name(model_path):
-    print(
+    logger.warning(
         f"WARNING: the index was built with '{index_built_with}' but queries use "
         f"'{folder_name(model_path)}'; results will be poor until the index is rebuilt."
     )
@@ -170,7 +176,7 @@ if index_built_with and index_built_with != folder_name(model_path):
 # asymmetric retrieval; MPNet and other non-E5 models don't use this convention.
 IS_E5_MODEL = "e5" in model_path.lower()
 if IS_E5_MODEL:
-    print("Detected E5-family model — applying query:/passage: prefixes to encoded text.")
+    logger.info("Detected E5-family model — applying query:/passage: prefixes to encoded text.")
 
 index = faiss.read_index(os.path.join(INDEX_DIR, "index.faiss"))
 
@@ -243,7 +249,7 @@ _with_writers = attach_screenwriters(
     metadata,
     [Path(INDEX_DIR) / "dataset.csv", PROJECT_DIR / "data" / "final" / "kdrama_dataset.csv"],
 )
-print(f"Screenwriters attached to {_with_writers} dramas.")
+logger.info(f"Screenwriters attached to {_with_writers} dramas.")
 
 
 def _title_key(value) -> str:
@@ -253,7 +259,7 @@ def _title_key(value) -> str:
 DRAMAS_BY_TITLE: dict[str, list[dict]] = {}
 for _drama in metadata:
     DRAMAS_BY_TITLE.setdefault(_title_key(_drama.get("Title")), []).append(_drama)
-print(f"Posters: {len(metadata)} PostgreSQL mappings attached from Supabase Storage.")
+logger.info(f"Posters: {len(metadata)} PostgreSQL mappings attached from Supabase Storage.")
 
 titles = [m["Title"] for m in metadata]
 corpus = [
@@ -263,12 +269,12 @@ corpus = [
 # Using BM25Plus for better performance (improved IDF handling)
 bm25 = BM25Plus([doc.split() for doc in corpus])
 
-print(f"Loaded {len(metadata)} dramas successfully.")
+logger.info(f"Loaded {len(metadata)} dramas successfully.")
 
 # ======================================================
 # STAGE 1.5 — INITIALIZE PHASE 1 ENHANCEMENTS
 # ======================================================
-print("Stage 1.5: Initializing Phase 1 enhancements...")
+logger.info("Stage 1.5: Initializing Phase 1 enhancements...")
 query_analyzer = QueryAnalyzer()
 query_analyzer.set_known_actors(
     member for m in metadata for member in str(m.get("Cast", "") or "").split(",")
@@ -280,14 +286,14 @@ CAST_CREDITS = Counter(
     if member.strip()
 )
 analytics_tracker = get_tracker()
-print("✓ Query analyzer and analytics tracker initialized.")
+logger.info("✓ Query analyzer and analytics tracker initialized.")
 
 # ======================================================
 # STAGE 2 — LOAD OPTIONAL RERANKER
 # ======================================================
 try:
-    print("Stage 2: Loading cross-encoder reranker...")
-    print(f"   {CROSS_ENCODER_MODEL} ({cross_encoder_reason})")
+    logger.info("Stage 2: Loading cross-encoder reranker...")
+    logger.info(f"   {CROSS_ENCODER_MODEL} ({cross_encoder_reason})")
     # A reranker trained by step 5 records the text length it learned on.
     reranker_settings_path = Path(CROSS_ENCODER_MODEL) / "seoulmate_reranker.json"
     reranker_max_length = None
@@ -295,11 +301,11 @@ try:
         reranker_max_length = json.loads(reranker_settings_path.read_text())["max_length"]
     reranker = CrossEncoder(CROSS_ENCODER_MODEL, max_length=reranker_max_length)
     use_reranker = True
-    print("Cross-encoder reranker loaded successfully.")
+    logger.info("Cross-encoder reranker loaded successfully.")
 except Exception as e:
     reranker = None
     use_reranker = False
-    print(f"Warning: Could not load reranker ({e}). Continuing without it.")
+    logger.warning(f"Could not load reranker ({e}). Continuing without it.")
 
 RERANK_MODE = os.environ.get("SEOULMATE_RERANK", "off").strip().lower()
 RERANK_DEPTH = int(os.environ.get("SEOULMATE_RERANK_DEPTH", "20"))
@@ -411,13 +417,13 @@ def load_generated_index(filename: str, default=None):
     try:
         with open(path, "r", encoding="utf-8") as handle:
             data = json.load(handle)
-        print(f"Loaded generated index: {filename} ({len(data)} keys)")
+        logger.info(f"Loaded generated index: {filename} ({len(data)} keys)")
         return data
     except FileNotFoundError:
-        print(f"Generated index missing: {filename}; using fallback data.")
+        logger.info(f"Generated index missing: {filename}; using fallback data.")
         return default
     except Exception as exc:
-        print(f"Could not load generated index {filename}: {exc}")
+        logger.warning(f"Could not load generated index {filename}: {exc}")
         return default
 
 
@@ -460,13 +466,13 @@ def load_ranking_config(filename: str):
                 parsed, cursor = decoder.raw_decode(text, cursor)
                 if isinstance(parsed, dict):
                     merge_prior_maps(data, parsed)
-        print(f"Loaded ranking config: {filename}")
+        logger.info(f"Loaded ranking config: {filename}")
         return data
     except FileNotFoundError:
-        print(f"Ranking config missing: {filename}; using empty priors.")
+        logger.info(f"Ranking config missing: {filename}; using empty priors.")
         return {}
     except Exception as exc:
-        print(f"Could not load ranking config {filename}: {exc}")
+        logger.warning(f"Could not load ranking config {filename}: {exc}")
         return {}
 
 
@@ -491,9 +497,9 @@ def load_prior_weights(defaults):
         return weights
     try:
         weights.update(json.loads(override))
-        print(f"Loaded ranking weight override: {weights}")
+        logger.info(f"Loaded ranking weight override: {weights}")
     except Exception as exc:
-        print(f"Could not parse SEOULMATE_PRIOR_WEIGHTS: {exc}")
+        logger.warning(f"Could not parse SEOULMATE_PRIOR_WEIGHTS: {exc}")
     return weights
 
 
@@ -1073,7 +1079,7 @@ def apply_generated_query_profile_boosts(
             current = combined_scores.get(title_key, 0.0)
             ranked_boost = profile["boost"] - (rank * 0.035)
             combined_scores[title_key] = max(current, ranked_boost)
-        print(f"Generated query profile applied: {profile['name']}")
+        logger.debug(f"Generated query profile applied: {profile['name']}")
 
 
 def resolve_title_alias(user_input: str, candidates):
@@ -2577,7 +2583,7 @@ def recommend(
         cache_key = get_cache_key(title, top_n, genre, filters_dict)
         cached = get_cached_result(cache_key)
         if cached:
-            print(f"⚡ Cache hit for query: '{title}'")
+            logger.debug(f"⚡ Cache hit for query: '{title}'")
             _log_search(
                 user_id,
                 session_id,
@@ -2638,12 +2644,12 @@ def recommend(
     if matched_tags:
         debug_info["tags"] = [phrase for phrase, _, _ in matched_tags]
 
-    print(f"🔍 Query Analysis: Intent={intent.value}, Alpha={dynamic_alpha:.2f}")
-    print(f"📝 Expanded Query: {expanded_query}")
+    logger.debug(f"🔍 Query Analysis: Intent={intent.value}, Alpha={dynamic_alpha:.2f}")
+    logger.debug(f"📝 Expanded Query: {expanded_query}")
     if entities.get("genres"):
-        print(f"🎭 Detected Genres: {entities['genres']}")
+        logger.debug(f"🎭 Detected Genres: {entities['genres']}")
     if entities.get("actors"):
-        print(f"🎬 Detected Actors: {entities['actors']}")
+        logger.debug(f"🎬 Detected Actors: {entities['actors']}")
 
     excluded_genres = sorted(exclusions["genres"]) if exclusions else []
     excluded_emotions = sorted(exclusions["moods"]) if exclusions else []
@@ -2692,7 +2698,7 @@ def recommend(
         debug_info["resolved_title"] = title_resolution_match.get("Title")
         debug_info["resolved_source"] = title_match_source
     if title_resolution_match:
-        print(
+        logger.debug(
             f"✓ Title found: {title_resolution_match['Title']} - skipping genre/actor filtering"
         )
         # Skip to search with exact match prioritized
@@ -2706,7 +2712,7 @@ def recommend(
         detected_themes = entities.get("themes", [])
 
         if "genres" in leave_out:
-            print(f"🎯 Genre filtering dropped, nothing matched {detected_genres}")
+            logger.debug(f"🎯 Genre filtering dropped, nothing matched {detected_genres}")
         elif detected_genres and not genre and not detected_themes and not is_similar_query:
             query_genre_filter = detected_genres
             # Filter by detected genres (OR logic - match any detected genre)
@@ -2719,11 +2725,11 @@ def recommend(
                 if r["Title"] in tagged_titles
                 or any(drama_matches_detected_genre(r, g) for g in detected_genres)
             ]
-            print(
+            logger.debug(
                 f"🎯 Genre filtering applied: {len(filtered_metadata)} dramas match genres {detected_genres}"
             )
         elif detected_genres and detected_themes and not genre:
-            print(
+            logger.debug(
                 f"🎯 Genre pre-filter skipped for theme query; ranking will use genres {detected_genres} and themes {detected_themes}"
             )
 
@@ -2748,7 +2754,7 @@ def recommend(
             for r in filtered_metadata
             if any(plays_in(r, actor) for actor in detected_actors)
         ]
-        print(
+        logger.debug(
             f"🎬 Actor filtering applied: {len(filtered_metadata)} dramas with actors {detected_actors}"
         )
 
@@ -2963,7 +2969,7 @@ def recommend(
             "message": "No dramas match your filters. Try broadening your search criteria.",
         }
 
-    print(
+    logger.debug(
         f"Filtered corpus: {len(filtered_metadata)} dramas (from {len(metadata)} total)"
     )
 
@@ -3010,7 +3016,7 @@ def recommend(
             high_confidence_fuzzy_match = typo_title_match
             debug_info["resolved_title"] = drama.get("Title")
             debug_info["resolved_source"] = typo_title_source
-            print(
+            logger.debug(
                 f"Typo title resolved: '{title}' -> '{drama['Title']}' ({typo_title_source})"
             )
 
@@ -3028,7 +3034,7 @@ def recommend(
                 drama = high_confidence_fuzzy_match
                 debug_info["resolved_title"] = drama.get("Title")
                 debug_info["resolved_source"] = f"fuzzy:{score:.1f}"
-                print(
+                logger.debug(
                     f"High-confidence title match: '{title}' -> '{match}' ({score:.1f}%)"
                 )
 
@@ -3055,7 +3061,7 @@ def recommend(
                 drama = next(
                     (m for m in filtered_metadata if m["Title"] == match), None
                 )
-                print(
+                logger.debug(
                     f"Fuzzy match: '{title}' -> '{match}' (confidence: {score:.1f}%)".encode(
                         "utf-8", errors="replace"
                     ).decode(
@@ -3065,7 +3071,7 @@ def recommend(
                 # Use expanded query for better semantic search
                 query_text = f"{drama['Title']} {drama.get('Genre', '')} {drama.get('Description', '')} {drama.get('Cast', '')} {expanded_query}"
             else:
-                print(f"No close match found for '{title}', using expanded query.")
+                logger.debug(f"No close match found for '{title}', using expanded query.")
                 query_text = expanded_query  # Use expanded query
         else:
             query_text = expanded_query
@@ -3075,13 +3081,13 @@ def recommend(
             query_text = "highly rated popular acclaimed must watch korean drama"
         else:
             query_text = expanded_query
-        print(f"Genre/vague query detected, using expanded query: '{query_text}'")
+        logger.debug(f"Genre/vague query detected, using expanded query: '{query_text}'")
     else:
         query_text = f"{drama['Title']} {drama.get('Genre', '')} {drama.get('Description', '')} {drama.get('Cast', '')} {expanded_query}"
 
     title_similarity_mode = bool(drama) and not similar_to
     if title_similarity_mode:
-        print(
+        logger.debug(
             f"Title similarity mode: using '{drama['Title']}' as the seed drama and suppressing keyword-only matches"
         )
         # Same text rank_similar_dramas() embeds, so its encode is a cache hit.
@@ -3154,7 +3160,7 @@ def recommend(
 
     # Apply genre boost if genres were detected
     if detected_genres:
-        print(f"🚀 Applying genre boost for: {detected_genres}")
+        logger.debug(f"🚀 Applying genre boost for: {detected_genres}")
         for result_title, score in list(combined_scores.items()):
             candidate = next(
                 (m for m in filtered_metadata if m["Title"] == result_title), None
@@ -3187,7 +3193,7 @@ def recommend(
                         pass
 
                     combined_scores[result_title] = score * boost
-                    print(
+                    logger.debug(
                         f"   ✓ Boosted: {result_title} ({matching_count}/{len(detected_genres)} genres, boost={boost:.2f})"
                     )
 
@@ -3244,7 +3250,7 @@ def recommend(
                         decay=genre_prior_decay,
                     )
         else:
-            print(
+            logger.debug(
                 "Generated combo prior matched; single generated genre priors skipped"
             )
 
@@ -3281,7 +3287,7 @@ def recommend(
 
     detected_themes = entities.get("themes", [])
     if detected_themes:
-        print(f"💡 Applying theme boost for: {detected_themes}")
+        logger.debug(f"💡 Applying theme boost for: {detected_themes}")
         detected_theme_set = set(detected_themes)
         for theme_combo, prior_titles in iter_theme_combo_priors():
             if set(theme_combo).issubset(detected_theme_set):
@@ -3392,7 +3398,7 @@ def recommend(
                     combined_scores[result_title] = score * 1.35
 
     if detected_actors:
-        print(f"⭐ Applying actor boost for: {detected_actors}")
+        logger.debug(f"⭐ Applying actor boost for: {detected_actors}")
         for detected_actor in detected_actors:
             prior_titles = ranked_actor_titles(detected_actor, filtered_metadata)[:20]
             if not prior_titles:
@@ -3523,7 +3529,7 @@ def recommend(
         debug_info["extra_prior_terms"] = [
             f"{category}:{term}" for category, term, _ in active_extra_priors[:12]
         ]
-        print(f"Extra priors applied: {debug_info['extra_prior_terms']}")
+        logger.debug(f"Extra priors applied: {debug_info['extra_prior_terms']}")
 
     generated_boosted_count = 0
     if detected_actors or detected_genres or detected_themes:
@@ -3535,7 +3541,7 @@ def recommend(
                 combined_scores[result_title] = score * multiplier
                 generated_boosted_count += 1
         if generated_boosted_count:
-            print(
+            logger.debug(
                 f"Generated index boosts applied to {generated_boosted_count} retrieved results"
             )
 
@@ -3801,7 +3807,7 @@ def recommend(
         # Remove from current position if exists, then prepend
         filtered = [r for r in filtered if r["Title"] != exact_match["Title"]]
         filtered.insert(0, exact_match)
-        print(f"✓ Exact title match injected: {exact_match['Title']}")
+        logger.debug(f"✓ Exact title match injected: {exact_match['Title']}")
 
     alias_match = None if trope_overrides_title else resolve_title_alias(title, metadata)
     resolved_match = alias_match or high_confidence_fuzzy_match
@@ -3813,7 +3819,7 @@ def recommend(
     if resolved_match and not title_similarity_mode:
         filtered = [r for r in filtered if r["Title"] != resolved_match["Title"]]
         filtered.insert(0, resolved_match)
-        print(f"Title match injected: {resolved_match['Title']}")
+        logger.debug(f"Title match injected: {resolved_match['Title']}")
 
     if title_similarity_mode:
         filtered = rank_similar_dramas(drama, filtered_metadata)
@@ -3921,7 +3927,7 @@ def recommend(
         shuffle_pool = quality_pool[len(fixed_head) :]
         rng.shuffle(shuffle_pool)
         filtered = fixed_head + shuffle_pool + filtered[quality_pool_size:]
-        print(f"Applied browse refresh diversification: refresh={refresh}")
+        logger.debug(f"Applied browse refresh diversification: refresh={refresh}")
 
     # Copies: personalization and debug write per-request fields onto results,
     # and the records in `filtered` are the shared catalog dicts.
@@ -4019,7 +4025,7 @@ def recommend(
             order = list(range(RERANK_KEEP_TOP)) + [i for i in order if i >= RERANK_KEEP_TOP]
             top_results = [rerank_candidates[i] for i in order] + top_results[RERANK_DEPTH:]
         except Exception as e:
-            print(f"Reranking failed: {e}")
+            logger.warning(f"Reranking failed: {e}")
 
     # ---- Stage 4.6: PERSONALIZATION (Phase 2 - NEW!) ----
     personalization_info = None
@@ -4042,10 +4048,10 @@ def recommend(
                 top_results, user_profile, apply_boosting=True
             )
 
-            print(
+            logger.debug(
                 f"🎯 Personalization Applied: Alpha {alpha:.2f} → {personalized_alpha:.2f}"
             )
-            print(f"   Boosted based on user preferences")
+            logger.debug(f"   Boosted based on user preferences")
 
             # Prepare personalization info for frontend
             # Calculate average boost for reporting
@@ -4075,7 +4081,7 @@ def recommend(
             }
 
         except Exception as e:
-            print(f"Warning: Personalization failed: {e}")
+            logger.warning(f"Personalization failed: {e}")
             # Continue with non-personalized results
             personalization_info = {"applied": False}
     top_results = top_results[:top_n]
@@ -4267,7 +4273,7 @@ def analyze_query(query: str = Query(..., description="Query to analyze")):
             "confidence": analysis.get("confidence", 0.8),
         }
     except Exception as e:
-        print(f"Analysis failed: {e}")
+        logger.warning(f"Analysis failed: {e}")
         raise HTTPException(status_code=500, detail="Analysis failed")
 
 
@@ -4291,9 +4297,9 @@ def _log_search(user_id, session_id, title, intent, result_titles, filters) -> N
             filters=filters,
             session_id=session_id,
         )
-        print(f"📊 Search logged: {search_id}")
+        logger.debug(f"📊 Search logged: {search_id}")
     except Exception as e:
-        print(f"Warning: Analytics logging failed: {e}")
+        logger.warning(f"Analytics logging failed: {e}")
 
 
 def _is_uuid(value: str) -> bool:
@@ -4474,7 +4480,7 @@ def log_interaction(
         )
         return {"status": "success", "message": "Interaction logged"}
     except Exception as e:
-        print(f"Failed to log interaction: {e}")
+        logger.warning(f"Failed to log interaction: {e}")
         raise HTTPException(status_code=500, detail="Failed to log interaction")
 
 
@@ -4537,10 +4543,8 @@ def get_user_profile(user_id: str, current_user: AuthenticatedUser = Depends(req
         }
     except Exception as e:
         # Log the full error for debugging
-        import traceback
 
-        print(f"ERROR in get_user_profile: {traceback.format_exc()}")
-        print(f"Failed to get user profile: {e}")
+        logger.exception("Failed to get user profile")
         raise HTTPException(status_code=500, detail="Failed to get user profile")
 
 
@@ -4602,7 +4606,7 @@ def rate_drama(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Failed to rate drama: {e}")
+        logger.warning(f"Failed to rate drama: {e}")
         raise HTTPException(status_code=500, detail="Failed to rate drama")
 
 
@@ -4635,7 +4639,7 @@ def reset_user_profile(user_id: str, current_user: AuthenticatedUser = Depends(r
                 "message": f"No profile found for user {user_id} (nothing to reset)",
             }
     except Exception as e:
-        print(f"Failed to reset profile: {e}")
+        logger.warning(f"Failed to reset profile: {e}")
         raise HTTPException(status_code=500, detail="Failed to reset profile")
 
 
@@ -4648,4 +4652,5 @@ if __name__ == "__main__":
     port = int(os.environ.get("SEOULMATE_PORT", "8001"))
     reload_enabled = os.environ.get("SEOULMATE_RELOAD", "1") != "0"
     application = "app:app" if reload_enabled else app
-    uvicorn.run(application, host="127.0.0.1", port=port, reload=reload_enabled)
+    # log_config=None: uvicorn's lines go through setup_logging() as well.
+    uvicorn.run(application, host="127.0.0.1", port=port, reload=reload_enabled, log_config=None)

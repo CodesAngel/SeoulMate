@@ -1,0 +1,110 @@
+# Every day: an encrypted backup of the accounts, user content, avatars and taste profiles,
+# in a private Hugging Face dataset (scripts/backup.py, docs/deployment/BACKUPS.md).
+# The run restores its own encrypted file into the empty PostgreSQL below and compares it
+# before anything is uploaded.
+# This repository is public, and so are its logs and artifacts: never upload the backup as an
+# artifact, and never print anything from the database here.
+name: Backup
+
+on:
+  schedule:
+    # 20:41 UTC: night at the server and early morning at the database, off the hour, and far
+    # from the catalog update (02:23 on the 1st and the 15th).
+    - cron: "41 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # only for the last step, which keeps the schedule enabled
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        # For the restore check only; it disappears with the job. Same major version as Supabase.
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check that all secrets are set
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          SEOULMATE_GITHUB_HF_TOKEN: ${{ secrets.SEOULMATE_GITHUB_HF_TOKEN }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          missing=""
+          for name in DATABASE_URL SUPABASE_URL VM_HOST VM_USER VM_SSH_KEY VM_KNOWN_HOSTS SEOULMATE_GITHUB_HF_TOKEN BACKUP_PASSPHRASE; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::No backup was made. Missing repository secrets:$missing. Secrets stored only in the environment catalog-approval don't work here: a scheduled run can't wait for an approval. Add them under Settings > Secrets and variables > Actions > Repository secrets. See docs/deployment/BACKUPS.md."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install the packages and the PostgreSQL 17 client
+        run: |
+          pins=$(grep -E '^(psycopg\[binary\]|requests)==' backend/requirements-server.txt)
+          pip install -q $pins "huggingface_hub[hf_xet]==1.33.0"
+          # The runner's own pg_dump is older than the server, and then refuses to work.
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Set up the connection to the server
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          (umask 077 && printf '%s\n' "$VM_SSH_KEY" > "$RUNNER_TEMP/vm_key")
+
+      - name: Back up, check and upload
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY_FILE: ${{ runner.temp }}/vm_key
+          HF_TOKEN: ${{ secrets.SEOULMATE_GITHUB_HF_TOKEN }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          VERIFY_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          PG_BIN: /usr/lib/postgresql/17/bin
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+        run: python scripts/backup.py run
+
+      - name: Remove the server key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/vm_key"
+
+      # GitHub disables scheduled workflows after 60 days without repository
+      # activity. Re-enabling this workflow through the API resets that timer.
+      - name: Keep this schedule enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/backup.yml/enable"
