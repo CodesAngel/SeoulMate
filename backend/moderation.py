@@ -24,7 +24,7 @@ from community import (
     visible_post,
 )
 from database.models import CommunityComment, CommunityPost, CommunityReport
-from database.session import get_db
+from database.request_session import get_db
 from rate_limit import count_action
 
 router = APIRouter(prefix="/community", tags=["Moderation"])

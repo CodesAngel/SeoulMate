@@ -22,7 +22,7 @@ from database.models import (
     Moderator,
     Profile,
 )
-from database.session import get_db
+from database.request_session import get_db
 from database.settings import storage_url
 from rate_limit import count_action
 

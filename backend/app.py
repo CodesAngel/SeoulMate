@@ -13,6 +13,7 @@ from rapidfuzz import process, fuzz
 from rapidfuzz.distance import OSA
 from functools import lru_cache
 from rank_bm25 import BM25Plus
+import threading
 import uuid
 import time
 import json
@@ -60,7 +61,7 @@ from query_parts import (
     twist_splits,
 )
 from catalog_facts import attach_screenwriters, described_with_job, drama_origins, has_ended, split_names
-from analytics import get_tracker
+from analytics import clean_logs_daily, get_tracker
 
 # Import Phase 2 enhancements
 from user_profile import get_profile_manager
@@ -79,7 +80,7 @@ from community import community_router
 from moderation import router as moderation_router
 from wrapped import router as wrapped_router
 from list_extras import router as list_extras_router
-from server import set_up_server
+from server import set_up_server, warm_up
 
 # ======================================================
 # CONFIGURATION
@@ -105,6 +106,8 @@ app = FastAPI(
     title="SeoulMate Kdrama Recommendation API",
     version="4.0 (Phase 1)",
     description="Intelligent K-Drama recommendations with AI-powered query understanding and user analytics",
+    # Without this, /docs and /redoc are off too. The local start scripts switch it on.
+    openapi_url="/openapi.json" if os.getenv("SEOULMATE_DOCS") == "1" else None,
 )
 
 use_api_timeouts()
@@ -4241,7 +4244,6 @@ def root():
             "Dynamic Alpha Adjustment",
             "Interaction-based Learning",
         ],
-        "docs": "/docs",
     }
 
 
@@ -4652,5 +4654,8 @@ if __name__ == "__main__":
     port = int(os.environ.get("SEOULMATE_PORT", "8001"))
     reload_enabled = os.environ.get("SEOULMATE_RELOAD", "1") != "0"
     application = "app:app" if reload_enabled else app
+    if not reload_enabled:
+        for job in (warm_up, clean_logs_daily):
+            threading.Thread(target=job, daemon=True).start()
     # log_config=None: uvicorn's lines go through setup_logging() as well.
     uvicorn.run(application, host="127.0.0.1", port=port, reload=reload_enabled, log_config=None)

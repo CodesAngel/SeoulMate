@@ -357,3 +357,41 @@ def test_a_visitor_without_an_account_can_only_use_the_public_routes(api):
             filled = filled.replace(name, str(uuid.uuid4()))
         answer = api.client.request(method, filled)
         assert answer.status_code == 401, f"{method.upper()} {path} answers {answer.status_code} without signing in"
+
+
+def test_a_read_leaves_no_transaction_open_and_a_write_still_uses_one(api):
+    from fastapi import Depends
+    from sqlalchemy import text
+
+    from database.request_session import get_db
+
+    # In a transaction the start time stays the same; without one every statement has its own.
+    def same_time(db=Depends(get_db)):
+        times = [db.scalar(text("SELECT now()::text")) for _ in range(2)]
+        return times[0] == times[1]
+
+    api.client.app.get("/test/transaction")(same_time)
+    api.client.app.post("/test/transaction")(same_time)
+    for _ in range(2):  # the same pooled connection goes back and forth between the two
+        assert api.client.get("/test/transaction").json() is False
+        assert api.client.post("/test/transaction").json() is True
+
+
+def test_a_deleted_account_with_a_valid_sign_in_gets_401(api):
+    user, drama = api.new_user(), api.new_drama("Goblin")
+    api.sql("DELETE FROM auth.users WHERE id = %s", (user,))
+    post = {"post_type": "discussion", "title": "Hi", "body": "Hello"}
+    headers = api.auth(user)
+    assert api.client.post("/community/posts", json=post, headers=headers).status_code == 401
+    assert api.client.put(f"/me/watchlist/{drama}", json={"status": "planned"}, headers=headers).status_code == 401
+    assert api.client.put(f"/me/notes/{drama}", json={"body": "note"}, headers=headers).status_code == 401
+    assert api.client.get("/me/profile", headers=headers).status_code == 401
+
+
+def test_half_an_emoji_in_a_note_is_a_422(api):
+    user, drama = api.new_user(), api.new_drama("Signal")
+    answer = api.client.put(
+        f"/me/notes/{drama}", content=b'{"body": "\\ud83d"}',
+        headers={**api.auth(user), "Content-Type": "application/json"},
+    )
+    assert answer.status_code == 422

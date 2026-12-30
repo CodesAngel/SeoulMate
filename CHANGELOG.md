@@ -4,6 +4,13 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Faster account requests, and search logs with an end date
+- **Reads take two trips to the database instead of four.** They no longer open a transaction. Measured on the server: 473 ms to 237 ms for one read.
+- **After a restart** the server opens its connections and fetches the sign-in keys right away. Before, the first visitor waited 2 to 5 seconds for that.
+- **Guests' searches and actions are deleted after 90 days**, once a day, also from the rotated file. The privacy page says so. Deleting an account now also clears the rotated file.
+- **Two server errors fixed:** saving with a deleted account that is still signed in gives 401, and half an emoji in a text gives 422.
+- **The API's interactive docs are off on the live server.** `scripts/run_backend.ps1` switches them on locally (`SEOULMATE_DOCS=1`).
+
 ### Package updates and Dependabot
 - **Next.js 16.5.3 and Zod 4.6.7** fix known security holes, some of them critical. `npm audit` reports nothing now.
 - **Dependabot** opens update pull requests every month for the website, the server and the GitHub workflows. Packages that change search results are left out: they need the evaluator.

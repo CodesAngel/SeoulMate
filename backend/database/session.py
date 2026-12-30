@@ -1,5 +1,3 @@
-from collections.abc import Generator
-
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -45,10 +43,3 @@ def use_api_timeouts(url: str | None = None) -> None:
         connection.commit()
 
     SessionLocal.configure(bind=engine)
-
-
-def get_db() -> Generator[Session, None, None]:
-    """Provide one SQLAlchemy session for a request or unit of work."""
-
-    with SessionLocal() as session:
-        yield session

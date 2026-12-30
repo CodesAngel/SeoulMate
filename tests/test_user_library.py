@@ -34,7 +34,7 @@ import wrapped
 from auth import AuthenticatedUser, require_user
 from database.base import Base
 from database.models import Drama, Profile, Rating, WatchlistItem, WrappedShare
-from database.session import get_db
+from database.request_session import get_db
 from user_library import router as library_router
 
 app = FastAPI()

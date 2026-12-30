@@ -20,7 +20,7 @@ from database.models import (
     Rating,
     WatchlistItem,
 )
-from database.session import get_db
+from database.request_session import get_db
 from user_library import _commit_with_retry, _drama_payload, _library_rows, _require_drama
 from wrapped import episode_minutes
 

@@ -64,7 +64,7 @@ Start the backend:
 .\scripts\run_backend.ps1
 ```
 
-The default API is `http://127.0.0.1:8001`; interactive API documentation is at `/docs`.
+The default API is `http://127.0.0.1:8001`; interactive API documentation is at `/docs`. The script switches it on with `SEOULMATE_DOCS=1`; it is off on the live server.
 
 Start the Next.js website in another terminal (it installs npm packages on first run):
 

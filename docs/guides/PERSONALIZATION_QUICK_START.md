@@ -18,7 +18,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8001/profile/user_123/rate
 Invoke-RestMethod -Uri 'http://127.0.0.1:8001/recommend?title=medical%20drama&user_id=user_123&top_n=10'
 ```
 
-Use a drama title from the current catalog. Check the response's `personalization` field to see whether personalization was applied. Explore the API request and response schemas at `http://127.0.0.1:8001/docs`.
+Use a drama title from the current catalog. Check the response's `personalization` field to see whether personalization was applied. Explore the API request and response schemas at `http://127.0.0.1:8001/docs` (start the backend with `scripts/run_backend.ps1`, which switches it on).
 
 ## Troubleshooting
 

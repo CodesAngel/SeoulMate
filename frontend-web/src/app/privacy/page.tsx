@@ -30,7 +30,7 @@ export default function PrivacyPage() {
           <li>
             <strong>On our server:</strong> what you search for, the filters and results, and actions such as opening
             or saving a drama, stored with the random visitor ID. We use this to improve search and picks. It has no
-            name or email, and no fixed end date.
+            name or email, and is deleted after 90 days.
           </li>
         </ul>
       </section>

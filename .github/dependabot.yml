@@ -1,4 +1,5 @@
-# Monthly update pull requests. Security fixes come as soon as they are known.
+# Monthly update pull requests for small updates. Security fixes come as soon as they are known.
+# New major versions are left out: they need a person to read what changed.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -6,15 +7,21 @@ updates:
     schedule: { interval: monthly }
     groups:
       website: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
   - package-ecosystem: pip
     directory: /backend
     schedule: { interval: monthly }
     groups:
       server: { update-types: [minor, patch] }
-    # These change search results: update them by hand and run the evaluator.
     ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+      # These change search results: update them by hand and run the evaluator.
       - dependency-name: torch
       - dependency-name: transformers
+      - dependency-name: tokenizers
       - dependency-name: sentence-transformers
       - dependency-name: faiss-cpu
       - dependency-name: numpy

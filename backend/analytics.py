@@ -10,12 +10,17 @@ Features:
 """
 
 import json
+import logging
 import os
 import threading
+import time
+import uuid
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
+
+logger = logging.getLogger("seoulmate.analytics")
 
 # Analytics data files live beside the backend runtime code, independent of cwd.
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -31,6 +36,50 @@ ANALYTICS_LOCK = threading.Lock()
 # Each log is capped; when one fills up it becomes "<name>.1" (replacing the older copy),
 # so anonymous traffic can never fill the disk.
 MAX_LOG_BYTES = int(os.getenv("SEOULMATE_ANALYTICS_MAX_BYTES", str(50 * 1024 * 1024)))
+
+
+# The privacy page promises this for visitors without an account.
+GUEST_LOG_DAYS = 90
+
+
+def is_guest(user_id) -> bool:
+    try:
+        uuid.UUID(str(user_id))  # account ids are UUIDs
+        return False
+    except ValueError:
+        return True
+
+
+def drop_old_guest_lines(path: Path, now: datetime) -> None:
+    """Remove guests' lines older than GUEST_LOG_DAYS from a log and its rotated copy."""
+    oldest = (now - timedelta(days=GUEST_LOG_DAYS)).isoformat()
+
+    def keep(line: str) -> bool:
+        try:
+            record = json.loads(line)
+            return record["timestamp"] >= oldest or not is_guest(record["user_id"])
+        except (ValueError, KeyError, TypeError):
+            return False  # a broken line has no date to check later
+
+    for log in (path, path.with_name(path.name + ".1")):
+        with ANALYTICS_LOCK:
+            if not log.exists():
+                continue
+            tmp_path = log.with_name(log.name + ".tmp")
+            with open(log, encoding="utf-8") as old, open(tmp_path, "w", encoding="utf-8") as new:
+                new.writelines(line for line in old if keep(line))
+            os.replace(tmp_path, log)
+
+
+def clean_logs_daily() -> None:
+    """Runs for as long as the server does; app.py starts it in its own thread."""
+    while True:
+        for path in (SEARCH_LOG_FILE, INTERACTIONS_FILE):
+            try:
+                drop_old_guest_lines(path, datetime.utcnow())
+            except OSError as error:
+                logger.warning(f"cleaning {path.name} failed: {error}")
+        time.sleep(24 * 60 * 60)
 
 
 def append_jsonl(path: Path, record: Dict) -> None:

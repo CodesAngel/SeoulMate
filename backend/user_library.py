@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from analytics import ANALYTICS_LOCK, write_text_atomic
 from auth import AuthenticatedUser, require_user
 from database.models import Drama, Profile, Rating, WatchlistItem
-from database.session import get_db
+from database.request_session import get_db
 from database.settings import get_database_settings, storage_url
 
 
@@ -227,7 +227,7 @@ def _purge_legacy_user_data(user_id: str) -> None:
 
 
 def _purge_legacy_analytics(analytics_dir: Path, user_id: str) -> None:
-    for filename in ("interactions.jsonl", "search_log.jsonl"):
+    for filename in ("interactions.jsonl", "interactions.jsonl.1", "search_log.jsonl", "search_log.jsonl.1"):
         path = analytics_dir / filename
         if not path.exists():
             continue

@@ -8,6 +8,7 @@ import logging
 import sys
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -15,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 import rate_limit
@@ -80,6 +81,17 @@ def app(monkeypatch):
     def no_connection():
         raise PoolTimeoutError("QueuePool limit of size 5 overflow 5 reached")
 
+    @api.get("/half-emoji")
+    def half_emoji():
+        "\ud83d".encode("utf-8")
+
+    @api.get("/missing-row/{table}")
+    def missing_row(table: str):
+        error = Exception("violates foreign key constraint")
+        error.sqlstate = "23503"
+        error.diag = SimpleNamespace(message_detail=f'Key (user_id)=(1) is not present in table "{table}".')
+        raise IntegrityError("INSERT", {}, error)
+
     @api.get("/broken")
     def broken():
         raise RuntimeError("a bug")
@@ -136,6 +148,15 @@ def test_a_database_that_does_not_answer_is_a_503_without_values_in_the_log(clie
     errors = [line for line in log_lines() if line["msg"] == "database unavailable"]
     assert len(errors) == 1 and errors[0]["level"] == "error" and errors[0]["request_id"]
     assert SECRET_TEXT not in json.dumps(log_lines())
+
+
+def test_half_an_emoji_is_a_422(client):
+    assert client.get("/half-emoji").status_code == 422
+
+
+def test_a_deleted_account_is_a_401_and_other_missing_rows_stay_errors(client):
+    assert client.get("/missing-row/profiles").status_code == 401
+    assert client.get("/missing-row/dramas").status_code == 500
 
 
 def test_health_says_whether_the_database_answers(client, monkeypatch):

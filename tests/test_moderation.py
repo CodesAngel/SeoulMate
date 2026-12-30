@@ -35,7 +35,7 @@ from database.models import (
     Moderator,
     Profile,
 )
-from database.session import get_db
+from database.request_session import get_db
 from moderation import router as moderation_router
 
 engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)

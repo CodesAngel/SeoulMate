@@ -44,7 +44,7 @@ from database.models import (
 )
 from fastapi import FastAPI
 from community import community_router
-from database.session import get_db
+from database.request_session import get_db
 from auth import require_user, optional_user, AuthenticatedUser
 
 app = FastAPI()

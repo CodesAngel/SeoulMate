@@ -31,7 +31,7 @@ from database.base import Base
 from database.models import (
     CommunityPost, Drama, DramaGenre, DramaNote, Genre, ListShare, Profile, Rating, WatchlistItem,
 )
-from database.session import get_db
+from database.request_session import get_db
 from list_extras import router as list_extras_router
 from user_library import router as library_router
 

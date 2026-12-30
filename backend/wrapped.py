@@ -30,7 +30,7 @@ from database.models import (
     WatchlistItem,
     WrappedShare,
 )
-from database.session import get_db
+from database.request_session import get_db
 from database.settings import storage_url
 
 
