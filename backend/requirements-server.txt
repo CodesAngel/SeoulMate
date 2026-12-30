@@ -18,7 +18,7 @@ alembic==1.20.0
 psycopg[binary]==3.3.6
 PyJWT[crypto]==2.15.1
 cryptography==50.0.2
-requests==2.32.5
+requests==2.33.0
 
 numpy==2.5.1
 faiss-cpu==1.15.0
