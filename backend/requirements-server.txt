@@ -7,7 +7,7 @@ fastapi==0.141.1
 starlette==0.52.1
 uvicorn[standard]==0.52.1
 httptools==0.8.0
-websockets==16.1.1
+websockets==17.4
 watchfiles==1.2.0
 python-dotenv==1.2.2
 pydantic==2.13.4
