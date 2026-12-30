@@ -35,6 +35,7 @@ export function PosterImage({
   const [attempt, setAttempt] = useState<Attempt>("optimized");
   const [attemptFor, setAttemptFor] = useState(resolved);
   // Hidden behind the shimmer until fully downloaded, so it never paints top to bottom.
+  // Not for `priority` posters: hiding needs JavaScript to undo, which delays the main picture.
   const [loaded, setLoaded] = useState(false);
 
   // A reused card can receive a different poster: start again with the optimizer.
@@ -68,7 +69,7 @@ export function PosterImage({
         fetchPriority={priority ? "high" : "auto"}
         sizes={sizes}
         quality={quality}
-        className={loaded ? "poster-img" : "poster-img is-loading"}
+        className={loaded || priority ? "poster-img" : "poster-img is-loading"}
         onLoad={() => setLoaded(true)}
         onError={() => setAttempt((current) => (current === "optimized" ? "direct" : "failed"))}
       />

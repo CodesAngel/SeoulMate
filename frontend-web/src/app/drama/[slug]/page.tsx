@@ -31,10 +31,10 @@ async function load(slug: string) {
   return { entry, drama, path: dramaPath(entry.title, entry.aired) };
 }
 
-// Search results show about 60 characters of a title, so long drama names
-// get the short suffix and keep the name readable.
+// Search results show about 60 characters of a title and the site name above it, so
+// drama titles leave out "— SeoulMate" and long names get the short suffix.
 function searchTitle(name: string) {
-  return name.length <= 38 ? `${name} K-Drama: Cast & Similar Shows` : `${name} K-Drama`;
+  return name.length <= 30 ? `${name} K-Drama: Cast & Similar Shows` : `${name} K-Drama`;
 }
 
 // Lead with what people scan for in results (episodes, genre, leads, rating),
@@ -64,7 +64,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const image = drama?.poster_thumbnail_url ?? drama?.poster_original_url;
 
   return {
-    title: searchTitle(title),
+    title: { absolute: searchTitle(title) },
     description,
     alternates: { canonical: path },
     openGraph: {

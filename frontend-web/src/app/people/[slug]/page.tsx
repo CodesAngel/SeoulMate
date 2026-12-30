@@ -9,7 +9,7 @@ import { PosterImage } from "@/components/poster-image";
 import { dramaHref } from "@/lib/drama";
 import { aliasRedirect, personPath } from "@/lib/people";
 import { type CoWorker, getPersonPage, type PersonPageData, type PersonRole, type SimilarPerson } from "@/lib/people-server";
-import { absoluteUrl, DEFAULT_OG_IMAGE } from "@/lib/site";
+import { absoluteUrl, DEFAULT_OG_IMAGE, metaDescription } from "@/lib/site";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -50,10 +50,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const count = page.credits.length;
   const noun = count === 1 ? "drama" : "dramas";
   const title = `${page.name} ${noun} (${count})`;
-  const description =
-    `All ${count} K-${noun} with ${page.name} on SeoulMate` +
-    `, known for ${joinTitles(knownFor(page).map((drama) => drama.Title))}. ` +
-    `Lead roles, ratings and the people they work with most.`;
+  const titles = joinTitles(knownFor(page).map((drama) => drama.Title));
+  const description = metaDescription(
+    `${count === 1 ? "The K-drama" : `All ${count} K-dramas`} with ${page.name}${count > 3 ? ", including" : ":"} ${titles}. ` +
+      `Roles, ratings and frequent co-stars.`,
+  );
   const path = personPath(page.name);
   const image = page.photo ? `${TMDB_PHOTO}${page.photo}` : DEFAULT_OG_IMAGE.url;
 

@@ -6,7 +6,7 @@ export const SITE_DESCRIPTION =
   "Thoughtful K-drama recommendations shaped by story, mood, and your taste.";
 
 // Shown on the home page. Update both after a catalog release or a new accuracy
-// run (README.md has the current score).
+// run (README.md has the current score). public/llms.txt repeats the size.
 export const CATALOG_SIZE = "2,160";
 export const SEARCH_ACCURACY = "81.6%";
 

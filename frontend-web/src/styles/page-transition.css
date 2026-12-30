@@ -17,3 +17,7 @@
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Line at the top while the next page loads (nav-progress.tsx). The delay keeps it away on fast pages. */
+.nav-progress { position: fixed; z-index: 130; inset: 0 0 auto; height: 3px; background: var(--coral); transform-origin: left; animation: nav-progress 8s cubic-bezier(.1, .7, .3, 1) 150ms both; }
+@keyframes nav-progress { from { transform: scaleX(0); } to { transform: scaleX(.95); } }

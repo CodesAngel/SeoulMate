@@ -251,7 +251,7 @@ export function HomePage({
             <div className="error-banner" role="alert">{limitMessage(personalQuery.error, "The recommendation service is unavailable.")} <button type="button" onClick={() => { void personalQuery.refetch(); router.refresh(); }}>Try again</button></div>
           ) : (
             <div className="drama-grid home-picks-row">
-              {picks.map((drama, index) => <DramaCard key={dramaKey(drama)} drama={drama} position={index + 1} />)}
+              {picks.map((drama, index) => <DramaCard key={dramaKey(drama)} drama={drama} position={index + 1} priority={index < 2} />)}
             </div>
           )}
         </div>

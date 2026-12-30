@@ -4,6 +4,14 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Faster first view on phones, and clearer search results
+- **Real page first:** Home, drama, people and list pages no longer send a screen of grey boxes before the page itself (`loading.tsx` removed there; Discover keeps its own). A thin line at the top shows that a tapped link is loading (`nav-progress.tsx`).
+- **Main posters** show as soon as they are downloaded instead of waiting for JavaScript. The first two cards on Home load right away.
+- Lighthouse on a phone, Home: largest content after 4.4 s (new version on a PC, 3 runs) against 5.5 to 5.8 s (live site, 3 runs). The goal is 2.5 s.
+- **Unknown drama and people pages** answer 404 instead of 200.
+- **Search results:** drama titles leave out "SeoulMate" and use a shorter ending for long names; people descriptions fit in 155 characters.
+- `llms.txt`: 2,160 dramas, and the lists, people pages and game.
+
 ### Ten production changes (live since 2026-12-29)
 Plan and engineering review: `docs/plans/PRODUCTION_PLAN.md`. Going live and daily use: `docs/deployment/OPERATIONS.md`.
 - **Backups:** every day the database, accounts, avatars and taste profiles are saved in one encrypted file in a private Hugging Face dataset. Each run restores its own file into an empty PostgreSQL and compares it before uploading (`scripts/backup.py`, `docs/deployment/BACKUPS.md`). The first live run failed that check on comments Supabase has on its own indexes; fixed in PR #41.
