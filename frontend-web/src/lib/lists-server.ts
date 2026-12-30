@@ -173,7 +173,7 @@ export async function getCalendarServer(now = Date.now()): Promise<{ shows: Show
     shows: all.filter((show) => isAiring(show, today) || (show.start > today && show.start <= today + 7)),
     soon: [
       ...ours,
-      ...theirs.map(({ id, title, day, poster }) => ({ title, day, poster, href: `https://www.themoviedb.org/tv/${id}` })),
+      ...theirs.map(({ id, title, day, poster }) => ({ title, day, poster, href: `/coming-soon/${slugify(title)}-${id}` })),
     ].sort((a, b) => a.day - b.day),
   };
 }

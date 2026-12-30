@@ -8,7 +8,8 @@ Important project history reconstructed from Git commits and project documentati
 - **`/calendar`:** which dramas have new episodes this week, day by day on Korean dates, with the visitor's own dramas marked, and which dramas start in the next three months. The home page's "Airing now" row links to it.
 - The weekdays come from the saved MyDramaList pages (`scripts/export_air_days.py`; run it after a catalog release). A new drama without them is listed under "Also airing now".
 - An episode number is only shown when the end date is known and the episodes divide evenly over the days. For the other dramas it says "New episode".
-- Upcoming dramas that are not in the catalog come from TMDB and link there.
+- Visitors pick one of the next seven days and see its dramas as cards, with their own dramas first, a button to save them and a switch for "Only my list". On phones the days stay on screen while scrolling.
+- **`/coming-soon/<name>-<id>`:** upcoming dramas that are not in the catalog have their own page with the story, cast, trailer and start date from TMDB. It forwards to the normal drama page once the catalog has the drama. Search engines are asked not to index it.
 - **"Airing now" on the home page** no longer shows dramas without an end date whose episodes must be finished (one of them had started in April).
 - `npm test` runs the first unit tests of the website, also on GitHub.
 

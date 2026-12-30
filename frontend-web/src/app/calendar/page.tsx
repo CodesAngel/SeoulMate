@@ -16,10 +16,6 @@ export default async function CalendarPage() {
   const { shows, soon } = await getCalendarServer();
   return (
     <div className="shell screen">
-      <h1>K-drama calendar</h1>
-      <p className="screen-note">
-        New episodes this week, on Korean dates. These are expected days: a channel sometimes skips a week or moves an episode.
-      </p>
       <AiringCalendar shows={shows} soon={soon} builtOn={koreanDay(new Date().getTime())} />
     </div>
   );

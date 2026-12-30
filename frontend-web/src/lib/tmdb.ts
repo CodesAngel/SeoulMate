@@ -237,7 +237,7 @@ export async function getTmdbUpcoming(now: number): Promise<{ id: number; title:
     return results
       .flatMap(({ id, name, first_air_date, poster_path }) =>
         poster_path && DATE.test(first_air_date)
-          ? [{ id, title: name, day: Date.parse(first_air_date) / 86_400_000, poster: `https://image.tmdb.org/t/p/w185${poster_path}` }]
+          ? [{ id, title: name, day: Date.parse(first_air_date) / 86_400_000, poster: `https://image.tmdb.org/t/p/w342${poster_path}` }]
           : [],
       )
       .slice(0, UPCOMING_MAX);
@@ -270,6 +270,68 @@ export async function getTmdbPerson(id: number): Promise<TmdbPerson | null> {
   } catch {
     return null;
   }
+}
+
+export type TmdbShow = {
+  title: string;
+  koreanTitle: string;
+  date: string;
+  story: string;
+  poster: string | null;
+  genres: string[];
+  networks: string[];
+  trailer: TmdbTrailer | null;
+  cast: TmdbCast | null;
+};
+
+/** A Korean drama that hasn't reached our catalog yet; null for anything else on TMDB. */
+export async function getTmdbShow(id: number): Promise<TmdbShow | null> {
+  const key = process.env.TMDB_API_KEY;
+  if (IS_MOCK_MODE || !key) return null;
+  const response = await fetch(
+    `https://api.themoviedb.org/3/tv/${id}?append_to_response=videos,aggregate_credits` +
+      `&include_video_language=ko,en,null&api_key=${encodeURIComponent(key)}`,
+    { next: { revalidate: 86_400 } },
+  );
+  if (response.status === 404) return null;
+  // Anything else is temporary: an error keeps the last good page instead of caching a 404.
+  if (!response.ok) throw new Error(`TMDB answered ${response.status}`);
+  const show = (await response.json()) as {
+    adult?: boolean;
+    name: string;
+    original_name: string;
+    original_language: string;
+    origin_country?: string[];
+    first_air_date?: string;
+    overview?: string;
+    poster_path: string | null;
+    genres?: { id: number; name: string }[];
+    networks?: { name: string }[];
+    videos?: { results?: TmdbVideo[] };
+    aggregate_credits?: { cast?: TmdbCredit[] };
+  };
+  const date = show.first_air_date ?? "";
+  const korean = show.original_language === "ko" && show.origin_country?.includes("KR");
+  const recent = DATE.test(date) && Date.parse(date) > Date.now() - 365 * 86_400_000;
+  if (show.adult || !korean || !recent || !show.genres?.some((genre) => genre.id === DRAMA_GENRE)) return null;
+  return {
+    title: show.name,
+    koreanTitle: show.original_name,
+    date,
+    story: show.overview?.trim() ?? "",
+    poster: show.poster_path && `https://image.tmdb.org/t/p/w500${show.poster_path}`,
+    genres: show.genres.map((genre) => genre.name).filter((name) => name !== "Drama"),
+    networks: (show.networks ?? []).map((network) => network.name),
+    trailer: pickTrailer(show.videos?.results ?? []),
+    cast: pairCast(id, [], show.aggregate_credits?.cast ?? []),
+  };
+}
+
+/** The catalog drama a TMDB show was matched to, as [title, year]. */
+export function catalogDramaFor(id: number) {
+  const key = Object.entries(tmdbIds as Record<string, number>).find(([, value]) => value === id)?.[0];
+  const split = key?.lastIndexOf("|") ?? -1;
+  return key ? ([key.slice(0, split), key.slice(split + 1)] as const) : null;
 }
 
 export async function getTmdbMedia(
