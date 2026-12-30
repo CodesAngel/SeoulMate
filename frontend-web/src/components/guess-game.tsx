@@ -2,12 +2,13 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { whatsAppHref } from "@/components/clip";
 import { PosterImage } from "@/components/poster-image";
 import { absoluteUrl } from "@/lib/site";
 
-type Card = { title: string; poster: string; href: string };
+/** `kind` is only set on quiz pictures; wrong answers come from the same kind. */
+type Card = { title: string; poster: string; href: string; kind?: string };
 type Round = { answer: Card; choices: string[] };
 
 const ROUNDS = 10;
@@ -15,7 +16,8 @@ const CHOICES = 3;
 /** From this score on there are balloons. */
 const GOOD = 7;
 const LOW = 3;
-const BEST_KEY = "seoulmate:guess-best";
+const BEST_KEYS = { posters: "seoulmate:guess-best", pictures: "seoulmate:guess-pictures-best" };
+type Mode = keyof typeof BEST_KEYS;
 const never = () => () => undefined;
 
 function shuffle<T>(items: T[]) {
@@ -27,16 +29,26 @@ function shuffle<T>(items: T[]) {
   return mixed;
 }
 
+/** Mixed, with one picture per drama. */
+function newDeck(cards: Card[]) {
+  return [...new Map(shuffle(cards).map((card) => [card.title, card])).values()];
+}
+
+function CardImage({ card, alt = "", sizes, priority }: { card: Card; alt?: string; sizes: string; priority?: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element -- already small WebP files of our own
+  return card.kind ? <img src={card.poster} alt={alt} /> : <PosterImage src={card.poster} alt={alt} sizes={sizes} priority={priority} />;
+}
+
 /** The deck goes on from game to game, so a poster only comes back once all have been asked. */
 function roundAt(deck: Card[], turn: number): Round {
   const answer = deck[turn % deck.length];
-  const others = shuffle(deck.filter((card) => card.title !== answer.title)).slice(0, CHOICES - 1);
+  const others = shuffle(deck.filter((card) => card.title !== answer.title && card.kind === answer.kind)).slice(0, CHOICES - 1);
   return { answer, choices: shuffle([answer, ...others]).map((card) => card.title) };
 }
 
-function readBest() {
+function readBest(mode: Mode) {
   try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
+    return Number(localStorage.getItem(BEST_KEYS[mode])) || 0;
   } catch {
     return 0;
   }
@@ -124,7 +136,7 @@ function Result({
               {missed.map((card) => (
                 <li key={card.title}>
                   <Link href={card.href}>
-                    <span><PosterImage src={card.poster} alt="" sizes="104px" /></span>
+                    <span><CardImage card={card} sizes="104px" /></span>
                     {card.title}
                   </Link>
                 </li>
@@ -152,15 +164,15 @@ function Result({
   );
 }
 
-function Game({ cards }: { cards: Card[] }) {
-  const rounds = Math.min(ROUNDS, cards.length);
-  const [deck] = useState(() => shuffle(cards));
+function Game({ cards, mode, switcher }: { cards: Card[]; mode: Mode; switcher: ReactNode }) {
+  const [deck] = useState(() => newDeck(cards));
+  const rounds = Math.min(ROUNDS, deck.length);
   const [turn, setTurn] = useState(0); // over all games
   const [at, setAt] = useState(0); // in this game; `rounds` = finished
   const [round, setRound] = useState(() => roundAt(deck, 0));
   const [picked, setPicked] = useState("");
   const [missed, setMissed] = useState<Card[]>([]);
-  const [best, setBest] = useState(readBest);
+  const [best, setBest] = useState(() => readBest(mode));
   const { answer } = round;
   const last = at === rounds - 1;
 
@@ -177,7 +189,7 @@ function Game({ cards }: { cards: Card[] }) {
       if (score > best) {
         setBest(score);
         try {
-          localStorage.setItem(BEST_KEY, String(score));
+          localStorage.setItem(BEST_KEYS[mode], String(score));
         } catch {
           // Private browsing: the best score lasts until the page closes.
         }
@@ -211,12 +223,19 @@ function Game({ cards }: { cards: Card[] }) {
         <h1>Guess the drama</h1>
         <strong>{at + 1} of {rounds}</strong>
       </div>
+      {switcher}
       <div className="game-progress" aria-hidden="true">
         <span style={{ width: `${((at + (picked ? 1 : 0)) / rounds) * 100}%` }} />
       </div>
       <div className="guess">
-        <div className={`guess-poster ${picked ? "shown" : ""}`}>
-          <PosterImage key={answer.title} src={answer.poster} alt={picked ? `${answer.title} poster` : "Blurred drama poster"} sizes="280px" priority />
+        <div className={`guess-poster ${picked ? "shown" : ""} ${answer.kind ? "guess-picture" : ""}`}>
+          <CardImage
+            key={answer.title}
+            card={answer}
+            alt={answer.kind ? "Picture from a drama" : picked ? `${answer.title} poster` : "Blurred drama poster"}
+            sizes="280px"
+            priority
+          />
         </div>
         <div className="guess-side">
           <div className="guess-choices">
@@ -244,10 +263,19 @@ function Game({ cards }: { cards: Card[] }) {
   );
 }
 
-export function GuessGame({ cards }: { cards: Card[] }) {
+export function GuessGame({ cards, pictures = [] }: { cards: Card[]; pictures?: Card[] }) {
+  const [mode, setMode] = useState<Mode>("posters");
   // The order is random, so the game only starts in the browser.
   const started = useSyncExternalStore(never, () => true, () => false);
-  if (started && cards.length > CHOICES) return <Game cards={cards} />;
+  const switcher = pictures.length > CHOICES && (
+    <div className="game-modes" role="group" aria-label="What to guess from">
+      <button type="button" aria-pressed={mode === "posters"} onClick={() => setMode("posters")}>Posters</button>
+      <button type="button" aria-pressed={mode === "pictures"} onClick={() => setMode("pictures")}>Pictures</button>
+    </div>
+  );
+  if (started && cards.length > CHOICES) {
+    return <Game key={mode} cards={mode === "pictures" ? pictures : cards} mode={mode} switcher={switcher} />;
+  }
   return (
     <div className="shell screen">
       <h1>Guess the drama</h1>
