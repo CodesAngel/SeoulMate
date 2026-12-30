@@ -215,6 +215,37 @@ function pairCast(tmdbId: number, ours: string[], credits: TmdbCredit[]): TmdbCa
   return { tmdbId, main, more, moreTotal: rest.length };
 }
 
+const DRAMA_GENRE = 18;
+const UPCOMING_DAYS = 90;
+const UPCOMING_MAX = 12;
+
+/** Korean dramas that start in the next three months, the most looked up ones. */
+export async function getTmdbUpcoming(now: number): Promise<{ id: number; title: string; day: number; poster: string }[]> {
+  const key = process.env.TMDB_API_KEY;
+  if (IS_MOCK_MODE || !key) return [];
+  const date = (days: number) => new Date(now + days * 86_400_000).toISOString().slice(0, 10);
+  try {
+    const url =
+      `https://api.themoviedb.org/3/discover/tv?with_origin_country=KR&with_original_language=ko&with_genres=${DRAMA_GENRE}` +
+      `&first_air_date.gte=${date(0)}&first_air_date.lte=${date(UPCOMING_DAYS)}&sort_by=popularity.desc&include_adult=false` +
+      `&api_key=${encodeURIComponent(key)}`;
+    const response = await fetch(url, { next: { revalidate: 86_400 } });
+    if (!response.ok) return [];
+    const { results = [] } = (await response.json()) as {
+      results?: { id: number; name: string; first_air_date: string; poster_path: string | null }[];
+    };
+    return results
+      .flatMap(({ id, name, first_air_date, poster_path }) =>
+        poster_path && DATE.test(first_air_date)
+          ? [{ id, title: name, day: Date.parse(first_air_date) / 86_400_000, poster: `https://image.tmdb.org/t/p/w185${poster_path}` }]
+          : [],
+      )
+      .slice(0, UPCOMING_MAX);
+  } catch {
+    return [];
+  }
+}
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Birthday and birthplace of a person matched through a drama's cast. */

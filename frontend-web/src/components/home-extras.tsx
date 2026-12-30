@@ -98,6 +98,7 @@ export function AiringNow({ dramas }: { dramas: Drama[] }) {
       <div className="airing-row">
         {dramas.map((drama) => <DramaCard key={dramaKey(drama)} drama={drama} />)}
       </div>
+      <Link href="/calendar" className="calendar-link">See this week’s episodes</Link>
     </section>
   );
 }

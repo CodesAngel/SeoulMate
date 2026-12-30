@@ -4,6 +4,17 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Calendar of new episodes
+- **`/calendar`:** which dramas have new episodes this week, day by day on Korean dates, with the visitor's own dramas marked, and which dramas start in the next three months. The home page's "Airing now" row links to it.
+- The weekdays come from the saved MyDramaList pages (`scripts/export_air_days.py`; run it after a catalog release). A new drama without them is listed under "Also airing now".
+- An episode number is only shown when the end date is known and the episodes divide evenly over the days. For the other dramas it says "New episode".
+- Upcoming dramas that are not in the catalog come from TMDB and link there.
+- **"Airing now" on the home page** no longer shows dramas without an end date whose episodes must be finished (one of them had started in April).
+
+### Picture rounds for "Guess the drama" (not live yet)
+- `/play` can also ask with pictures: drawings, historical stills and objects. Wrong answers come from the same kind of picture.
+- They only show when `scripts/build_quiz_pictures.py` has made the pictures. Those are not in git, so the live site doesn't have the rounds until the names and image rights are checked.
+
 ### New game: connect the actors
 - **`/connect`:** link two actors through the dramas and co-stars they share, in as few steps as possible. Everybody gets the same pair each day; visitors can also ask for another pair or choose the two actors themselves, and see a shortest way when they give up.
 - It uses the first six cast names of the 1,478 dramas with at least 5,000 watchers (2,605 actors, adult titles left out). It runs in the browser from one cached file, so it costs the API nothing.
