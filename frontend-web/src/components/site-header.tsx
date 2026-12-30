@@ -20,7 +20,7 @@ const navItems = [
 ];
 
 // Only in the phone menu; on a computer they are on the home page and in the footer.
-const menuItems = [...navItems, { href: "/lists", label: "Ready-made lists" }, { href: "/play", label: "Guess the drama" }];
+const menuItems = [...navItems, { href: "/lists", label: "Ready-made lists" }, { href: "/play", label: "Guess the drama" }, { href: "/connect", label: "Connect the actors" }];
 
 export function SiteHeader() {
   const pathname = usePathname();

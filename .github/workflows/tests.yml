@@ -2,7 +2,7 @@
 #   python:    pytest (tests/test_*.py, SQLite, no database or models needed),
 #              one Alembic head, and training step 1 on the real dataset.
 #   integration: tests/integration on a real PostgreSQL 17: migrations, access rules, the API.
-#   frontend:  lint, type check and a production build in mock mode.
+#   frontend:  lint, type check, unit tests and a production build in mock mode.
 # tests/test_api_guards.py needs the search model and index, which are not in Git,
 # so it skips itself here; run it locally with the model files.
 name: Tests
@@ -117,4 +117,5 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build

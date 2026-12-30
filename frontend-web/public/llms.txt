@@ -8,6 +8,7 @@
 - [Discover](https://seoulmate-azure.vercel.app/discover): natural-language search with genre, year and rating filters
 - [Ready-made lists](https://seoulmate-azure.vercel.app/lists): short picks for a weekend, revenge stories, first K-dramas, a good cry, warm and funny
 - [Guess the drama](https://seoulmate-azure.vercel.app/play): a game with blurred posters
+- [Connect the actors](https://seoulmate-azure.vercel.app/connect): a daily puzzle that links two actors through shared dramas
 - [Community](https://seoulmate-azure.vercel.app/community): spoiler-safe reviews, theories and recommendations
 - [About](https://seoulmate-azure.vercel.app/about): who makes the site, how it picks dramas and where the data comes from
 - [Privacy](https://seoulmate-azure.vercel.app/privacy): what the site stores and how to delete it

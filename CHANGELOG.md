@@ -4,6 +4,11 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### New game: connect the actors
+- **`/connect`:** link two actors through the dramas and co-stars they share, in as few steps as possible. Everybody gets the same pair each day; visitors can also ask for another pair or choose the two actors themselves, and see a shortest way when they give up.
+- It uses the first six cast names of the 1,478 dramas with at least 5,000 watchers (2,605 actors, adult titles left out). It runs in the browser from one cached file, so it costs the API nothing.
+- `npm test` runs the first unit tests of the website, also on GitHub.
+
 ### Home picks in the page itself, and a content security policy
 - **Home:** "Start with these", "Tonight's match" and "Drama of the day" are in the page's HTML, so they no longer wait for JavaScript. Visitors without a history all see the same picks, new ones every day. Visitors with a history still get their own; they see grey boxes until those are ready, never picks that swap.
 - **Content Security Policy:** pages can only load from the site itself, the API, Supabase, TMDB images and YouTube trailers. Inline scripts stay allowed, because Next.js puts them in every cached page.

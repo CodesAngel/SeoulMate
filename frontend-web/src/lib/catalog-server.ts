@@ -179,7 +179,7 @@ function supabaseBase() {
   return (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
 }
 
-function posterUrl(objectKey: string | null) {
+export function posterUrl(objectKey: string | null) {
   return objectKey
     ? `${supabaseBase()}/storage/v1/object/public/drama-posters/${objectKey.split("/").map(encodeURIComponent).join("/")}`
     : undefined;

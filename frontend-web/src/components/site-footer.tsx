@@ -15,6 +15,7 @@ export function SiteFooter() {
           <Link href="/profile">Taste profile</Link>
           <Link href="/lists">Ready-made lists</Link>
           <Link href="/play">Guess the drama</Link>
+          <Link href="/connect">Connect the actors</Link>
           <Link href="/about">About</Link>
           <Link href="/privacy">Privacy</Link>
         </div>
