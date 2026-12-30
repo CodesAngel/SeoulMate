@@ -3,22 +3,22 @@
 #   pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 #   pip install -r backend/requirements-server.txt
 
-fastapi==0.141.1
+fastapi==0.169.0
 starlette==0.52.1
-uvicorn[standard]==0.52.1
-httptools==0.8.0
+uvicorn[standard]==0.58.0
+httptools==0.9.0
 websockets==16.1.1
-watchfiles==1.2.0
-python-dotenv==1.2.2
-pydantic==2.13.4
-pydantic-settings==2.15.0
-python-multipart==0.0.32
-SQLAlchemy==2.1.3
-alembic==1.20.0
-psycopg[binary]==3.3.6
+watchfiles==1.3.0
+python-dotenv==1.2.5
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-multipart==0.0.37
+SQLAlchemy==2.1.10
+alembic==1.20.1
+psycopg[binary]==3.3.11
 PyJWT[crypto]==2.15.1
 cryptography==50.0.2
-requests==2.32.5
+requests==2.34.2
 
 numpy==2.5.1
 faiss-cpu==1.15.0
