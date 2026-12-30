@@ -36,6 +36,7 @@ Important project history reconstructed from Git commits and project documentati
 ### Package updates and Dependabot
 - **Next.js 16.5.3 and Zod 4.6.7** fix known security holes, some of them critical. `npm audit` reports nothing now.
 - **Dependabot** opens update pull requests every month for the website, the server and the GitHub workflows. Packages that change search results are left out: they need the evaluator.
+- **Later the same day:** Starlette 1.3.1 and Requests 2.33.0 on the server fix 12 reported security holes. React 19.3.1, supabase-js 2.121 and smaller updates on the website.
 - The practice workflow with fake dramas (`approval-demo.yml`) is gone.
 
 ### About and privacy pages
