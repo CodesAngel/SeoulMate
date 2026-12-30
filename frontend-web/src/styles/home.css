@@ -19,9 +19,6 @@
 .poster-img { object-fit: cover; transition: transform 350ms ease, opacity 350ms ease; }
 .poster-img.is-loading { opacity: 0; }
 @media (scripting: none) { .poster-img.is-loading { opacity: 1; } }
-/* Visitors with a history: grey boxes instead of picks that are about to change. */
-[data-returning] .awaiting-visitor * { visibility: hidden; }
-[data-returning] .awaiting-visitor :is(.poster-frame, .hero-poster-main, .hero-poster-back, .quick-poster) { visibility: visible; }
 /* Mid-tone, so the sweep shows on both the light and the dark poster frames. */
 .poster-loading { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(150,140,175,.1), rgba(150,140,175,.34), rgba(150,140,175,.1)); background-size: 220% 100%; animation: shimmer 1.4s infinite; }
 .poster-placeholder { width: 100%; height: 100%; min-height: 200px; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; color: rgba(255,255,255,.65); background: linear-gradient(145deg, #2a2236, #1c1825); font-size: .76rem; text-align: center; }

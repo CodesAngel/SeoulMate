@@ -16,8 +16,7 @@ Important project history reconstructed from Git commits and project documentati
 - `/play` can also ask with pictures: drawings, historical stills and objects. Wrong answers come from the same kind of picture.
 - They only show when `scripts/build_quiz_pictures.py` has made the pictures. Those are not in git, so the live site doesn't have the rounds until the names and image rights are checked.
 
-### Home picks in the page itself, and a content security policy
-- **Home:** "Start with these", "Tonight's match" and "Drama of the day" are in the page's HTML, so they no longer wait for JavaScript. Visitors without a history all see the same picks, new ones every day. Visitors with a history still get their own; they see grey boxes until those are ready, never picks that swap.
+### A content security policy, and data for search engines
 - **Content Security Policy:** pages can only load from the site itself, the API, Supabase, TMDB images and YouTube trailers. Inline scripts stay allowed, because Next.js puts them in every cached page.
 - **For search engines:** the home page names the publisher, drama and people pages link to their TMDB entry, and the community page is not indexed while it is empty.
 - **Watch Together** no longer jumps while it loads (layout shift 0.27 to 0).

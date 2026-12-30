@@ -54,11 +54,8 @@ export function HomePage({
   initialRecent,
   airing = [],
   lists = [],
-  day,
 }: {
   discoveryPool?: Drama[];
-  /** The day this page was made, for the picks that are in its HTML. */
-  day: number;
   airing?: Drama[];
   lists?: ListTile[];
   initialTrending?: TrendingCommunityPost[];
@@ -117,20 +114,14 @@ export function HomePage({
   const freshDiscovery = discoveryPool.filter(
     (drama) => isFresh(drama) && !libraryKeys(drama).some((key) => pickedKeys.has(key)),
   );
-  // Visitors without a history all see the picks that are already in the page, so nothing
-  // waits for JavaScript and nothing swaps. A history brings their own picks and rotation.
-  const seed = personalCount > 0 ? userId : "home";
-  const pickDay = personalCount > 0 ? localDay : day;
   const discoveryPicks = dailySlice(
     freshDiscovery,
     HOME_PICK_COUNT - personalPicks.length,
-    `${seed}|discovery`,
-    pickDay,
+    `${userId}|discovery`,
+    localDay,
   );
   const picks = [...personalPicks, ...discoveryPicks];
-  const picksLoading = personalCount > 0 && personalQuery.isPending;
-  // See RETURNING_SCRIPT in app/page.tsx: the picks in the page are not for these visitors.
-  const maybeSwap = library ? "" : " awaiting-visitor";
+  const picksLoading = !library || (personalCount > 0 && personalQuery.isPending);
 
   // A row for the drama they rated highest (7 or more), else the last one they saved.
   const favourite = ratingEntries.reduce<(typeof ratingEntries)[number] | undefined>(
@@ -161,12 +152,12 @@ export function HomePage({
     : freshDiscovery.filter((drama) => isHeroWorthy(drama) && notShown(drama));
   const [feature, backdrop] = picksLoading
     ? []
-    : dailySlice(heroPool, 2, `${seed}|hero`, pickDay);
+    : dailySlice(heroPool, 2, `${userId}|hero`, localDay);
 
   // "Drama of the day" is the same for everybody; "Can't decide?" opens with another one.
-  const [today] = dailySlice(discoveryPool.filter((drama) => !isAdultTitle(drama)), 1, "drama-of-the-day", day);
+  const [today] = dailySlice(discoveryPool.filter((drama) => !isAdultTitle(drama)), 1, "drama-of-the-day", localDay);
   const surprisePool = freshDiscovery.filter((drama) => notShown(drama) && drama.Title !== today?.Title && drama.Title !== feature?.Title);
-  const [firstSurprise] = dailySlice(surprisePool, 1, `${seed}|surprise`, pickDay);
+  const [firstSurprise] = library ? dailySlice(surprisePool, 1, `${userId}|surprise`, localDay) : [];
 
   return (
     <>
@@ -184,7 +175,7 @@ export function HomePage({
               ))}
             </div>
           </div>
-          <div className={`hero-art${maybeSwap}`} aria-hidden={!feature}>
+          <div className="hero-art" aria-hidden={!feature}>
             <div className="hero-poster-back">
               <PosterImage src={backdrop?.poster_thumbnail_url ?? backdrop?.Image} alt={backdrop?.Title || "Featured drama"} loading={picksLoading} sizes="(max-width: 950px) 50vw, 360px" />
             </div>
@@ -199,7 +190,6 @@ export function HomePage({
                     loading={picksLoading}
                     sizes="(max-width: 950px) 60vw, 420px"
                     quality={90}
-                    instant
                   />
                 </div>
               );
@@ -245,17 +235,29 @@ export function HomePage({
             <div><span className="eyebrow">Selected for you</span><h2 className="display">Start with these</h2></div>
             <Link className="text-link" href="/discover?q=recommend%20me%20something%20great">See more matches <ArrowRight size={17} /></Link>
           </div>
+          {/* The picks depend on the visitor (their history and the day), so
+              none are rendered on the server (they would visibly swap).
+              Crawlers without JavaScript get discovery picks as plain links. */}
+          {discoveryPool.length > 0 && (
+            <noscript>
+              <ul className="drama-grid">
+                {discoveryPool.slice(0, HOME_PICK_COUNT).map((drama) => (
+                  <li key={dramaKey(drama)}><a href={dramaHref(drama)}>{drama.Title}</a></li>
+                ))}
+              </ul>
+            </noscript>
+          )}
           {picksLoading ? <DramaGridSkeleton count={HOME_PICK_COUNT} className="home-picks-row" /> : picks.length === 0 ? (
             <div className="error-banner" role="alert">{limitMessage(personalQuery.error, "The recommendation service is unavailable.")} <button type="button" onClick={() => { void personalQuery.refetch(); router.refresh(); }}>Try again</button></div>
           ) : (
-            <div className={`drama-grid home-picks-row${maybeSwap}`}>
+            <div className="drama-grid home-picks-row">
               {picks.map((drama, index) => <DramaCard key={dramaKey(drama)} drama={drama} position={index + 1} priority={index < 2} />)}
             </div>
           )}
         </div>
       </section>
 
-      {surprisePool.length > 1 && <QuickPicks pool={surprisePool} start={firstSurprise} today={today} className={maybeSwap} />}
+      {surprisePool.length > 1 && <QuickPicks pool={surprisePool} start={firstSurprise} today={library ? today : undefined} />}
 
       <AiringNow dramas={airing} />
 
