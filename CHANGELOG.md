@@ -7,7 +7,7 @@ Important project history reconstructed from Git commits and project documentati
 ### Faster first view on phones, and clearer search results
 - **Real page first:** Home, drama, people and list pages no longer send a screen of grey boxes before the page itself (`loading.tsx` removed there; Discover keeps its own). A thin line at the top shows that a tapped link is loading (`nav-progress.tsx`).
 - **Main posters** show as soon as they are downloaded instead of waiting for JavaScript. The first two cards on Home load right away.
-- Lighthouse on a phone, Home: largest content after 4.4 s (new version on a PC, 3 runs) against 5.5 to 5.8 s (live site, 3 runs). The goal is 2.5 s.
+- PageSpeed on the live site, phone, largest content: lists 4.2 s to 1.1 s (score 86 to 100). Home (5.6 s to 5.7 s, score 79) and the drama page (4.1 s to 4.7 s, one run each) did not get faster; the goal is 2.5 s.
 - **Unknown drama and people pages** answer 404 instead of 200.
 - **Search results:** drama titles leave out "SeoulMate" and use a shorter ending for long names; people descriptions fit in 155 characters.
 - `llms.txt`: 2,160 dramas, and the lists, people pages and game.
