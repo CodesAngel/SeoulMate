@@ -19,7 +19,7 @@ export default async function ListsPage() {
       <h1>Ready-made lists</h1>
       <p className="screen-note">Pick a mood and start watching.</p>
       <ListTiles lists={lists} />
-      <p className="screen-note">Bored of choosing? <Link href="/play">Guess the drama from its poster</Link> or <Link href="/connect">connect two actors</Link></p>
+      <p className="screen-note">Bored of choosing? <Link href="/play">Guess the drama from its poster</Link></p>
     </div>
   );
 }

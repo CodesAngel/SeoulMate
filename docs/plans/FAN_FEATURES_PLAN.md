@@ -204,6 +204,8 @@ seoulmate-azure.vercel.app/quiz
 
 ### Screens
 
+**Built and removed again on 2026-12-31: too hard for casual fans. The code is in commit `0e9bbb7`.**
+
 `/connect`:
 
 ```

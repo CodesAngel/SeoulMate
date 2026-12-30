@@ -18,7 +18,7 @@ function hashSeed(text: string) {
 }
 
 // mulberry32: small deterministic PRNG, so a seed always gives the same order.
-export function seededRandom(seed: string) {
+function seededRandom(seed: string) {
   let state = hashSeed(seed);
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;

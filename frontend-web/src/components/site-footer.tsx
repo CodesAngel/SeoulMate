@@ -16,7 +16,6 @@ export function SiteFooter() {
           <Link href="/lists">Ready-made lists</Link>
           <Link href="/calendar">Calendar</Link>
           <Link href="/play">Guess the drama</Link>
-          <Link href="/connect">Connect the actors</Link>
           <Link href="/about">About</Link>
           <Link href="/privacy">Privacy</Link>
         </div>
