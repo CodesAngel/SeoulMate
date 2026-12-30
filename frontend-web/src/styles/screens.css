@@ -9,6 +9,12 @@
 .screen-note a { color: var(--c-berry); font-weight: 600; text-decoration: underline; }
 .screen .error-banner { margin: 18px 0; }
 .screen .empty-state { margin-top: 24px; padding: 48px 20px; }
+/* Plain text pages (about, privacy) */
+.text-page section { margin-top: 32px; }
+.text-page p, .text-page ul { margin: 10px 0 0; line-height: 1.65; }
+.text-page ul { padding-left: 20px; list-style: disc; }
+.text-page li + li { margin-top: 6px; }
+.text-page a { color: var(--c-berry); font-weight: 600; text-decoration: underline; }
 .screen-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px; font-weight: 600; }
 .screen-note + .screen-button { margin-top: 18px; }
 .empty-state .screen-button { margin-top: 18px; }

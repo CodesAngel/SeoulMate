@@ -15,6 +15,8 @@ export function SiteFooter() {
           <Link href="/profile">Taste profile</Link>
           <Link href="/lists">Ready-made lists</Link>
           <Link href="/play">Guess the drama</Link>
+          <Link href="/about">About</Link>
+          <Link href="/privacy">Privacy</Link>
         </div>
         <p className="footer-note">Recommendations shaped by story, mood, and you.</p>
         <p className="footer-credit">

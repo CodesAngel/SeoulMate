@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { AuthForm } from "@/components/auth-form";
 
@@ -9,6 +10,7 @@ export default function SignUpPage() {
       <Suspense fallback={<p className="muted">Loading…</p>}>
         <AuthForm mode="signup" />
       </Suspense>
+      <p className="screen-note">See <Link href="/privacy">what we store and how to delete it</Link>.</p>
     </section>
   );
 }

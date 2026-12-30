@@ -10,6 +10,10 @@ export const SITE_DESCRIPTION =
 export const CATALOG_SIZE = "2,160";
 export const SEARCH_ACCURACY = "81.6%";
 
+export const REPO_URL = "https://github.com/CodesAngel/SeoulMate";
+// Only the maintainer can read these reports (see SECURITY.md).
+export const PRIVATE_REPORT_URL = `${REPO_URL}/security/advisories/new`;
+
 export const SITE_URL = new URL(
   process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
 );

@@ -4,12 +4,17 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### About and privacy pages
+- **`/privacy`:** what the site stores with and without an account, what others can see, which services are used, and how to delete it. Linked from the footer and the sign-up page.
+- **`/about`:** who makes the site, how it picks dramas and where the data comes from.
+- Contact is through GitHub. Both pages are in the sitemap and `llms.txt`.
+
 ### Lighter pages on phones
 - **Small posters:** phones and small slots load a 240 px copy (14 KB on average instead of 44 KB). Wider screens keep the 480 px file. If a small copy is missing, the normal poster is used.
 - `generate_poster_thumbnails.py --small` makes them and `upload_posters_to_storage.py` uploads them as `small.webp`; catalog releases do both.
 - The poster upload changes a drama's database row only when its poster keys changed. Before, each upload rewrote all rows, which could also move every "last changed" date.
 - **Fonts:** the unused italic file is gone (127 KB less on every page).
-- Home on a phone downloads about 940 KB instead of 1,740 KB. Lighthouse, largest content: 3.3 to 4.0 s (new version on a PC, 3 runs) against 5.6 to 5.8 s (live site, 3 runs).
+- PageSpeed on the live site, phone, largest content (score): Home 5.7 s to 4.3-4.5 s (79 to 85), drama page 4.7 s to 3.3 s (83 to 92), people page 3.1 s to 2.8 s (90 to 96), lists 1.1 s (100). Home downloads 1,020 KB instead of 1,730 KB. The goal is 2.5 s.
 
 ### Faster first view on phones, and clearer search results
 - **Real page first:** Home, drama, people and list pages no longer send a screen of grey boxes before the page itself (`loading.tsx` removed there; Discover keeps its own). A thin line at the top shows that a tapped link is loading (`nav-progress.tsx`).
