@@ -47,6 +47,7 @@ export type PersonPageData = {
   crew: CoWorker[];
   /** TMDB profile path ("/abc.jpg"), when their face could be matched. */
   photo: string | null;
+  tmdbId?: number;
   /** Birthday and birthplace from TMDB, for the same matched person. */
   life: TmdbPerson | null;
   similar: SimilarPerson[];
@@ -241,6 +242,7 @@ export const getPersonPage = cache(async (slug: string): Promise<PersonPageData 
     coStars: coWorkers(coRows, slug, watchersBySlug, (role) => role === "actor", MAX_CO_STARS),
     crew: coWorkers(coRows, slug, watchersBySlug, (role) => role !== "actor", MAX_CREW),
     photo: member?.photo ?? null,
+    tmdbId: member?.id,
     life,
     similar,
   };

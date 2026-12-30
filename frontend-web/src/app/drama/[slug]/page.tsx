@@ -8,7 +8,7 @@ import { getMoreWith } from "@/lib/people-server";
 import { dramaPath, firstYear } from "@/lib/drama";
 import { dramaSummaryText } from "@/lib/drama-summary";
 import { absoluteUrl, DEFAULT_OG_IMAGE, metaDescription } from "@/lib/site";
-import { getTmdbMedia } from "@/lib/tmdb";
+import { getTmdbMedia, tmdbIdFor } from "@/lib/tmdb";
 import type { Drama } from "@/lib/types";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -80,6 +80,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 function tvSeriesJsonLd(drama: Drama, url: string) {
   const year = firstYear(drama["Release Years"]);
+  const tmdbId = tmdbIdFor(drama.Title, drama["Release Years"]);
   return {
     "@context": "https://schema.org",
     "@type": "TVSeries",
@@ -100,6 +101,7 @@ function tvSeriesJsonLd(drama: Drama, url: string) {
       ? { productionCompany: { "@type": "Organization", name: drama.Network } }
       : {}),
     ...(drama.poster_original_url ? { image: drama.poster_original_url } : {}),
+    ...(tmdbId ? { sameAs: `https://www.themoviedb.org/tv/${tmdbId}` } : {}),
     countryOfOrigin: { "@type": "Country", name: "South Korea" },
     inLanguage: "ko",
   };

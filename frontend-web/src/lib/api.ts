@@ -35,6 +35,9 @@ import { IS_MOCK_MODE } from "@/lib/data-mode";
 import * as mock from "@/lib/mock-data";
 import { createClient } from "@/lib/supabase/client";
 
+// Zod would try `eval` to go faster; the Content-Security-Policy refuses that.
+z.config({ jitless: true });
+
 const stringOrNumber = z.union([z.string(), z.number()]);
 const dramaSchema = z
   .object({

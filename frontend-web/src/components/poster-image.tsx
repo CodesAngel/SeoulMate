@@ -19,6 +19,7 @@ export function PosterImage({
   sizes = "(max-width: 640px) 44vw, (max-width: 1100px) 28vw, 220px",
   quality,
   loading = false,
+  instant = false,
 }: {
   src?: string | null;
   alt: string;
@@ -28,6 +29,8 @@ export function PosterImage({
   quality?: number;
   /** The drama itself is still loading: shimmer instead of "Poster unavailable". */
   loading?: boolean;
+  /** Show it while it downloads, like `priority`, but don't download it where it is not displayed. */
+  instant?: boolean;
 }) {
   const resolved = resolvePosterUrl(src);
   const [attempt, setAttempt] = useState<Attempt>("small");
@@ -61,10 +64,10 @@ export function PosterImage({
       alt={alt}
       fill
       loading={priority ? "eager" : "lazy"}
-      fetchPriority={priority ? "high" : "auto"}
+      fetchPriority={priority || instant ? "high" : "auto"}
       sizes={sizes}
       quality={quality}
-      className={loaded || priority ? "poster-img" : "poster-img is-loading"}
+      className={loaded || priority || instant ? "poster-img" : "poster-img is-loading"}
       onLoad={() => setLoaded(true)}
       onError={() => setAttempt((current) => (current === "small" ? "direct" : "failed"))}
     />

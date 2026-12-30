@@ -185,7 +185,15 @@ function Together() {
 
 export default function TogetherPage() {
   return (
-    <Suspense>
+    // As tall as the screen, so the footer doesn't jump when the choices appear.
+    <Suspense
+      fallback={
+        <div className="shell screen" style={{ minHeight: "100vh" }}>
+          <h1>Watch together</h1>
+          <p className="screen-note">Find a drama you will both like.</p>
+        </div>
+      }
+    >
       <Together />
     </Suspense>
   );

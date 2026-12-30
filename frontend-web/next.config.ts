@@ -7,13 +7,28 @@ const isLocalSupabase = ["127.0.0.1", "localhost"].includes(
   supabaseUrl.hostname,
 );
 
-// Basic security headers. No full Content-Security-Policy yet: the site loads
-// Supabase, the API, YouTube and Vercel scripts, and a wrong policy breaks it.
+// Everything a page may load. Inline scripts stay allowed: Next.js puts them in every cached
+// page, and a code per request would make each page a paid function call.
+const supabase = supabaseUrl.origin;
+const api = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8001").origin;
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: ${supabase} https://image.tmdb.org`,
+  `connect-src 'self' ${api} ${supabase} ${supabase.replace(/^http/, "ws")}`,
+  "frame-src https://www.youtube-nocookie.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 

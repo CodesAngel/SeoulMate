@@ -48,10 +48,10 @@ export function ContinueWatching() {
 }
 
 /** A random well-known drama, and today's pick (the same one for everybody). */
-export function QuickPicks({ pool, start, today }: { pool: Drama[]; start?: Drama; today?: Drama }) {
+export function QuickPicks({ pool, start, today, className = "" }: { pool: Drama[]; start?: Drama; today?: Drama; className?: string }) {
   const [picked, setPicked] = useState<Drama>();
   const drama = picked ?? start;
-  if (!drama) return <div className="shell quick-picks quick-picks-loading" aria-hidden="true" />;
+  if (!drama) return null;
 
   function surprise() {
     const others = pool.filter((item) => item.Title !== drama?.Title);
@@ -59,7 +59,7 @@ export function QuickPicks({ pool, start, today }: { pool: Drama[]; start?: Dram
   }
 
   return (
-    <div className="shell quick-picks">
+    <div className={`shell quick-picks${className}`}>
       <section className="surprise" aria-labelledby="surprise">
         <div aria-live="polite">
           <Link href={dramaHref(drama)} className="quick-poster" tabIndex={-1} aria-hidden="true">

@@ -190,7 +190,6 @@ textarea.text-input { padding: 12px 16px; resize: vertical; }
 .home-block > h2, .home-block > .screen-head h2 { margin: 0; font: var(--heading-weight) var(--fs-group)/var(--lh-group) var(--font-serif); }
 .home-block .text-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 .quick-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 22px; margin-top: 8px; }
-.quick-picks-loading { min-height: 250px; }
 .surprise { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 20px; border-radius: 22px; background: #2D1738; color: #FFFFFF; }
 .surprise > div, .today-pick { display: flex; align-items: center; gap: 18px; min-width: 0; }
 .today-pick { padding: 20px; border: 1px solid var(--c-lavender-border); border-radius: 22px; background: var(--cream); }

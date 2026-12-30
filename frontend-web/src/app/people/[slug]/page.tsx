@@ -76,6 +76,7 @@ function personJsonLd(page: PersonPageData, url: string) {
       url,
       jobTitle: ROLE_LABEL[page.role],
       ...(page.photo ? { image: `${TMDB_PHOTO}${page.photo}` } : {}),
+      ...(page.tmdbId ? { sameAs: `https://www.themoviedb.org/person/${page.tmdbId}` } : {}),
       ...(page.life?.birthday ? { birthDate: page.life.birthday } : {}),
       ...(page.life?.deathday ? { deathDate: page.life.deathday } : {}),
     },
