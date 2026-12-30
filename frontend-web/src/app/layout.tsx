@@ -16,7 +16,6 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 const sourceSerif = Source_Serif_4({
   subsets: ["latin"],
-  style: ["normal", "italic"],
   axes: ["opsz"],
   display: "swap",
   variable: "--font-source-serif",

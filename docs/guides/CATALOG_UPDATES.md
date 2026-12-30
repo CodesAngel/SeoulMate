@@ -69,6 +69,7 @@ To make WebP card thumbnails without the database (the audit reads the drama lis
 ```powershell
 .\.venv\Scripts\python.exe scripts\audit_poster_inventory.py --dataset
 .\.venv\Scripts\python.exe scripts\generate_poster_thumbnails.py
+.\.venv\Scripts\python.exe scripts\generate_poster_thumbnails.py --small
 ```
 
 Poster originals are kept in `scrapers/DramaList_Scrapper/output/drama_image_by_id/`. The website receives public Supabase Storage URLs from FastAPI: WebP thumbnails on cards, original JPEGs on detail pages and in the home hero. There is no external image fallback at runtime. Uploading is covered in the [quick start](QUICKSTART.md#prepare-and-upload-posters-to-local-storage).

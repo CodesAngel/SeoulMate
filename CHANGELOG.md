@@ -4,6 +4,13 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Lighter pages on phones
+- **Small posters:** phones and small slots load a 240 px copy (14 KB on average instead of 44 KB). Wider screens keep the 480 px file. If a small copy is missing, the normal poster is used.
+- `generate_poster_thumbnails.py --small` makes them and `upload_posters_to_storage.py` uploads them as `small.webp`; catalog releases do both.
+- The poster upload changes a drama's database row only when its poster keys changed. Before, each upload rewrote all rows, which could also move every "last changed" date.
+- **Fonts:** the unused italic file is gone (127 KB less on every page).
+- Home on a phone downloads about 940 KB instead of 1,740 KB. Lighthouse, largest content: 3.3 to 4.0 s (new version on a PC, 3 runs) against 5.6 to 5.8 s (live site, 3 runs).
+
 ### Faster first view on phones, and clearer search results
 - **Real page first:** Home, drama, people and list pages no longer send a screen of grey boxes before the page itself (`loading.tsx` removed there; Discover keeps its own). A thin line at the top shows that a tapped link is loading (`nav-progress.tsx`).
 - **Main posters** show as soon as they are downloaded instead of waiting for JavaScript. The first two cards on Home load right away.

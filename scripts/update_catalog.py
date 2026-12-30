@@ -16,7 +16,7 @@ index has changed, rolls back to the last good release):
   catalog-check   scripts/import_catalog.py --dry-run against the candidate
   catalog-import  import into PostgreSQL                         (database changes)
   poster-audit    scripts/audit_poster_inventory.py
-  thumbnails      scripts/generate_poster_thumbnails.py (skips up-to-date thumbnails)
+  thumbnails      scripts/generate_poster_thumbnails.py, card and small size (skips up-to-date ones)
   poster-upload   scripts/upload_posters_to_storage.py --skip-unchanged
   activate        faiss_index -> faiss_index.prev, candidate -> faiss_index
   ranking         backend/ranking/generate_indexes.py (only with --ranking-indexes)
@@ -556,6 +556,7 @@ def update(run):
             run.command([sys.executable, PROJECT_DIR / "scripts" / "audit_poster_inventory.py"])
         with run.stage("thumbnails"):
             run.command([sys.executable, PROJECT_DIR / "scripts" / "generate_poster_thumbnails.py"])
+            run.command([sys.executable, PROJECT_DIR / "scripts" / "generate_poster_thumbnails.py", "--small"])
         with run.stage("poster-upload"):
             run.command([
                 sys.executable, PROJECT_DIR / "scripts" / "upload_posters_to_storage.py",

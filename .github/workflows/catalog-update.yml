@@ -61,7 +61,8 @@ jobs:
         run: |
           hf download "$MEMORY_REPO" --repo-type dataset --local-dir . \
             --exclude ".gitattributes" --exclude "README.md" --exclude "training/*" \
-            --exclude "$S/output/drama_image_by_id/*" --exclude "$S/output/drama_image_cards/*"
+            --exclude "$S/output/drama_image_by_id/*" --exclude "$S/output/drama_image_cards/*" \
+            --exclude "$S/output/drama_image_small/*"
           rm -rf .cache
           python scripts/memory_file_times.py restore
           touch "$RUNNER_TEMP/before-scrape"
@@ -220,4 +221,5 @@ jobs:
             --include "$S/output/by_country/*" \
             --include "$S/output/drama_image_by_id/*" \
             --include "$S/output/drama_image_cards/*" \
+            --include "$S/output/drama_image_small/*" \
             --include "$S/output/dramas_html/*"

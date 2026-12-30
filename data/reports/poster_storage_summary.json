@@ -11,11 +11,12 @@
   "metadata_mismatches": [],
   "missing_objects": [],
   "original_bytes": 331364624,
+  "small_bytes": 31156644,
   "thumbnail_bytes": 87308024,
-  "total_bytes": 418672648,
+  "total_bytes": 449829292,
   "unexpected_objects": [],
-  "uploaded_objects": 60,
+  "uploaded_objects": 2160,
   "verified_database_associations": 2160,
-  "verified_public_urls": 4320,
-  "verified_storage_metadata": 4320
+  "verified_public_urls": 6480,
+  "verified_storage_metadata": 6480
 }

@@ -226,6 +226,14 @@ export function resolvePosterUrl(value?: string | null): string | null {
   return value.startsWith(POSTER_STORAGE_PREFIX) ? value : null;
 }
 
+/**
+ * The 240px copy of a card poster (480px), uploaded next to it by
+ * scripts/upload_posters_to_storage.py. Null for anything that isn't a card poster.
+ */
+export function smallPosterUrl(value?: string | null): string | null {
+  return value?.endsWith("/thumbnail.webp") ? value.replace(/thumbnail\.webp$/, "small.webp") : null;
+}
+
 // `cacheInit` lets server components pass Next.js cache options such as
 // `{ next: { revalidate: 86400 } }`; the browser never sets it.
 export async function searchDramas(

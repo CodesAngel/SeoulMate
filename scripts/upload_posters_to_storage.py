@@ -60,6 +60,8 @@ DEFAULT_POSTER_MANIFEST = (
 DEFAULT_THUMBNAIL_MANIFEST = (
     PROJECT_DIR / "data" / "reports" / "poster_thumbnail_manifest.csv"
 )
+DEFAULT_SMALL = DEFAULT_THUMBNAILS.with_name("drama_image_small")
+DEFAULT_SMALL_MANIFEST = DEFAULT_THUMBNAIL_MANIFEST.with_name("poster_small_manifest.csv")
 DEFAULT_CSV_REPORT = (
     PROJECT_DIR / "data" / "reports" / "poster_storage_manifest.csv"
 )
@@ -153,12 +155,16 @@ def read_csv(path: Path) -> list[dict[str, str]]:
 def build_upload_tasks(args: argparse.Namespace) -> tuple[list[dict[str, Any]], int]:
     originals = read_csv(args.poster_manifest.resolve())
     thumbnails = read_csv(args.thumbnail_manifest.resolve())
+    smalls = read_csv(args.small_manifest.resolve())
     original_by_id = {row["image_id"]: row for row in originals}
+    small_by_id = {row["image_id"]: row for row in smalls}
     thumbnail_by_id = {row["image_id"]: row for row in thumbnails}
     if len(original_by_id) != len(originals):
         raise ValueError("Original poster manifest contains duplicate image IDs")
     if len(thumbnail_by_id) != len(thumbnails):
         raise ValueError("Thumbnail manifest contains duplicate image IDs")
+    if len(small_by_id) != len(smalls):
+        raise ValueError("Small poster manifest contains duplicate image IDs")
 
     with SessionLocal() as session:
         dramas = list(
@@ -166,17 +172,18 @@ def build_upload_tasks(args: argparse.Namespace) -> tuple[list[dict[str, Any]], 
                 select(Drama.id, Drama.image_id, Drama.title).order_by(Drama.id)
             ).all()
         )
-    if len(dramas) != len(originals) or len(dramas) != len(thumbnails):
+    if not len(dramas) == len(originals) == len(thumbnails) == len(smalls):
         raise ValueError(
             f"Count mismatch: {len(dramas)} database dramas, "
-            f"{len(originals)} originals, and {len(thumbnails)} thumbnails"
+            f"{len(originals)} originals, {len(thumbnails)} thumbnails, and {len(smalls)} small"
         )
 
     tasks: list[dict[str, Any]] = []
     for drama in dramas:
         original = original_by_id.get(drama.image_id)
         thumbnail = thumbnail_by_id.get(drama.image_id)
-        if original is None or thumbnail is None:
+        small = small_by_id.get(drama.image_id)
+        if original is None or thumbnail is None or small is None:
             raise ValueError(
                 f"Missing local poster variant for drama {drama.id} ({drama.image_id})"
             )
@@ -184,6 +191,8 @@ def build_upload_tasks(args: argparse.Namespace) -> tuple[list[dict[str, Any]], 
             raise ValueError(f"Original manifest association changed for drama {drama.id}")
         if int(thumbnail["drama_id"]) != drama.id:
             raise ValueError(f"Thumbnail manifest association changed for drama {drama.id}")
+        if int(small["drama_id"]) != drama.id:
+            raise ValueError(f"Small poster manifest association changed for drama {drama.id}")
 
         original_path = (args.originals.resolve() / original["actual_filename"]).resolve()
         thumbnail_path = (
@@ -203,6 +212,14 @@ def build_upload_tasks(args: argparse.Namespace) -> tuple[list[dict[str, Any]], 
                 "image/webp",
                 thumbnail["sha256"],
                 f"dramas/{drama.id}/thumbnail.webp",
+            ),
+            # Not in the database: the website derives its address from the thumbnail's.
+            (
+                "small",
+                (args.small.resolve() / small["thumbnail_filename"]).resolve(),
+                "image/webp",
+                small["sha256"],
+                f"dramas/{drama.id}/small.webp",
             ),
         )
         for variant, local_path, content_type, digest, object_path in variants:
@@ -311,6 +328,10 @@ def storage_metadata() -> dict[str, dict[str, Any]]:
 
 def update_and_verify_database(tasks: list[dict[str, Any]], drama_count: int) -> None:
     original_tasks = [task for task in tasks if task["variant"] == "original"]
+    keys = select(Drama.id, Drama.poster_original_key, Drama.poster_thumbnail_key)
+    with SessionLocal() as session:
+        current = {row.id: (row.poster_original_key, row.poster_thumbnail_key) for row in session.execute(keys)}
+    # Only real changes: a rewrite would also move every drama's updated_at (the sitemap's lastmod).
     mappings = [
         {
             "id": task["drama_id"],
@@ -318,15 +339,16 @@ def update_and_verify_database(tasks: list[dict[str, Any]], drama_count: int) ->
             "poster_thumbnail_key": task["database_thumbnail_key"],
         }
         for task in original_tasks
+        if current.get(task["drama_id"]) != (task["database_original_key"], task["database_thumbnail_key"])
     ]
-    with SessionLocal.begin() as session:
-        session.execute(text(SCRIPT_LIMITS_SQL))
-        session.bulk_update_mappings(Drama, mappings)
+    print(f"Database poster keys to change: {len(mappings)}", flush=True)
+    if mappings:
+        with SessionLocal.begin() as session:
+            session.execute(text(SCRIPT_LIMITS_SQL))
+            session.bulk_update_mappings(Drama, mappings)
 
     with SessionLocal() as session:
-        rows = session.execute(
-            select(Drama.id, Drama.poster_original_key, Drama.poster_thumbnail_key)
-        ).all()
+        rows = session.execute(keys).all()
     actual = {
         row.id: (row.poster_original_key, row.poster_thumbnail_key) for row in rows
     }
@@ -393,6 +415,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--thumbnail-manifest", type=Path, default=DEFAULT_THUMBNAIL_MANIFEST
     )
+    parser.add_argument("--small", type=Path, default=DEFAULT_SMALL)
+    parser.add_argument("--small-manifest", type=Path, default=DEFAULT_SMALL_MANIFEST)
     parser.add_argument("--csv-report", type=Path, default=DEFAULT_CSV_REPORT)
     parser.add_argument("--json-report", type=Path, default=DEFAULT_JSON_REPORT)
     parser.add_argument(
@@ -499,6 +523,7 @@ def main() -> None:
     thumbnail_bytes = sum(
         task["size_bytes"] for task in tasks if task["variant"] == "thumbnail"
     )
+    small_bytes = sum(task["size_bytes"] for task in tasks if task["variant"] == "small")
     summary = {
         "complete": True,
         "bucket": BUCKET_NAME,
@@ -512,7 +537,8 @@ def main() -> None:
         "verified_database_associations": drama_count,
         "original_bytes": original_bytes,
         "thumbnail_bytes": thumbnail_bytes,
-        "total_bytes": original_bytes + thumbnail_bytes,
+        "small_bytes": small_bytes,
+        "total_bytes": original_bytes + thumbnail_bytes + small_bytes,
         "missing_objects": missing_objects,
         "unexpected_objects": unexpected_objects,
         "metadata_mismatches": metadata_mismatches,

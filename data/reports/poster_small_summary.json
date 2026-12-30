@@ -1,0 +1,28 @@
+{
+  "average_thumbnail_bytes": 14424.37,
+  "complete": true,
+  "duplicate_thumbnail_content": {
+    "334e0c916421de6b2a878c3d08146f7e8be8b3a773e3e82a191b12c7f38a7b06": [
+      "4QLgQ_4f.webp",
+      "xRgQ0_4f.webp"
+    ],
+    "68b0cc30db8475f7e6489863c8b884460ca1898f7d62239160a0322fd2af62fc": [
+      "QJKVK7_4f.webp",
+      "XdwWLn_4f.webp"
+    ]
+  },
+  "generated_thumbnails": 2160,
+  "kept_up_to_date": 2160,
+  "largest_thumbnail_bytes": 34848,
+  "max_height": 360,
+  "max_width": 240,
+  "missing_outputs": [],
+  "newly_generated": 0,
+  "quality": 80,
+  "size_reduction_percent": 90.6,
+  "smallest_thumbnail_bytes": 1608,
+  "source_bytes": 331364624,
+  "thumbnail_bytes": 31156644,
+  "unexpected_outputs": [],
+  "webp_method": 6
+}

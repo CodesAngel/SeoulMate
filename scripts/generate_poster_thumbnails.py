@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -38,6 +39,14 @@ DEFAULT_CSV_REPORT = (
 DEFAULT_JSON_REPORT = (
     PROJECT_DIR / "data" / "reports" / "poster_thumbnail_summary.json"
 )
+# --small: the 240px copy for phones, in its own folder and reports.
+SMALL_DEFAULTS = {
+    "output": DEFAULT_OUTPUT.with_name("drama_image_small"),
+    "csv_report": DEFAULT_CSV_REPORT.with_name("poster_small_manifest.csv"),
+    "json_report": DEFAULT_JSON_REPORT.with_name("poster_small_summary.json"),
+    "max_width": 240,
+    "max_height": 360,
+}
 SAFE_IMAGE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -200,6 +209,9 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="regenerate every thumbnail instead of keeping up-to-date ones",
     )
+    parser.add_argument("--small", action="store_true", help="make the 240px copies for phones")
+    if "--small" in sys.argv[1:]:
+        parser.set_defaults(**SMALL_DEFAULTS)
     return parser.parse_args()
 
 

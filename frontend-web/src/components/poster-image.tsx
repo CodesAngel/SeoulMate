@@ -3,16 +3,14 @@
 import Image from "next/image";
 import { Clapperboard } from "lucide-react";
 import { useState } from "react";
-import { resolvePosterUrl } from "@/lib/api";
+import { resolvePosterUrl, smallPosterUrl } from "@/lib/api";
 
 /**
- * "optimized": served through Vercel's image optimizer (smaller, cached).
- * "direct": the optimizer refused the image (e.g. 402 once the plan's monthly
- *   image allowance is used up), so the same file is loaded straight from
- *   Supabase Storage. The WebP thumbnails there are already small.
+ * "small": phones and small slots get the 240px copy of a card poster.
+ * "direct": the small copy didn't load, so every screen gets the normal file.
  * "failed": both attempts failed; show the placeholder.
  */
-type Attempt = "optimized" | "direct" | "failed";
+type Attempt = "small" | "direct" | "failed";
 
 export function PosterImage({
   src,
@@ -32,16 +30,16 @@ export function PosterImage({
   loading?: boolean;
 }) {
   const resolved = resolvePosterUrl(src);
-  const [attempt, setAttempt] = useState<Attempt>("optimized");
+  const [attempt, setAttempt] = useState<Attempt>("small");
   const [attemptFor, setAttemptFor] = useState(resolved);
   // Hidden behind the shimmer until fully downloaded, so it never paints top to bottom.
   // Not for `priority` posters: hiding needs JavaScript to undo, which delays the main picture.
   const [loaded, setLoaded] = useState(false);
 
-  // A reused card can receive a different poster: start again with the optimizer.
+  // A reused card can receive a different poster: start again.
   if (attemptFor !== resolved) {
     setAttemptFor(resolved);
-    setAttempt("optimized");
+    setAttempt("small");
     setLoaded(false);
   }
 
@@ -56,23 +54,37 @@ export function PosterImage({
     );
   }
 
+  const image = (
+    <Image
+      key={attempt}
+      src={resolved}
+      alt={alt}
+      fill
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : "auto"}
+      sizes={sizes}
+      quality={quality}
+      className={loaded || priority ? "poster-img" : "poster-img is-loading"}
+      onLoad={() => setLoaded(true)}
+      onError={() => setAttempt((current) => (current === "small" ? "direct" : "failed"))}
+    />
+  );
+  // A plain "NNpx" size is the same on every screen. By width, not by screen density:
+  // a sharp phone would otherwise always pick the 480px file.
+  const slot = /^\d+px$/.test(sizes) ? parseInt(sizes, 10) : null;
+  const small = attempt === "small" && (slot === null || slot <= 120) ? smallPosterUrl(resolved) : null;
+
   return (
     <>
       {!loaded && <div className="poster-loading" aria-hidden="true" />}
-      <Image
-        key={attempt}
-        src={resolved}
-        alt={alt}
-        fill
-        unoptimized={attempt === "direct"}
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "auto"}
-        sizes={sizes}
-        quality={quality}
-        className={loaded || priority ? "poster-img" : "poster-img is-loading"}
-        onLoad={() => setLoaded(true)}
-        onError={() => setAttempt((current) => (current === "optimized" ? "direct" : "failed"))}
-      />
+      {small ? (
+        <picture>
+          <source srcSet={small} type="image/webp" media={slot === null ? "(max-width: 640px)" : undefined} />
+          {image}
+        </picture>
+      ) : (
+        image
+      )}
     </>
   );
 }
