@@ -1,0 +1,27 @@
+# Monthly update pull requests. Security fixes come as soon as they are known.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend-web
+    schedule: { interval: monthly }
+    groups:
+      website: { update-types: [minor, patch] }
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: { interval: monthly }
+    groups:
+      server: { update-types: [minor, patch] }
+    # These change search results: update them by hand and run the evaluator.
+    ignore:
+      - dependency-name: torch
+      - dependency-name: transformers
+      - dependency-name: sentence-transformers
+      - dependency-name: faiss-cpu
+      - dependency-name: numpy
+      - dependency-name: rank-bm25
+      - dependency-name: rapidfuzz
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }

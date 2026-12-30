@@ -4,6 +4,11 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Package updates and Dependabot
+- **Next.js 16.5.3 and Zod 4.6.7** fix known security holes, some of them critical. `npm audit` reports nothing now.
+- **Dependabot** opens update pull requests every month for the website, the server and the GitHub workflows. Packages that change search results are left out: they need the evaluator.
+- The practice workflow with fake dramas (`approval-demo.yml`) is gone.
+
 ### About and privacy pages
 - **`/privacy`:** what the site stores with and without an account, what others can see, which services are used, and how to delete it. Linked from the footer and the sign-up page.
 - **`/about`:** who makes the site, how it picks dramas and where the data comes from.
