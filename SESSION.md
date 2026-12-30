@@ -1,23 +1,23 @@
 # Session notes: search, website and what is next
 
 Where the December 2026 work stopped, so the next session can start from here.
-Last updated 2026-12-29.
+Last updated 2026-12-30.
 
 ## Start here
 
-Everything is merged and live, up to PR #41 (2026-12-29): the website on Vercel and the Azure server (commit `9ee5f55`), with the
-live database at migration `e4b9c2a7d615`. Tested live on 2026-12-29: `search_regression_suite.py` 180/180,
-`search_audit.py` 224/224, and API monitor green.
+Everything is merged and live, up to PR #55 (2026-12-30): the website on Vercel and the Azure server (commit `eedc4d7`), with the
+live database at migration `e4b9c2a7d615`. Tested live on 2026-12-30: `search_regression_suite.py` 180/180.
 
 1. **Check signed in on the live site.** Only tested with sample data so far: mark an episode, rate a drama, write and
    change a post, a private note, hours and badges on Account, share a list and stop sharing it, install as an app. New: report
    a post, then hide and restore it on `/community/moderation`.
 2. **Check on live pages**, because the TMDB key is only on Vercel: "Where to watch" on a drama page, and the birthday on
    an actor page (IU: 16 May 1993). Scripts get 429 from Vercel's security check, so this needs a real browser.
-3. **Watch the response times** of signed-in requests. The first few after the update took 2 to 5 seconds (`/me/watchlist` and
-   `/me/ratings`, only three requests each). See `scripts/latency_report.py`.
-4. **Next work: #30** (security), starting with the package updates; its request limits and moderation are live. Then #29 (fan
-   recommendations for "dramas like X").
+3. **After the catalog release of 1 January:** merge PR #42 (GitHub actions), pack the catalog memory into fewer files, and run
+   `scripts/match_tmdb.py` and `scripts/export_air_days.py` for the new dramas.
+4. **Left of #30:** the Supabase Auth settings and a maximum length on every text parameter. Then #29 (fan recommendations for
+   "dramas like X").
+5. **Picture rounds of `/play`** wait for checked names and image rights (`scripts/build_quiz_pictures.py`).
 
 ### Production list: all ten live since 2026-12-29
 
@@ -31,9 +31,6 @@ Plan: `docs/plans/PRODUCTION_PLAN.md`. Daily use: `docs/deployment/OPERATIONS.md
 - **Not tried live:** `--rollback`, a slow or unreachable database, and restoring a backup into a new Supabase project.
 - **Limits per account:** 10 posts an hour, 30 comments and 100 likes in 10 minutes. **Per visitor:** 60 searches a minute and 300 other
   requests. Look at the refused requests in `scripts/latency_report.py` after some weeks before changing them.
-
-Known and left: somebody who deleted their account but still has a valid sign-in gets a server error when posting or
-saving (401 would be right), and half an emoji in a note gives a server error. Both are older than these changes.
 
 Do now:
 - [x] 1. Automated backups
