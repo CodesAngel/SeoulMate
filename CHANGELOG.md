@@ -4,6 +4,9 @@ Important project history reconstructed from Git commits and project documentati
 
 ## [Unreleased]
 
+### Meta's search crawler blocked
+- `robots.txt` now also blocks `meta-webindexer` (Meta AI search). From 30 Dec it made about 1,500 requests an hour, two thirds of all traffic. Link previews on Facebook and WhatsApp use another bot and still work.
+
 ### Calendar of new episodes
 - **`/calendar`:** which dramas have new episodes this week, day by day on Korean dates, with the visitor's own dramas marked, and which dramas start in the next three months. The home page's "Airing now" row links to it.
 - The weekdays come from the saved MyDramaList pages (`scripts/export_air_days.py`; run it after a catalog release). A new drama without them is listed under "Also airing now".
